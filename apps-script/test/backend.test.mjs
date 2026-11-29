@@ -395,4 +395,9 @@ nein(aufruf('protokoll', {}, rita.token), 'Protokoll nur Admins');
   assert.equal(intern.regionenNachPlzAnlegen_().neu, 0, 'zweites Ausführen legt nichts an');
 }
 
+// Hundefelder: Chipnummer, Impfstatus, Bezugsperson
+nein(aufruf('anfrage_anlegen', { ...anfrage, hund: { ...anfrage.hund, chip: '27609' } }, vet.token), 'Chipnummer 15 Ziffern');
+const mitChip = ok(aufruf('anfrage_anlegen', { ...anfrage, hund: { ...anfrage.hund, chip: '276 098 106 012 345', impfstatus: 'geimpft', bezugsperson: 'ja', bezugspersonInfo: 'Nachbarin' } }, vet.token));
+{ const det = ok(aufruf('anfrage_detail', { id: mitChip.id }, vet.token)).details.hund;
+  if (det.chip !== '276098106012345' || det.impfstatus !== 'geimpft' || det.bezugspersonInfo !== 'Nachbarin') throw new Error('Hundefelder nicht gespeichert: ' + JSON.stringify(det)); }
 console.log('Backend-Ablauftest: alles ok');

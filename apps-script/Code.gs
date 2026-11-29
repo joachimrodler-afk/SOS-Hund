@@ -1000,6 +1000,10 @@ function anfrageDaten_(d) {
       rasse: txtFeld_(h.rasse, 80), groesse: txtFeld_(h.groesse, 20), farbe: txtFeld_(h.farbe, 80),
       alter: txtFeld_(h.alter, 30), geschlecht: txtFeld_(h.geschlecht, 20), merkmale: txtFeld_(h.merkmale, 300),
       name: txtFeld_(h.name, 40), anzahl: Math.max(1, Math.min(20, Number(h.anzahl) || 1)),
+      chip: String(h.chip || '').replace(/\D/g, '').slice(0, 15),
+      impfstatus: ['geimpft', 'nicht geimpft'].indexOf(h.impfstatus) >= 0 ? h.impfstatus : '',
+      bezugsperson: ['ja', 'nein'].indexOf(h.bezugsperson) >= 0 ? h.bezugsperson : '',
+      bezugspersonInfo: h.bezugsperson === 'ja' ? txtFeld_(h.bezugspersonInfo, 120) : '',
     },
     adresse: {
       halter: txtFeld_(ad.halter, 80), halterTelefon: txtFeld_(ad.halterTelefon, 40), halterEmail: txtFeld_(ad.halterEmail, 80),
@@ -1022,6 +1026,7 @@ function anfrageDaten_(d) {
     ag2.strasse = ad2.strasse; ag2.plz = ad2.plz; ag2.ort = ad2.ort;
   }
   if (o.auftraggeber.plz && !/^\d{5}$/.test(o.auftraggeber.plz)) throw fehler_('Bitte eine gültige Postleitzahl des Auftraggebers angeben', 400);
+  if (o.hund.chip && o.hund.chip.length !== 15) throw fehler_('Die Chipnummer hat 15 Ziffern – bitte prüfen oder leer lassen', 400);
   if (!o.beschreibung) throw fehler_('Bitte kurz beschreiben, was los ist', 400);
   if (!/^\d{5}$/.test(o.adresse.plz)) throw fehler_('Bitte eine gültige Postleitzahl angeben', 400);
   if (!o.adresse.ort) throw fehler_('Bitte den Ort angeben', 400);

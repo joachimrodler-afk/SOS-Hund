@@ -65,6 +65,12 @@ export interface Hund {
   merkmale: string;
   name: string;
   anzahl: number;
+  /** Chipnummer (15 Ziffern), freiwillig */
+  chip?: string;
+  impfstatus?: '' | 'geimpft' | 'nicht geimpft' | 'unbekannt';
+  /** Gibt es eine Bezugsperson, die den Hund führen kann? */
+  bezugsperson?: '' | 'ja' | 'nein' | 'unbekannt';
+  bezugspersonInfo?: string;
 }
 
 export interface Adresse {

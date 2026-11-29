@@ -4,12 +4,13 @@ import { klassen } from '../lib/helfer';
 import type { AnfrageEingabe, Dringlichkeit } from '../lib/model';
 import { Feld, Hinweis, Knopf } from './ui';
 import { Icon } from './Icon';
+import { chipPruefen } from '../lib/chip';
 
 export const LEERE_ANFRAGE: AnfrageEingabe = {
   dringlichkeit: 'normal',
   beschreibung: '',
   vorfall: '',
-  hund: { rasse: '', groesse: '', farbe: '', alter: '', geschlecht: '', merkmale: '', name: '', anzahl: 1 },
+  hund: { rasse: '', groesse: '', farbe: '', alter: '', geschlecht: '', merkmale: '', name: '', anzahl: 1, chip: '', impfstatus: '', bezugsperson: '', bezugspersonInfo: '' },
   adresse: { halter: '', halterTelefon: '', halterEmail: '', strasse: '', plz: '', ort: '', hinweis: '', lat: null, lon: null },
   auftraggeber: { name: '', organisation: '', telefon: '', email: '', erreichbar: '', strasse: '', plz: '', ort: '', istHalter: false },
 };
@@ -202,6 +203,32 @@ export function AnfrageFormular({ start, oeffentlich = false, knopf, senden, zus
         </div>
         <Feld label="Name des Hundes (falls bekannt)"><input className="eingabe" maxLength={40} value={d.hund.name} onChange={(e) => hund('name', e.target.value)} /></Feld>
         <Feld label="Besondere Merkmale"><input className="eingabe" maxLength={300} value={d.hund.merkmale} onChange={(e) => hund('merkmale', e.target.value)} placeholder="Halsband, Geschirr, Verletzungen, Maulkorb …" /></Feld>
+        <Feld label="Chipnummer (falls bekannt)" hilfe="15 Ziffern, z. B. vom Impfpass oder Halter – die ersten 3 Ziffern zeigen das Land">
+          <input className="eingabe font-mono" inputMode="numeric" maxLength={20} value={d.hund.chip ?? ''} onChange={(e) => hund('chip', e.target.value.replace(/[^\d ]/g, ''))} placeholder="276 …" />
+        </Feld>
+        {(() => {
+          const c = chipPruefen(d.hund.chip ?? '');
+          return c ? <p className={klassen('-mt-1 text-sm', c.gueltig && c.art !== 'unbekannt' ? 'text-emerald-700 dark:text-emerald-300' : 'text-amber-700 dark:text-amber-300')}>{c.text}</p> : null;
+        })()}
+        <div className="grid grid-cols-2 gap-3">
+          <Feld label="Impfstatus">
+            <select className="eingabe" value={d.hund.impfstatus ?? ''} onChange={(e) => hund('impfstatus', e.target.value)}>
+              <option value="">unbekannt</option>
+              <option value="geimpft">geimpft (inkl. Tollwut)</option>
+              <option value="nicht geimpft">nicht geimpft</option>
+            </select>
+          </Feld>
+          <Feld label="Bezugsperson kann Hund führen?">
+            <select className="eingabe" value={d.hund.bezugsperson ?? ''} onChange={(e) => hund('bezugsperson', e.target.value)}>
+              <option value="">unbekannt</option>
+              <option value="ja">ja</option>
+              <option value="nein">nein</option>
+            </select>
+          </Feld>
+        </div>
+        {d.hund.bezugsperson === 'ja' && (
+          <Feld label="Wer ist die Bezugsperson?"><input className="eingabe" maxLength={120} value={d.hund.bezugspersonInfo ?? ''} onChange={(e) => hund('bezugspersonInfo', e.target.value)} placeholder="Name, Telefon, Beziehung zum Hund" /></Feld>
+        )}
         {mitFotos && <FotoAuswahl fotos={fotos} setFotos={setFotos} fehler={setFehler} />}
       </Abschnitt>
 

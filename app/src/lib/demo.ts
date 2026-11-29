@@ -171,7 +171,7 @@ function beispieldaten() {
     dringlichkeit: 'dringend',
     beschreibung: 'Hund nach Beißvorfall in Wohnung, Halter im Krankenhaus',
     vorfall: 'Die Halterin wurde am Vormittag ins Krankenhaus gebracht. Der Rüde verteidigt die Wohnung und lässt niemanden hinein. Nachbarn versorgen ihn bisher durch den Türspalt mit Wasser.',
-    hund: { rasse: 'Malinois', groesse: 'groß', farbe: 'falb, schwarze Maske', alter: 'ca. 4 Jahre', geschlecht: 'Rüde, unkastriert', merkmale: 'rotes Halsband', name: 'Rocky', anzahl: 1 },
+    hund: { rasse: 'Malinois', groesse: 'groß', farbe: 'falb, schwarze Maske', alter: 'ca. 4 Jahre', geschlecht: 'Rüde, unkastriert', merkmale: 'rotes Halsband', name: 'Rocky', anzahl: 1, chip: '276098106012345', impfstatus: 'geimpft', bezugsperson: 'ja', bezugspersonInfo: 'Schwester des Halters, Tel. 0171 2223334' },
     adresse: { ...basis('85737', 'Ismaning', 'Schlossstraße 12'), halter: 'Frau B.', hinweis: '2. OG links, Schlüssel bei Nachbar Müller (EG)' },
     auftraggeber: { name: 'Vera Veterinär', organisation: '', telefon: '089 6221-0', email: 'veterinaeramt@example.org', erreichbar: 'Mo–Fr 8–16 Uhr' },
   }, vera)).id;
@@ -190,7 +190,7 @@ function beispieldaten() {
     dringlichkeit: 'normal',
     beschreibung: 'Ängstliche Hündin aus Tierschutz entlaufen',
     vorfall: 'Seit zwei Tagen unterwegs, wird abends am Feldrand gesichtet. Lebendfalle wird benötigt.',
-    hund: { rasse: 'Podenco', groesse: 'mittel', farbe: 'rot-weiß', alter: '2 Jahre', geschlecht: 'Hündin', merkmale: 'Sicherheitsgeschirr', name: 'Luna', anzahl: 1 },
+    hund: { rasse: 'Podenco', groesse: 'mittel', farbe: 'rot-weiß', alter: '2 Jahre', geschlecht: 'Hündin', merkmale: 'Sicherheitsgeschirr', name: 'Luna', anzahl: 1, chip: '642093400123456', impfstatus: 'geimpft', bezugsperson: 'nein' },
     adresse: basis('85716', 'Unterschleißheim', 'Feldweg am Lohhofer See'),
     auftraggeber: { name: 'Tierschutzverein Nord', organisation: 'Tierschutzverein', telefon: '089 3333333', email: '', erreichbar: '' },
   }, rita)).id;

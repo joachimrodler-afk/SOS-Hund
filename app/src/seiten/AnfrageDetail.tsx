@@ -9,6 +9,7 @@ import { api } from '../lib/api';
 import { klassen, vorZeit } from '../lib/helfer';
 import { STATUS_NAME, type Adresse, type AnfrageDetail as Detail, type Auftraggeber, type Hund, type Status } from '../lib/model';
 import { useSitzung } from '../lib/sitzung';
+import { chipFormat, chipPruefen } from '../lib/chip';
 
 const Karte = lazy(() => import('../components/Karte'));
 
@@ -198,6 +199,9 @@ function Inhalt({ id }: { id: string }) {
           <Zeile label="Farbe">{h.farbe}</Zeile>
           <Zeile label="Anzahl">{h.anzahl && h.anzahl > 1 ? h.anzahl : ''}</Zeile>
           <Zeile label="Merkmale">{h.merkmale}</Zeile>
+          <Zeile label="Chipnummer">{h.chip ? <span><span className="font-mono">{chipFormat(h.chip)}</span><span className="block text-xs font-normal text-slate-500">{chipPruefen(h.chip)?.text}</span></span> : ''}</Zeile>
+          <Zeile label="Impfstatus">{h.impfstatus}</Zeile>
+          <Zeile label="Bezugsperson">{h.bezugsperson ? (h.bezugsperson === 'ja' ? 'kann den Hund führen' + (h.bezugspersonInfo ? ': ' + h.bezugspersonInfo : '') : 'keine, die den Hund führen kann') : ''}</Zeile>
         </dl>
         {d.vorfall && (
           <>
