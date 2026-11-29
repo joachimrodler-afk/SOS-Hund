@@ -17,7 +17,7 @@ import { sicherSchreiben } from './api';
 import code from '../../../apps-script/Code.gs?raw';
 import { backendLaden, gasDienste, neueTabelle, sha256 } from './gasMock.js';
 
-const KEY = 'sos.demo.v8';
+const KEY = 'sos.demo.v9';
 const KEY_DATEIEN = 'sos.demo.dateien';
 
 export const DEMO_ZUGAENGE = [
@@ -60,7 +60,7 @@ function speichern() {
 }
 
 function laden() {
-  try { localStorage.removeItem('sos.demo.v1'); localStorage.removeItem('sos.demo.v2'); localStorage.removeItem('sos.demo.v3'); localStorage.removeItem('sos.demo.v4'); localStorage.removeItem('sos.demo.v5'); localStorage.removeItem('sos.demo.v6'); localStorage.removeItem('sos.demo.v7'); } catch { /* alte Demo-Daten */ }
+  try { localStorage.removeItem('sos.demo.v1'); localStorage.removeItem('sos.demo.v2'); localStorage.removeItem('sos.demo.v3'); localStorage.removeItem('sos.demo.v4'); localStorage.removeItem('sos.demo.v5'); localStorage.removeItem('sos.demo.v6'); localStorage.removeItem('sos.demo.v7'); localStorage.removeItem('sos.demo.v8'); } catch { /* alte Demo-Daten */ }
   let gespeichert: Zustand | null = null;
   try {
     gespeichert = JSON.parse(localStorage.getItem(KEY) || 'null');
@@ -221,6 +221,9 @@ function beispieldaten() {
   }, max));
   ok(aufruf('einsatz_speichern', { id: a3, material: [{ name: 'Sicherheitsschuhe', anzahl: 1 }, { name: 'Moxon', anzahl: 2 }, { name: 'Fangstange', anzahl: 1 }, { name: 'Funkgerät', anzahl: 1 }] }, mia));
   ok(aufruf('transport_setzen', { id: a3, tierheimId: riem }, max));
+  // Live-Standorte des Teams (in der Demo fest; im echten Einsatz sendet die App alle 20 s)
+  ok(aufruf('standort_senden', { id: a3, lat: 48.2824, lon: 11.5738, genau: 8 }, max));
+  ok(aufruf('standort_senden', { id: a3, lat: 48.2788, lon: 11.5813, genau: 15 }, mia));
   ok(aufruf('anfrage_status', { id: a3, status: 'vor_ort', notiz: 'Falle aufgestellt, Futterstelle eingerichtet' }, max));
   vorMinuten(a3, 300);
   // 4) Abgeschlossen

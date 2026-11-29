@@ -1,4 +1,4 @@
-import { lazy, Suspense, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { HashRouter, Link, NavLink, Route, Routes } from 'react-router-dom';
 import { Icon } from './components/Icon';
 import { Laden } from './components/ui';
@@ -6,6 +6,7 @@ import { Fehlergrenze } from './components/Fehlergrenze';
 import { config, istDemo } from './config';
 import { klassen } from './lib/helfer';
 import { useOnline, useSitzung } from './lib/sitzung';
+import { standortDienstStarten } from './lib/standort';
 import Start from './seiten/Start';
 import Info from './seiten/Info';
 
@@ -99,6 +100,8 @@ function Rahmen({ children }: { children: ReactNode }) {
 }
 
 export default function App() {
+  // Läuft eine Standortfreigabe für einen Einsatz, sendet die App weiter, sobald sie geöffnet ist
+  useEffect(() => { standortDienstStarten(); }, []);
   return (
     <HashRouter>
       <Rahmen>

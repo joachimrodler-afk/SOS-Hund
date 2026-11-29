@@ -13,6 +13,7 @@ import { chipFormat, chipPruefen } from '../lib/chip';
 import { EinsatzPlanung, RolleMarke, RolleWahl, belegteRollen } from '../components/Einsatz';
 import type { EinsatzRolle } from '../lib/einsatz';
 import { KostenAbschnitt } from '../components/Kosten';
+import { StandortKarte } from '../components/StandortKarte';
 
 const Karte = lazy(() => import('../components/Karte'));
 
@@ -173,6 +174,8 @@ function Inhalt({ id }: { id: string }) {
           belegt={belegteRollen(a)} onAbbrechen={() => setRolleFuer(null)}
           onWahl={(r: EinsatzRolle) => { const f = rolleFuer; setRolleFuer(null); void (f === 'uebernehmen' ? aktion('uebernehmen', 'anfrage_uebernehmen', { rolle: r }) : aktion('helfen', 'anfrage_helfen', { dabei: true, rolle: r })); }} />
       )}
+
+      <StandortKarte a={a} />
 
       {s.rolle !== 'behoerde' && (a.team.length > 0 || a.details.einsatz) && <EinsatzPlanung a={a} setA={setDaten} />}
 

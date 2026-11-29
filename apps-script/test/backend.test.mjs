@@ -522,4 +522,26 @@ const mitChip = ok(aufruf('anfrage_anlegen', { ...anfrage, hund: { ...anfrage.hu
   assert.equal(ok(aufruf('dubletten_liste', {}, admin.token)).some((x) => x.zugaenge.some((z) => z.id === d1.mitgliedId)), false);
 }
 
+// Live-Standorte im Einsatz
+{
+  const sA = ok(aufruf('anfrage_anlegen', { ...anfrage, beschreibung: 'Standort-Test' }, vet.token));
+  nein(aufruf('standort_senden', { id: sA.id, lat: 48.2, lon: 11.6 }, max.token), 'erst nach Übernahme');
+  ok(aufruf('anfrage_uebernehmen', { id: sA.id, rolle: 'P1' }, max.token));
+  nein(aufruf('standort_senden', { id: sA.id, lat: 'x', lon: 11.6 }, max.token), 'ungültig');
+  ok(aufruf('standort_senden', { id: sA.id, lat: 48.21, lon: 11.67, genau: 12 }, max.token));
+  assert.equal(ok(aufruf('standort_senden', { id: sA.id, lat: 48.22, lon: 11.67 }, max.token)).gedrosselt, true, 'gedrosselt');
+  nein(aufruf('standort_senden', { id: sA.id, lat: 48.2, lon: 11.6 }, eva.token), 'nicht im Team');
+  const l1 = ok(aufruf('standorte', { id: sA.id }, rita.token));
+  assert.equal(l1.length, 1); assert.equal(l1[0].rolle, 'P1'); assert.equal(l1[0].lat, 48.21);
+  assert.equal(ok(aufruf('standorte', { id: sA.id }, admin.token)).length, 1, 'Admin sieht');
+  nein(aufruf('standorte', { id: sA.id }, vet.token), 'Behörde sieht keine Standorte');
+  nein(aufruf('standorte', { id: sA.id }, eva.token), 'fremde Helfer nicht');
+  ok(aufruf('standort_beenden', { id: sA.id }, max.token));
+  assert.equal(ok(aufruf('standorte', { id: sA.id }, rita.token)).length, 0, 'ausgeschaltet');
+  for (const k of Object.keys(cache)) if (k.startsWith('stand_')) delete cache[k];
+  ok(aufruf('standort_senden', { id: sA.id, lat: 48.21, lon: 11.67 }, max.token));
+  ok(aufruf('anfrage_status', { id: sA.id, status: 'abgeschlossen', notiz: 'fertig' }, max.token));
+  assert.equal(intern.zeilen_('Standorte').filter((r) => r.anfrageId === sA.id).length, 0, 'beim Abschluss gelöscht');
+}
+
 console.log('Backend-Ablauftest: alles ok');

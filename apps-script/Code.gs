@@ -53,6 +53,8 @@ var BLAETTER = {
   PushAbos: ['fcmToken', 'mitgliedId', 'einstellungen', 'erstellt'],
   // Nachrichten zwischen Regionalleitern und Admins – ein Verlauf je Regionalleiter (leiterId)
   Nachrichten: ['id', 'leiterId', 'vonId', 'vonName', 'betreff', 'text', 'erstellt', 'gelesenAdmin', 'gelesenLeiter'],
+  // Live-Standorte der Helfer im Einsatz – nur der letzte Punkt je Person, gelöscht beim Abschluss
+  Standorte: ['schluessel', 'anfrageId', 'mitgliedId', 'name', 'lat', 'lon', 'genau', 'zeit'],
 };
 
 // =====================================================================
@@ -124,6 +126,9 @@ var AKTIONEN = {
   tierheim_speichern: { recht: 'angemeldet', fn: tierheimSpeichern_ },
   transport_setzen: { recht: 'angemeldet', fn: transportSetzen_ },
   kosten_abrechnen: { recht: 'angemeldet', fn: kostenAbrechnen_ },
+  standort_senden: { recht: 'helfer', fn: standortSenden_ },
+  standort_beenden: { recht: 'helfer', fn: standortBeenden_ },
+  standorte: { recht: 'angemeldet', fn: standorte_ },
   anfrage_status: { recht: 'angemeldet', fn: anfrageStatus_ },
   anfrage_pruefen: { recht: 'leitung', fn: anfragePruefen_ },
   meldungen_verwerfen: { recht: 'leitung', fn: meldungenVerwerfen_ },
@@ -341,6 +346,7 @@ function fotoOrdnerEinrichten() {
 /** Alle 5 Minuten: nicht übernommene Anfragen an Nachbarregionen eskalieren */
 function alleFuenfMinuten() {
   try { eskalieren_(); } catch (e) { console.error(e); }
+  try { standorteAufraeumen_(); } catch (e) { console.error(e); }
 }
 
 function aufraeumen_() {
@@ -1557,6 +1563,7 @@ function anfrageZurueckgeben_(d, s) {
       return r;
     });
     verlauf_(a.id, s, 'wieder freigegeben', 'offen', d.notiz);
+    standorteLoeschen_(function (r) { return r.anfrageId === a.id; });
   });
   protokoll_(s, 'zurückgegeben', d.id);
   var a = anfrageHolen_(d.id);
@@ -1818,6 +1825,83 @@ function kostenAbrechnen_(d, s) {
   return anfrageDetail_({ id: d.id }, s);
 }
 
+// ---------------------------------------------------------------------
+// Live-Standorte im Einsatz: Helfer schalten „Standort teilen“ im Fall ein. Gespeichert wird nur der letzte
+// Punkt je Person; sichtbar für Team, Regionalleitung und Admins. Gelöscht beim Abschluss des Falls, beim
+// Verlassen des Teams, beim Ausschalten und spätestens nach STANDORT_MAX_STUNDEN.
+// ---------------------------------------------------------------------
+var STANDORT_AKTIV = ['uebernommen', 'vor_ort', 'gesichert'];
+var STANDORT_MAX_STUNDEN = 12;
+var STANDORT_MIN_ABSTAND_S = 10;
+
+function standorteLoeschen_(pruef) {
+  if (!_ss) _ss = SpreadsheetApp.openById(prop_('SHEET_ID', true));
+  if (!_ss.getSheetByName('Standorte')) return;
+  loescheZeilen_('Standorte', pruef);
+}
+
+function standortSenden_(d, s) {
+  var lat = Number(d.lat), lon = Number(d.lon);
+  if (!(lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180) || (!lat && !lon)) throw fehler_('Ungültiger Standort', 400);
+  var cache = CacheService.getScriptCache(), sperre = 'stand_' + s.mitgliedId + '_' + d.id;
+  if (cache.get(sperre)) return { ok: true, gedrosselt: true };
+  var a = anfrageHolen_(d.id);
+  if (!imTeam_(a, s.mitgliedId)) throw fehler_('Standort teilen kann nur, wer im Einsatz-Team ist', 403);
+  if (STANDORT_AKTIV.indexOf(a.status) < 0) throw fehler_('Der Einsatz ist nicht mehr aktiv', 409);
+  var schluessel = a.id + '|' + s.mitgliedId;
+  var werte = [schluessel, a.id, s.mitgliedId, s.name, Math.round(lat * 1e5) / 1e5, Math.round(lon * 1e5) / 1e5,
+    Math.round(Math.min(99999, Number(d.genau) || 0)), txt_(jetzt_())];
+  mitSperre_(function () {
+    var da = aktualisiereZeile_('Standorte', 'schluessel', schluessel, function (r) {
+      r.name = werte[3]; r.lat = werte[4]; r.lon = werte[5]; r.genau = werte[6]; r.zeit = werte[7]; return r;
+    });
+    if (!da) zeileAnhaengen_('Standorte', werte);
+  });
+  cache.put(sperre, '1', STANDORT_MIN_ABSTAND_S);
+  return { ok: true };
+}
+
+function standortBeenden_(d, s) {
+  mitSperre_(function () {
+    standorteLoeschen_(function (r) { return r.anfrageId === d.id && r.mitgliedId === s.mitgliedId; });
+  });
+  return { ok: true };
+}
+
+/** Standorte eines Falls: für Team, Regionalleitung der Region und Admins */
+function standorte_(d, s) {
+  var a = anfrageHolen_(d.id);
+  if (!(imTeam_(a, s.mitgliedId) || leitetRegion_(s, a.region))) throw fehler_('Keine Berechtigung', 403);
+  if (STANDORT_AKTIV.indexOf(a.status) < 0) return [];
+  if (!_ss) _ss = SpreadsheetApp.openById(prop_('SHEET_ID', true));
+  if (!_ss.getSheetByName('Standorte')) return [];
+  var rollen = (details_(a).einsatz || {}).rollen || {};
+  var grenze = Date.now() - STANDORT_MAX_STUNDEN * 3600000;
+  return zeilen_('Standorte').filter(function (r) {
+    return r.anfrageId === a.id && imTeam_(a, r.mitgliedId) && new Date(zelle_(r.zeit)).getTime() > grenze;
+  }).map(function (r) {
+    return { mitgliedId: r.mitgliedId, name: r.name, lat: Number(r.lat), lon: Number(r.lon), genau: Number(r.genau) || 0,
+      zeit: zelle_(r.zeit), rolle: rollen[r.mitgliedId] || '', ich: r.mitgliedId === s.mitgliedId };
+  });
+}
+
+/** Alle 5 Minuten: Standorte beendeter Fälle, ausgeschiedener Helfer und zu alte Punkte löschen */
+function standorteAufraeumen_() {
+  if (!_ss) _ss = SpreadsheetApp.openById(prop_('SHEET_ID', true));
+  if (!_ss.getSheetByName('Standorte')) return;
+  var liste = zeilen_('Standorte');
+  if (!liste.length) return;
+  var anfragen = {};
+  zeilen_('Anfragen').forEach(function (a) { anfragen[a.id] = a; });
+  var grenze = Date.now() - STANDORT_MAX_STUNDEN * 3600000;
+  mitSperre_(function () {
+    standorteLoeschen_(function (r) {
+      var a = anfragen[r.anfrageId];
+      return !a || STANDORT_AKTIV.indexOf(a.status) < 0 || !imTeam_(a, r.mitgliedId) || !(new Date(zelle_(r.zeit)).getTime() > grenze);
+    });
+  });
+}
+
 /** Weitere Fotos nachreichen, z. B. eine Skizze oder ein Foto als Lageplan (Team und Regionalleitung) */
 var FOTO_MAX_GESAMT = 10;
 function fotosDazu_(d, s) {
@@ -1863,6 +1947,7 @@ function anfrageStatus_(d, s) {
       return r;
     });
     verlauf_(a.id, s, neu ? 'Status: ' + STATUS_NAME[neu] : 'Notiz', neu, d.notiz);
+    if (neu && STATUS_ENDE.indexOf(neu) >= 0) standorteLoeschen_(function (r) { return r.anfrageId === a.id; });
   });
   protokoll_(s, neu ? 'Status ' + neu : 'Notiz', a.id);
   if (neu) {
