@@ -17,7 +17,7 @@ import { sicherSchreiben } from './api';
 import code from '../../../apps-script/Code.gs?raw';
 import { backendLaden, gasDienste, neueTabelle, sha256 } from './gasMock.js';
 
-const KEY = 'sos.demo.v9';
+const KEY = 'sos.demo.v10';
 const KEY_DATEIEN = 'sos.demo.dateien';
 
 export const DEMO_ZUGAENGE = [
@@ -60,7 +60,7 @@ function speichern() {
 }
 
 function laden() {
-  try { localStorage.removeItem('sos.demo.v1'); localStorage.removeItem('sos.demo.v2'); localStorage.removeItem('sos.demo.v3'); localStorage.removeItem('sos.demo.v4'); localStorage.removeItem('sos.demo.v5'); localStorage.removeItem('sos.demo.v6'); localStorage.removeItem('sos.demo.v7'); localStorage.removeItem('sos.demo.v8'); } catch { /* alte Demo-Daten */ }
+  try { localStorage.removeItem('sos.demo.v1'); localStorage.removeItem('sos.demo.v2'); localStorage.removeItem('sos.demo.v3'); localStorage.removeItem('sos.demo.v4'); localStorage.removeItem('sos.demo.v5'); localStorage.removeItem('sos.demo.v6'); localStorage.removeItem('sos.demo.v7'); localStorage.removeItem('sos.demo.v8'); localStorage.removeItem('sos.demo.v9'); } catch { /* alte Demo-Daten */ }
   let gespeichert: Zustand | null = null;
   try {
     gespeichert = JSON.parse(localStorage.getItem(KEY) || 'null');
@@ -160,7 +160,7 @@ function beispieldaten() {
   let nr = 0;
   const helferDazu = (regionId: string, anzahl: number) => {
     for (let k = 0; k < anzahl; k++, nr++) {
-      intern.zeileAnhaengen_('Mitglieder', ['mh' + nr, VORNAMEN[nr % VORNAMEN.length], NACHNAMEN[(nr * 7) % NACHNAMEN.length], 'mitglied', regionId,
+      intern.zeileAnhaengen_('Mitglieder', ['mh' + nr, VORNAMEN[nr % VORNAMEN.length], NACHNAMEN[Math.floor(nr / VORNAMEN.length) % NACHNAMEN.length], // 16 × 12 = 192 verschiedene Namen 'mitglied', regionId,
         "'0160 " + String(5000000 + nr), '', '', '', '', 'true', nr % 4 === 3 ? 'false' : 'true', '{}', new Date().toISOString(), '']);
     }
   };
