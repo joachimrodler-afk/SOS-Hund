@@ -13,6 +13,7 @@ import Info from './seiten/Info';
 const Melden = lazy(() => import('./seiten/Melden'));
 const Anfragen = lazy(() => import('./seiten/Anfragen'));
 const AnfrageDetail = lazy(() => import('./seiten/AnfrageDetail'));
+const Rechnung = lazy(() => import('./seiten/Rechnung'));
 const AnfrageNeu = lazy(() => import('./seiten/AnfrageNeu'));
 const AnfrageBearbeiten = lazy(() => import('./seiten/AnfrageBearbeiten'));
 const Konto = lazy(() => import('./seiten/Konto'));
@@ -111,6 +112,7 @@ export default function App() {
               <Route path="/anfragen/neu" element={<AnfrageNeu />} />
               <Route path="/anfragen/:id" element={<AnfrageDetail />} />
               <Route path="/anfragen/:id/bearbeiten" element={<AnfrageBearbeiten />} />
+              <Route path="/anfragen/:id/rechnung" element={<Rechnung />} />
               <Route path="/konto" element={<Konto />} />
               <Route path="/einladung" element={<Einladung />} />
               <Route path="/einladung/:code" element={<Einladung />} />

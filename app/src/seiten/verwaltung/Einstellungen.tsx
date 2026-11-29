@@ -3,6 +3,10 @@ import { NurAngemeldet } from '../../components/Anmelden';
 import { Fehler, Feld, Hinweis, Knopf, Laden, Schalter, Seite, useLaden } from '../../components/ui';
 import { api, merke } from '../../lib/api';
 import type { Einstellungen } from '../../lib/model';
+import { euro, prognose } from '../../lib/kosten';
+
+/** Zahl im Eingabefeld: Komma statt Punkt anzeigen, Eingabe bleibt Text bis zum Speichern */
+const zahl = (v: unknown) => (v === undefined || v === null ? '' : typeof v === 'number' ? String(v).replace('.', ',') : String(v));
 
 function Inhalt() {
   const { daten, setDaten, fehler, neu } = useLaden(() => api<Einstellungen>('einstellungen'));
@@ -54,6 +58,43 @@ function Inhalt() {
             onChange={(x) => setze({ gesperrteNummern: x.target.value.split('\n') })} placeholder="z. B. 01511234567" />
         </Feld>
         <p className="text-xs text-slate-500">Immer aktiv: unsichtbare Rechenaufgabe gegen Bots, PLZ muss zu einer Region gehören, höchstens 3 Meldungen je Telefonnummer in 6 Stunden, gleiche Meldungen werden abgewiesen, Push an die Regionalleitung höchstens alle 10 Minuten.</p>
+      </div>
+      <div className="karte space-y-3 p-4">
+        <h2 className="font-bold">Kosten & Rechnung</h2>
+        <div className="-mx-4 border-y border-himmel-100 dark:border-slate-700">
+          <Schalter an={e.kostenAktiv !== false} onChange={(v) => setze({ kostenAktiv: v })} label="Einsätze sind kostenpflichtig"
+            text="Melder und Behörden sehen vor dem Absenden die geschätzten Kosten und müssen sie bestätigen" />
+        </div>
+        <div className="grid grid-cols-3 gap-3">
+          <Feld label="€ je Helfer und Stunde"><input className="eingabe" inputMode="decimal" value={zahl(e.kostenStunde)} onChange={(x) => setze({ kostenStunde: x.target.value as unknown as number })} /></Feld>
+          <Feld label="€ je km"><input className="eingabe" inputMode="decimal" value={zahl(e.kostenKm)} onChange={(x) => setze({ kostenKm: x.target.value as unknown as number })} /></Feld>
+          <Feld label="Pauschale je Helfer"><input className="eingabe" inputMode="decimal" value={zahl(e.kostenPauschale)} onChange={(x) => setze({ kostenPauschale: x.target.value as unknown as number })} /></Feld>
+        </div>
+        <p className="text-sm font-semibold">Schätzung beim Melden</p>
+        <div className="grid grid-cols-3 gap-3">
+          <Feld label="Stunden von–bis">
+            <div className="flex gap-1"><input className="eingabe" inputMode="decimal" value={zahl(e.kostenStundenMin)} onChange={(x) => setze({ kostenStundenMin: x.target.value as unknown as number })} aria-label="Stunden von" />
+            <input className="eingabe" inputMode="decimal" value={zahl(e.kostenStundenMax)} onChange={(x) => setze({ kostenStundenMax: x.target.value as unknown as number })} aria-label="Stunden bis" /></div>
+          </Feld>
+          <Feld label="Helfer von–bis">
+            <div className="flex gap-1"><input className="eingabe" inputMode="numeric" value={zahl(e.kostenHelferMin)} onChange={(x) => setze({ kostenHelferMin: x.target.value as unknown as number })} aria-label="Helfer von" />
+            <input className="eingabe" inputMode="numeric" value={zahl(e.kostenHelferMax)} onChange={(x) => setze({ kostenHelferMax: x.target.value as unknown as number })} aria-label="Helfer bis" /></div>
+          </Feld>
+          <Feld label="km einfach je Helfer"><input className="eingabe" inputMode="decimal" value={zahl(e.kostenKmSchaetzung)} onChange={(x) => setze({ kostenKmSchaetzung: x.target.value as unknown as number })} /></Feld>
+        </div>
+        <p className="rounded-xl bg-himmel-50 p-2 text-sm dark:bg-slate-800">Ergibt beim Melden: <b>{euro(prognose(e).von)} bis {euro(prognose(e).bis)}</b></p>
+        <Feld label="Link zur ausführlichen Preiserklärung" hilfe="z. B. ein PDF oder eine Webseite, beginnt mit https://">
+          <input className="eingabe" type="url" value={e.kostenLink ?? ''} onChange={(x) => setze({ kostenLink: x.target.value })} placeholder="https://…" />
+        </Feld>
+        <Feld label="Rechnung: Absender" hilfe="Name und Anschrift des Netzwerks, mehrzeilig">
+          <textarea className="eingabe min-h-24 text-sm" value={e.rechnungAbsender ?? ''} onChange={(x) => setze({ rechnungAbsender: x.target.value })} placeholder={'SOS Hund e.V.\nMusterstraße 1\n85737 Ismaning'} />
+        </Feld>
+        <Feld label="Rechnung: Fußzeile" hilfe="Bankverbindung, Steuernummer, Zahlungsziel">
+          <textarea className="eingabe min-h-20 text-sm" value={e.rechnungFuss ?? ''} onChange={(x) => setze({ rechnungFuss: x.target.value })} placeholder={'Bitte zahlen Sie innerhalb von 14 Tagen.\nIBAN DE00 0000 0000 0000 0000 00'} />
+        </Feld>
+        <Feld label="Umsatzsteuer in %" hilfe="0 = ohne Umsatzsteuer (z. B. Kleinunternehmer oder steuerbefreiter Verein – bitte mit dem Steuerberater klären)">
+          <input className="eingabe" inputMode="decimal" value={zahl(e.rechnungMwst)} onChange={(x) => setze({ rechnungMwst: x.target.value as unknown as number })} />
+        </Feld>
       </div>
       <div className="karte space-y-3 p-4">
         <h2 className="font-bold">Eskalation</h2>

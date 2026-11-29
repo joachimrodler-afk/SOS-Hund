@@ -179,6 +179,7 @@ function beispieldaten() {
   const basis = (plz: string, ort: string, strasse: string) => ({ halter: '', strasse, plz, ort, hinweis: '' });
   // 1) Behörde: dringend, offen
   const a1 = ok<{ id: string }>(aufruf('anfrage_anlegen', {
+    kostenAkzeptiert: true,
     dringlichkeit: 'dringend',
     beschreibung: 'Hund nach Beißvorfall in Wohnung, Halter im Krankenhaus',
     vorfall: 'Die Halterin wurde am Vormittag ins Krankenhaus gebracht. Der Rüde verteidigt die Wohnung und lässt niemanden hinein. Nachbarn versorgen ihn bisher durch den Türspalt mit Wasser.',
@@ -189,6 +190,7 @@ function beispieldaten() {
   vorMinuten(a1, 12);
   // 2) Öffentliche Meldung: akut, ungeprüft
   ok(aufruf('melden', {
+    kostenAkzeptiert: true,
     dringlichkeit: 'akut', datenschutz: true, aufgabe: aufgabe(aufruf),
     beschreibung: 'Großer Hund ohne Halter läuft auf der Staatsstraße',
     vorfall: 'Seit etwa 20 Minuten, Autos müssen bremsen. Der Hund lässt sich nicht anfassen.',
@@ -198,6 +200,7 @@ function beispieldaten() {
   }));
   // 3) Mitglied: übernommen mit Helferin, vor Ort
   const a3 = ok<{ id: string }>(aufruf('anfrage_anlegen', {
+    kostenAkzeptiert: true,
     dringlichkeit: 'normal',
     beschreibung: 'Ängstliche Hündin aus Tierschutz entlaufen',
     vorfall: 'Seit zwei Tagen unterwegs, wird abends am Feldrand gesichtet. Lebendfalle wird benötigt.',
@@ -221,6 +224,7 @@ function beispieldaten() {
   vorMinuten(a3, 300);
   // 4) Abgeschlossen
   const a4 = ok<{ id: string }>(aufruf('anfrage_anlegen', {
+    kostenAkzeptiert: true,
     dringlichkeit: 'dringend',
     beschreibung: 'Zwei Hunde in verwahrloster Wohnung',
     vorfall: 'Sicherstellung durch das Veterinäramt angeordnet.',
@@ -231,6 +235,13 @@ function beispieldaten() {
   ok(aufruf('anfrage_uebernehmen', { id: a4 }, mia));
   ok(aufruf('anfrage_status', { id: a4, status: 'gesichert', notiz: 'Beide Hunde ruhig gesichert' }, mia));
   ok(aufruf('anfrage_status', { id: a4, status: 'abgeschlossen', notiz: 'Im Tierheim Riem abgegeben' }, mia));
+  // Abrechnung mit Rechnung an die Behörde
+  const adminR = login('Demo Admin', '123456');
+  ok(aufruf('einstellungen_speichern', { kostenPauschale: 10, rechnungAbsender: 'SOS Hund – Netzwerk zur Sicherung auffälliger Hunde\nMusterstraße 1\n85737 Ismaning', rechnungFuss: 'Bitte überweisen Sie den Betrag innerhalb von 14 Tagen unter Angabe der Rechnungsnummer.\nIBAN DE00 1234 5678 9000 0000 00 · Demo-Bank' }, adminR));
+  ok(aufruf('kosten_abrechnen', { id: a4, helfer: [
+    { id: ok<{ id: string }>(aufruf('ich', {}, mia)).id, name: 'Mia Helfer', stunden: 2.5, km: 38.4, stauMin: 20, start: '85748 Garching' },
+    { name: 'Max Muster', stunden: 2, km: 24, stauMin: 0, start: '85737 Ismaning' },
+  ] }, mia));
 
   // Nachrichten zwischen Regionalleitern und Admin
   ok(aufruf('nachricht_an_admins', { titel: 'Transportbox gesucht', text: 'Unsere große Box ist kaputt. Kann das Netzwerk eine neue anschaffen?' }, rita));

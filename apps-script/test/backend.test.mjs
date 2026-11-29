@@ -31,7 +31,7 @@ const loesen = (a) => {
 /** Öffentliche Meldung mit gelöster Aufgabe; Mehrfach-Sperren (gleicher Text, gleiche Nummer) für Tests zurücksetzen */
 const melden = (d, { frisch = true, aufgabe } = {}) => {
   if (frisch) Object.keys(cache).filter((k) => /^meld(tel|gl)_|^meldungen$|^leitpush_/.test(k)).forEach((k) => delete cache[k]);
-  return aufruf('melden', { ...d, aufgabe: aufgabe ?? loesen(ok(aufruf('melden_aufgabe', {}))) });
+  return aufruf('melden', { kostenAkzeptiert: true, ...d, aufgabe: aufgabe ?? loesen(ok(aufruf('melden_aufgabe', {}))) });
 };
 const pushText = () => pushes.filter((p) => p.url.includes('fcm')).map((p) => JSON.parse(p.o.payload).message);
 const pushAn = (token) => pushText().filter((m) => m.token === token);
@@ -132,6 +132,7 @@ for (const [s, t] of [[admin, 'T-admin'], [rita, 'T-rita'], [max, 'T-max'], [mia
 
 // ---------------------------------------------------------------- Anfrage einer Behörde
 const anfrage = {
+  kostenAkzeptiert: true,
   dringlichkeit: 'dringend',
   beschreibung: 'Hund nach Beißvorfall sichern',
   vorfall: 'Halter ins Krankenhaus, Hund bewacht die Wohnung.',
@@ -470,6 +471,34 @@ const mitChip = ok(aufruf('anfrage_anlegen', { ...anfrage, hund: { ...anfrage.hu
   const liste = ok(aufruf('anfragen_liste', {}, vet2.token));
   assert.ok(!JSON.stringify(liste).includes('Max'), 'Liste ohne Helfernamen');
   assert.equal(ok(aufruf('anfrage_detail', { id: b1.id }, max.token)).uebernommenName, 'Max Muster', 'Helfer sehen Namen');
+}
+
+// Kosten: Bestätigung vor dem Absenden, Prognose, Abrechnung mit Stau, Rechnung, Anonymität für Behörden
+{
+  const { anfrage: _x, ...ohneKosten } = { anfrage: 1, ...anfrage, kostenAkzeptiert: false };
+  nein(aufruf('anfrage_anlegen', ohneKosten, vet.token), 'Behörde muss Kosten bestätigen');
+  assert.equal(nein(melden({ ...anfrage, beschreibung: 'Kosten nicht bestätigt', kostenAkzeptiert: false, auftraggeber: { name: 'K', telefon: '0160 7000001' } })).status, 400);
+  const st = ok(aufruf('start', {}));
+  assert.equal(st.einstellungen.kostenStunde, 85, 'Sätze öffentlich für die Prognose');
+  ok(aufruf('einstellungen_speichern', { kostenPauschale: '5,50', rechnungMwst: 19, rechnungAbsender: 'SOS Hund e.V.' }, admin.token));
+  nein(aufruf('einstellungen_speichern', { kostenLink: 'http://x' }, admin.token), 'nur https');
+  const k1 = ok(aufruf('anfrage_anlegen', { ...anfrage, beschreibung: 'Kosten-Test' }, vet.token));
+  let det = ok(aufruf('anfrage_detail', { id: k1.id }, max.token));
+  // Prognose: 2 × (1 × 85 + 2 × 30 × 0,40 + 5,50) = 229 bis 4 × (3 × 85 + 24 + 5,50) = 1138
+  assert.deepEqual(det.details.kosten.prognose, { von: 229, bis: 1138 });
+  nein(aufruf('kosten_abrechnen', { id: k1.id, helfer: [{ name: 'Max', stunden: 2 }] }, max.token), 'vor Übernahme');
+  ok(aufruf('anfrage_uebernehmen', { id: k1.id, rolle: 'P1' }, max.token));
+  nein(aufruf('kosten_abrechnen', { id: k1.id, helfer: [{ name: 'X', stunden: 1 }] }, eva.token), 'fremde dürfen nicht');
+  det = ok(aufruf('kosten_abrechnen', { id: k1.id, helfer: [{ id: max.mitgliedId, name: 'Max Muster', stunden: 2, km: '42,5', stauMin: 30 }, { name: '' }] }, max.token));
+  const ab = det.details.kosten.abrechnung;
+  // 2 × 85 + 0,5 × 85 + 42,5 × 0,40 + 5,50 = 235,00 netto, 19 % = 44,65
+  assert.equal(ab.posten.length, 1); assert.equal(ab.netto, 235); assert.equal(ab.mwst, 44.65); assert.equal(ab.brutto, 279.65);
+  assert.match(ab.nummer, /^R-\d{4}-\d{4}$/); assert.equal(ab.absender, 'SOS Hund e.V.');
+  ok(aufruf('anfrage_bearbeiten', { ...anfrage, id: k1.id }, rita.token));
+  const vSicht = ok(aufruf('anfrage_detail', { id: k1.id }, vet.token)).details.kosten.abrechnung;
+  assert.equal(vSicht.brutto, 279.65, 'Abrechnung bleibt beim Bearbeiten, Behörde sieht sie');
+  assert.equal(vSicht.posten[0].name, 'P1', 'Behörde sieht nur die Rolle');
+  ok(aufruf('einstellungen_speichern', { kostenPauschale: 0, rechnungMwst: 0 }, admin.token));
 }
 
 console.log('Backend-Ablauftest: alles ok');

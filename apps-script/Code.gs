@@ -123,6 +123,7 @@ var AKTIONEN = {
   tierheime_liste: { recht: 'angemeldet', fn: tierheimeListe_ },
   tierheim_speichern: { recht: 'angemeldet', fn: tierheimSpeichern_ },
   transport_setzen: { recht: 'angemeldet', fn: transportSetzen_ },
+  kosten_abrechnen: { recht: 'angemeldet', fn: kostenAbrechnen_ },
   anfrage_status: { recht: 'angemeldet', fn: anfrageStatus_ },
   anfrage_pruefen: { recht: 'leitung', fn: anfragePruefen_ },
   meldungen_verwerfen: { recht: 'leitung', fn: meldungenVerwerfen_ },
@@ -921,8 +922,22 @@ var STANDARD_EINSTELLUNGEN = {
   auftraggeberMail: true,
   meldenAktiv: true, // Notschalter: öffentliches Meldeformular an/aus
   gesperrteNummern: [], // Telefonnummern (nur Ziffern), deren Meldungen still verworfen werden
+  // Kosten: Einsätze sind kostenpflichtig, die Rechnung geht an den Melder (Auftraggeber)
+  kostenAktiv: true,
+  kostenStunde: 85, // € je Helfer und Stunde
+  kostenKm: 0.4, // € je km, Fahrt jedes Helfers hin und zurück
+  kostenPauschale: 0, // € Fahrtpauschale je Helfer
+  kostenStundenMin: 1, kostenStundenMax: 3, // Prognose: Dauer des Einsatzes
+  kostenHelferMin: 2, kostenHelferMax: 4, // Prognose: Zahl der Helfer
+  kostenKmSchaetzung: 30, // Prognose: einfache Strecke je Helfer in km
+  kostenLink: '', // Link auf ein Dokument mit der ausführlichen Preiserklärung
+  rechnungAbsender: '', // Name und Anschrift des Netzwerks (mehrzeilig)
+  rechnungFuss: '', // Bankverbindung, Steuernummer, Zahlungsziel …
+  rechnungMwst: 0, // Umsatzsteuer in %, 0 = ohne
 };
-var OEFFENTLICHE_EINSTELLUNGEN = ['netzwerkName', 'info', 'notfall', 'datenschutz', 'anonymMonate', 'meldenAktiv'];
+var KOSTEN_ZAHLEN = ['kostenStunde', 'kostenKm', 'kostenPauschale', 'kostenStundenMin', 'kostenStundenMax', 'kostenHelferMin', 'kostenHelferMax', 'kostenKmSchaetzung', 'rechnungMwst'];
+var OEFFENTLICHE_EINSTELLUNGEN = ['netzwerkName', 'info', 'notfall', 'datenschutz', 'anonymMonate', 'meldenAktiv', 'kostenAktiv', 'kostenStunde', 'kostenKm',
+  'kostenPauschale', 'kostenStundenMin', 'kostenStundenMax', 'kostenHelferMin', 'kostenHelferMax', 'kostenKmSchaetzung', 'kostenLink'];
 
 function einstellungenLesen_() {
   var erg = JSON.parse(JSON.stringify(STANDARD_EINSTELLUNGEN));
@@ -947,6 +962,9 @@ function einstellungenSpeichern_(d) {
     d.gesperrteNummern = liste.filter(function (t, i) { return liste.indexOf(t) === i; });
   }
   if (d.meldenAktiv !== undefined) d.meldenAktiv = d.meldenAktiv !== false;
+  if (d.kostenAktiv !== undefined) d.kostenAktiv = d.kostenAktiv !== false;
+  KOSTEN_ZAHLEN.forEach(function (k) { if (d[k] !== undefined) d[k] = Math.max(0, Math.round((Number(String(d[k]).replace(',', '.')) || 0) * 100) / 100); });
+  if (d.kostenLink !== undefined && d.kostenLink && !/^https:\/\//.test(String(d.kostenLink))) throw fehler_('Der Link zur Preiserklärung muss mit https:// beginnen', 400);
   mitSperre_(function () {
     Object.keys(STANDARD_EINSTELLUNGEN).forEach(function (k) {
       if (d[k] === undefined) return;
@@ -1113,6 +1131,8 @@ function detailAnonym_(o, a, s) {
   });
   if (o.details.einsatz) o.details.einsatz = { ampel: e.ampel };
   if (o.details.transport) o.details.transport.gewaehltVon = 'Einsatz-Team';
+  var ab = o.details.kosten && o.details.kosten.abrechnung;
+  if (ab) { ab.erstelltVon = 'Einsatz-Team'; ab.posten.forEach(function (p, i) { p.name = (rollen[p.id] || 'Einsatzkraft ' + (i + 1)); p.id = ''; p.start = ''; }); }
   kurzAnonym_(o);
   return o;
 }
@@ -1157,6 +1177,7 @@ function anfrageDetail_(d, s) {
     aendern: leitetRegion_(s, a.region) || (a.erstelltVon === s.mitgliedId && ['ungeprueft', 'offen'].indexOf(a.status) >= 0),
     eigene: a.erstelltVon === s.mitgliedId,
     imTeam: imTeam_(a, s.mitgliedId),
+    abrechnen: leitetRegion_(s, a.region) || a.uebernommenVon === s.mitgliedId,
   };
   // Kontakte des Teams für die Zusammenarbeit
   var team = [a.uebernommenVon].concat(helferListe_(a).map(function (h) { return h.id; })).filter(Boolean);
@@ -1205,6 +1226,7 @@ function anfrageAnlegen_(d, s) {
   if (s.rolle === 'tierheim') throw fehler_('Tierheime können keine Anfragen anlegen', 403);
   var daten = anfrageDaten_(d);
   if (s.rolle === 'behoerde' && !daten.auftraggeber.organisation) daten.auftraggeber.organisation = s.organisation;
+  if (s.rolle === 'behoerde' || d.kostenAkzeptiert) daten.kosten = kostenBestaetigung_(d);
   var erg = anfrageSpeichern_(daten, dringlichkeit_(d.dringlichkeit), s.rolle === 'behoerde' ? 'behoerde' : 'mitglied', 'offen', s, d.fotos);
   erg.benachrichtigt = sosPush_(anfrageHolen_(erg.id), 'neu', s.mitgliedId);
   if (!erg.region) pushAnLeitung_([], 'Anfrage ohne Region', erg.nummer + ': PLZ ' + daten.adresse.plz + ' gehört zu keiner Region.', '#/anfragen/' + erg.id);
@@ -1293,6 +1315,7 @@ function melden_(d) {
   cache.put('meldungen', String(n + 1), 3600);
   cache.put(kTel, String(nTel + 1), 21600);
   cache.put(kGleich, '1', 21600);
+  daten.kosten = kostenBestaetigung_(d);
   var erg = anfrageSpeichern_(daten, dringlichkeit_(d.dringlichkeit), 'oeffentlich', 'ungeprueft', null, d.fotos);
   meldeAufgabeVerbrauchen_(d.aufgabe);
   meldungPushAnLeitung_(erg, daten);
@@ -1608,7 +1631,7 @@ function tierheimSpeichern_(d, s) {
       ['strasse', 'plz', 'ort', 'hinweis'].forEach(function (k) { if (d[k] !== undefined) p[k] = txtFeld_(d[k], k === 'hinweis' ? 300 : 100); });
       if (d.plaetzeGesamt !== undefined) p.plaetzeGesamt = Math.max(0, Math.min(999, Math.round(Number(d.plaetzeGesamt) || 0)));
       if (d.plaetze !== undefined) p.plaetze = Math.max(0, Math.min(999, Math.round(Number(d.plaetze) || 0)));
-      p.aktualisiert = txt_(jetzt_());
+      p.aktualisiert = jetzt_();
       r.profil = JSON.stringify(p);
       if (d.name !== undefined && txtFeld_(d.name, 80)) r.organisation = txtFeld_(d.name, 80);
       return r;
@@ -1631,7 +1654,7 @@ function transportSetzen_(d, s) {
     aktualisiereZeile_('Anfragen', 'id', a.id, function (r) {
       var j = details_(r);
       j.transport = th ? { tierheimId: th.id, name: th.name, telefon: th.telefon, strasse: th.strasse, plz: th.plz, ort: th.ort,
-        gewaehltVon: s.name, gewaehltAm: txt_(jetzt_()), notiz: txtFeld_(d.notiz, 200) } : null;
+        gewaehltVon: s.name, gewaehltAm: jetzt_(), notiz: txtFeld_(d.notiz, 200) } : null;
       r.json = JSON.stringify(j);
       r.geaendert = txt_(jetzt_());
       return r;
@@ -1639,6 +1662,68 @@ function transportSetzen_(d, s) {
     verlauf_(a.id, s, th ? 'Transportziel: ' + th.name : 'Transportziel entfernt', '', d.notiz);
   });
   if (th) pushSenden_('uebernahme', 'Hund kommt zu Ihnen', a.nummer + ': ' + (details_(a).beschreibung || '') + ' – bitte Platz bereithalten.', '#/anfragen/' + a.id, null, [th.id]);
+  return anfrageDetail_({ id: d.id }, s);
+}
+
+// ---------------------------------------------------------------------
+// Kosten: Prognose bei der Meldung, Abrechnung und Rechnung nach dem Einsatz
+// ---------------------------------------------------------------------
+function rund2_(x) { return Math.round(x * 100) / 100; }
+
+function kostenSaetze_(e) {
+  return { stunde: Number(e.kostenStunde) || 0, km: Number(e.kostenKm) || 0, pauschale: Number(e.kostenPauschale) || 0, mwst: Number(e.rechnungMwst) || 0 };
+}
+
+/** Grobe Spanne: Helfer × (Stunden × Satz + Fahrt hin und zurück + Pauschale) */
+function kostenPrognose_(e) {
+  var k = kostenSaetze_(e);
+  var fahrt = 2 * (Number(e.kostenKmSchaetzung) || 0) * k.km + k.pauschale;
+  var von = (Number(e.kostenHelferMin) || 1) * ((Number(e.kostenStundenMin) || 1) * k.stunde + fahrt);
+  var bis = (Number(e.kostenHelferMax) || 1) * ((Number(e.kostenStundenMax) || 1) * k.stunde + fahrt);
+  return { von: Math.round(von), bis: Math.round(bis) };
+}
+
+/** Melder bestätigt vor dem Absenden, dass der Einsatz kostenpflichtig ist */
+function kostenBestaetigung_(d) {
+  var e = einstellungenLesen_();
+  if (e.kostenAktiv === false) return undefined;
+  if (d.kostenAkzeptiert !== true) throw fehler_('Bitte bestätigen, dass der Einsatz kostenpflichtig ist', 400);
+  return { akzeptiert: true, zeit: jetzt_(), prognose: kostenPrognose_(e), saetze: kostenSaetze_(e) };
+}
+
+/** Abrechnung nach dem Einsatz: je Helfer Stunden, gefahrene km (hin und zurück) und Stauzeit */
+function kostenAbrechnen_(d, s) {
+  var e = einstellungenLesen_();
+  mitSperre_(function () {
+    var a = anfrageHolen_(d.id);
+    if (!(leitetRegion_(s, a.region) || a.uebernommenVon === s.mitgliedId)) throw fehler_('Abrechnen dürfen die Regionalleitung und der Verantwortliche', 403);
+    if (['uebernommen', 'vor_ort', 'gesichert', 'abgeschlossen', 'abgebrochen'].indexOf(a.status) < 0) throw fehler_('Abrechnen ist erst nach der Übernahme möglich', 409);
+    var k = kostenSaetze_(e);
+    var zahl = function (v, max) { return Math.max(0, Math.min(max, rund2_(Number(String(v === undefined ? 0 : v).replace(',', '.')) || 0))); };
+    var posten = (Array.isArray(d.helfer) ? d.helfer : []).slice(0, 20).map(function (h) {
+      var p = { id: txtFeld_(h && h.id, 20), name: txtFeld_(h && h.name, 80), stunden: zahl(h && h.stunden, 48), km: zahl(h && h.km, 3000), stauMin: Math.round(zahl(h && h.stauMin, 600)),
+        start: txtFeld_(h && h.start, 80) };
+      p.betrag = rund2_(p.stunden * k.stunde + p.stauMin / 60 * k.stunde + p.km * k.km + k.pauschale);
+      return p;
+    }).filter(function (p) { return p.name; });
+    if (!posten.length) throw fehler_('Bitte mindestens einen Helfer abrechnen', 400);
+    var netto = rund2_(posten.reduce(function (n, p) { return n + p.betrag; }, 0));
+    var mwst = rund2_(netto * k.mwst / 100);
+    aktualisiereZeile_('Anfragen', 'id', a.id, function (r) {
+      var j = details_(r);
+      var alt = (j.kosten || {}).abrechnung;
+      j.kosten = j.kosten || {};
+      j.kosten.abrechnung = {
+        nummer: 'R-' + String(a.nummer).replace(/^SOS-/, ''), datum: alt ? alt.datum : jetzt_(), geaendert: jetzt_(),
+        posten: posten, saetze: k, netto: netto, mwst: mwst, brutto: rund2_(netto + mwst), notiz: txtFeld_(d.notiz, 500), erstelltVon: s.name,
+        absender: String(e.rechnungAbsender || ''), fuss: String(e.rechnungFuss || ''), netzwerk: e.netzwerkName,
+      };
+      r.json = JSON.stringify(j);
+      r.geaendert = txt_(jetzt_());
+      return r;
+    });
+    verlauf_(a.id, s, 'Abrechnung erstellt: ' + rund2_(netto + mwst).toFixed(2).replace('.', ',') + ' €', '', '');
+  });
   return anfrageDetail_({ id: d.id }, s);
 }
 

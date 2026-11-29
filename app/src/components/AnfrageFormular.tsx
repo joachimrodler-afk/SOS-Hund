@@ -1,7 +1,8 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { FOTO_MAX, verkleinern, type Foto } from '../lib/bilder';
 import { klassen } from '../lib/helfer';
-import type { AnfrageEingabe, Dringlichkeit } from '../lib/model';
+import type { AnfrageEingabe, Dringlichkeit, Einstellungen } from '../lib/model';
+import { euro, prognose, saetze } from '../lib/kosten';
 import { Feld, Hinweis, Knopf } from './ui';
 import { Icon } from './Icon';
 import { chipPruefen } from '../lib/chip';
@@ -32,6 +33,7 @@ function Abschnitt({ nr, titel, children }: { nr: number; titel: string; childre
 
 export interface FormularErgebnis extends AnfrageEingabe {
   datenschutz?: boolean;
+  kostenAkzeptiert?: boolean;
   website?: string;
   fotos?: { mime: string; data: string }[];
 }
@@ -91,8 +93,10 @@ function FotoAuswahl({ fotos, setFotos, fehler }: { fotos: Foto[]; setFotos: (f:
  * Formular für eine SOS-Anfrage. Wird für öffentliche Meldungen, neue Anfragen von Mitgliedern
  * und Behörden sowie zum Bearbeiten benutzt.
  */
-export function AnfrageFormular({ start, oeffentlich = false, behoerde = false, knopf, senden, zusatz, mitFotos = true }: {
+export function AnfrageFormular({ start, oeffentlich = false, behoerde = false, kosten, knopf, senden, zusatz, mitFotos = true }: {
   start: AnfrageEingabe;
+  /** Einstellungen mit Kostensätzen: Hinweis „kostenpflichtig“ mit Pflicht-Häkchen vor dem Absenden */
+  kosten?: Partial<Einstellungen> | null;
   /** Formular für Behörden: Aktenzeichen und Ansprechpartner */
   behoerde?: boolean;
   oeffentlich?: boolean;
@@ -105,6 +109,8 @@ export function AnfrageFormular({ start, oeffentlich = false, behoerde = false, 
   const [fotos, setFotos] = useState<Foto[]>([]);
   const [d, setD] = useState<AnfrageEingabe>(start);
   const [datenschutz, setDatenschutz] = useState(false);
+  const [kostenOk, setKostenOk] = useState(false);
+  const mitKosten = !!kosten && kosten.kostenAktiv !== false;
   const [website, setWebsite] = useState('');
   const [fehler, setFehler] = useState('');
   const [laedt, setLaedt] = useState(false);
@@ -148,9 +154,10 @@ export function AnfrageFormular({ start, oeffentlich = false, behoerde = false, 
     e.preventDefault();
     setFehler('');
     if (oeffentlich && !datenschutz) return setFehler('Bitte der Datenschutzerklärung zustimmen.');
+    if (mitKosten && !kostenOk) return setFehler('Bitte bestätigen, dass der Einsatz kostenpflichtig ist.');
     setLaedt(true);
     try {
-      await senden({ ...d, datenschutz, website, ...(mitFotos ? { fotos: fotos.map((f) => ({ mime: f.mime, data: f.data })) } : {}) });
+      await senden({ ...d, datenschutz, website, ...(mitKosten ? { kostenAkzeptiert: kostenOk } : {}), ...(mitFotos ? { fotos: fotos.map((f) => ({ mime: f.mime, data: f.data })) } : {}) });
     } catch (err) {
       setFehler((err as Error).message);
       window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
@@ -304,6 +311,25 @@ export function AnfrageFormular({ start, oeffentlich = false, behoerde = false, 
           </label>
         </>
       )}
+      {mitKosten && kosten && (() => {
+        const p = prognose(kosten);
+        const k = saetze(kosten);
+        return (
+          <div className="karte space-y-2 p-4 ring-2 ring-amber-300">
+            <p className="flex items-center gap-2 font-bold"><Icon name="info" className="h-5 w-5 text-amber-600" /> Der Einsatz ist kostenpflichtig</p>
+            <p className="text-sm">
+              Geschätzt <b>{euro(p.von)} bis {euro(p.bis)}</b> – je nach Dauer und Zahl der Helfer.
+              Berechnet werden {euro(k.stunde)} je Helfer und Stunde und die Fahrt jedes Helfers hin und zurück mit {euro(k.km)} je km{k.pauschale ? ` plus ${euro(k.pauschale)} Pauschale je Helfer` : ''}.
+              Wartezeit im Stau zählt als Arbeitszeit. Die Rechnung geht an Sie als Melder.
+            </p>
+            {kosten.kostenLink && <a href={kosten.kostenLink} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-semibold text-himmel-700 underline dark:text-himmel-300"><Icon name="extern" className="h-4 w-4" /> Ausführliche Preiserklärung</a>}
+            <label className="flex items-start gap-3 text-sm">
+              <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0" checked={kostenOk} onChange={(e) => setKostenOk(e.target.checked)} />
+              <span>Ich habe verstanden, dass der Einsatz kostenpflichtig ist, und beauftrage ihn. *</span>
+            </label>
+          </div>
+        );
+      })()}
       {fehler && <Hinweis art="fehler">{fehler}</Hinweis>}
       <Knopf type="submit" laedt={laedt} className="w-full text-lg"><Icon name="notfall" className="h-5 w-5" /> {knopf}</Knopf>
     </form>

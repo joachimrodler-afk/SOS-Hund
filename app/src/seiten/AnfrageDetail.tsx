@@ -12,6 +12,7 @@ import { useSitzung } from '../lib/sitzung';
 import { chipFormat, chipPruefen } from '../lib/chip';
 import { EinsatzPlanung, RolleMarke, RolleWahl, belegteRollen } from '../components/Einsatz';
 import type { EinsatzRolle } from '../lib/einsatz';
+import { KostenAbschnitt } from '../components/Kosten';
 
 const Karte = lazy(() => import('../components/Karte'));
 
@@ -174,6 +175,8 @@ function Inhalt({ id }: { id: string }) {
       )}
 
       {s.rolle !== 'behoerde' && (a.team.length > 0 || a.details.einsatz) && <EinsatzPlanung a={a} setA={setDaten} />}
+
+      {s.rolle !== 'tierheim' && <KostenAbschnitt a={a} setA={setDaten} />}
 
       {/* Ort */}
       <section className="karte p-4">

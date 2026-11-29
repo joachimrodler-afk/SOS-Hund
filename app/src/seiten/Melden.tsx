@@ -67,7 +67,7 @@ export default function Melden() {
             {einst.daten.notfall && <div className="karte md p-4" dangerouslySetInnerHTML={{ __html: markdown(einst.daten.notfall) }} />}
           </div>
         ) : (
-          <AnfrageFormular start={LEERE_ANFRAGE} oeffentlich knopf="Meldung absenden" senden={senden} />
+          <AnfrageFormular start={LEERE_ANFRAGE} oeffentlich kosten={einst.daten ?? { kostenAktiv: true }} knopf="Meldung absenden" senden={senden} />
         )}
         <p className="text-center text-xs text-slate-500"><Link to="/info#datenschutz" className="underline">Datenschutzhinweis</Link></p>
       </div>

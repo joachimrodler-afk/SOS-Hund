@@ -148,7 +148,7 @@ export interface VerlaufEintrag {
 export interface AnfrageDetail extends AnfrageKurz {
   details: Partial<Omit<AnfrageEingabe, 'dringlichkeit'>> & { hund?: Partial<Hund>; adresse?: Partial<Adresse>; auftraggeber?: Partial<Auftraggeber>; einsatz?: Einsatz; transport?: Transport | null; kosten?: Kosten };
   verlauf: VerlaufEintrag[];
-  rechte: { bearbeiten: boolean; leiten: boolean; uebernehmen: boolean; helfen: boolean; zurueckgeben: boolean; aendern: boolean; eigene: boolean; imTeam?: boolean };
+  rechte: { bearbeiten: boolean; leiten: boolean; uebernehmen: boolean; helfen: boolean; zurueckgeben: boolean; aendern: boolean; eigene: boolean; imTeam?: boolean; abrechnen?: boolean };
   team: { id: string; name: string; telefon: string; rolle: string; einsatzRolle?: EinsatzRolle | ''; material?: MaterialPosten[] }[];
 }
 
@@ -193,6 +193,21 @@ export interface Einstellungen {
   meldenAktiv?: boolean;
   /** nur Admin: Telefonnummern, deren Meldungen still verworfen werden */
   gesperrteNummern?: string[];
+  /** Kosten: Einsätze sind kostenpflichtig, Rechnung an den Melder */
+  kostenAktiv?: boolean;
+  kostenStunde?: number;
+  kostenKm?: number;
+  kostenPauschale?: number;
+  kostenStundenMin?: number;
+  kostenStundenMax?: number;
+  kostenHelferMin?: number;
+  kostenHelferMax?: number;
+  kostenKmSchaetzung?: number;
+  kostenLink?: string;
+  /** nur Admin: Angaben für die Rechnung */
+  rechnungAbsender?: string;
+  rechnungFuss?: string;
+  rechnungMwst?: number;
 }
 
 export interface StartDaten {
@@ -274,6 +289,16 @@ export interface Transport {
 }
 
 /** Kosten eines Einsatzes (Prognose bei der Meldung, Abrechnung danach) */
+export interface KostenSaetze { stunde: number; km: number; pauschale: number; mwst: number }
+export interface KostenPosten { id: string; name: string; stunden: number; km: number; stauMin: number; start: string; betrag: number }
+export interface Abrechnung {
+  nummer: string; datum: string; geaendert: string; posten: KostenPosten[]; saetze: KostenSaetze;
+  netto: number; mwst: number; brutto: number; notiz: string; erstelltVon: string; absender: string; fuss: string; netzwerk: string;
+}
 export interface Kosten {
-  [k: string]: unknown;
+  akzeptiert?: boolean;
+  zeit?: string;
+  prognose?: { von: number; bis: number };
+  saetze?: KostenSaetze;
+  abrechnung?: Abrechnung;
 }

@@ -4,13 +4,14 @@ import { NurAngemeldet } from '../components/Anmelden';
 import { AnfrageFormular, LEERE_ANFRAGE } from '../components/AnfrageFormular';
 import { Hinweis, Knopf, Laden, Seite, useLaden } from '../components/ui';
 import { api } from '../lib/api';
-import type { AnfrageEingabe, Mitglied } from '../lib/model';
+import type { AnfrageEingabe, Einstellungen, Mitglied } from '../lib/model';
 import { useSitzung } from '../lib/sitzung';
 
 function Inhalt() {
   const s = useSitzung()!;
   const nav = useNavigate();
   const ich = useLaden(() => api<Mitglied>('ich'), [s.token]);
+  const einst = useLaden(() => api<Einstellungen>('einstellungen'));
   const [ergebnis, setErgebnis] = useState<{ id: string; nummer: string; region: string; benachrichtigt: number } | null>(null);
 
   if (ergebnis) {
@@ -36,7 +37,7 @@ function Inhalt() {
       <p className="text-sm text-slate-600 dark:text-slate-300">
         Die Anfrage wird über die PLZ einer Region zugeordnet. Alle einsatzbereiten Helfer dort bekommen sofort eine Push-Nachricht (ohne Adresse).
       </p>
-      <AnfrageFormular start={start} behoerde={s.rolle === 'behoerde'} knopf="Anfrage senden" senden={async (d) => {
+      <AnfrageFormular start={start} behoerde={s.rolle === 'behoerde'} kosten={s.rolle === 'behoerde' ? einst.daten ?? { kostenAktiv: true } : null} knopf="Anfrage senden" senden={async (d) => {
         const r = await api<{ id: string; nummer: string; region: string; benachrichtigt: number }>('anfrage_anlegen', { ...d });
         setErgebnis(r);
         window.scrollTo(0, 0);
