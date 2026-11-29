@@ -5,6 +5,7 @@ import { TelLink } from '../../components/Anfrage';
 import { Icon } from '../../components/Icon';
 import { Fehler, Feld, Hinweis, Knopf, Laden, Seite, useLaden } from '../../components/ui';
 import { api } from '../../lib/api';
+import { SPEICHER } from '../../config';
 import { datumKurz, klassen } from '../../lib/helfer';
 import { ROLLEN_NAME, type Mitglied, type Rolle } from '../../lib/model';
 import { regionenNamen, useRegionen } from '../../lib/regionen';
@@ -202,11 +203,18 @@ function Inhalt() {
   const [pin, setPin] = useState<{ name: string; pin: string; telefon: string; email: string } | null>(null);
   const [suche, setSuche] = useState('');
   const [rolle, setRolle] = useState<Rolle | ''>('');
+  const [sortierung, setSortierung] = useState<'nachname' | 'vorname'>(() => {
+    try { return localStorage.getItem(SPEICHER + 'zugaenge.sortierung') === 'vorname' ? 'vorname' : 'nachname'; } catch { return 'nachname'; }
+  });
+  const sortiere = (x: 'nachname' | 'vorname') => { setSortierung(x); try { localStorage.setItem(SPEICHER + 'zugaenge.sortierung', x); } catch { /* ignorieren */ } };
   const [params] = useSearchParams();
   const zielId = params.get('id') ?? '';
   if (fehler) return <Fehler fehler={fehler} nochmal={neu} />;
   if (laedt && !daten) return <Laden />;
-  const liste = (daten ?? []).filter((m) => (!rolle || m.rolle === rolle) && `${m.vorname} ${m.nachname} ${m.organisation}`.toLowerCase().includes(suche.toLowerCase()));
+  const schluessel = (m: Mitglied) => (sortierung === 'vorname' ? `${m.vorname} ${m.nachname}` : `${m.nachname} ${m.vorname}`);
+  const liste = (daten ?? [])
+    .filter((m) => (!rolle || m.rolle === rolle) && `${m.vorname} ${m.nachname} ${m.organisation}`.toLowerCase().includes(suche.toLowerCase()))
+    .sort((a, b) => schluessel(a).localeCompare(schluessel(b), 'de', { sensitivity: 'base' }));
   return (
     <div className="space-y-3">
       {pin && <PinAnzeige {...pin} schliessen={() => setPin(null)} />}
@@ -218,6 +226,15 @@ function Inhalt() {
           <option value="">alle Rollen</option>
           {ROLLEN.map((r) => <option key={r} value={r}>{ROLLEN_NAME[r]}</option>)}
         </select>
+      </div>
+      <div className="flex items-center gap-2 text-sm">
+        <span className="text-slate-500">Sortiert nach</span>
+        <div className="grid grid-cols-2 gap-1 rounded-xl bg-himmel-100 p-1 dark:bg-slate-800" role="group" aria-label="Sortierung">
+          {(['nachname', 'vorname'] as const).map((x) => (
+            <button key={x} type="button" aria-pressed={sortierung === x} onClick={() => sortiere(x)}
+              className={klassen('min-h-9 rounded-lg px-3 font-semibold', sortierung === x && 'bg-white shadow dark:bg-slate-700')}>{x === 'nachname' ? 'Nachname' : 'Vorname'}</button>
+          ))}
+        </div>
       </div>
       <p className="text-sm text-slate-500">{liste.length} Zugänge · {liste.filter((m) => m.aktiv && m.rolle !== 'behoerde' && m.rolle !== 'tierheim' && m.verfuegbar).length} einsatzbereit</p>
       <div className="karte divide-y divide-himmel-100 overflow-hidden dark:divide-slate-700">
