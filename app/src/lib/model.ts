@@ -97,6 +97,9 @@ export interface Auftraggeber {
   ort?: string;
   /** Der Melder ist selbst der Hundehalter – Name, Telefon, E-Mail und Adresse kommen aus „Wo ist der Hund?“ */
   istHalter?: boolean;
+  /** nur Behörden: Aktenzeichen und Ansprechpartner vor Ort */
+  aktenzeichen?: string;
+  ansprechpartner?: string;
 }
 
 export interface AnfrageEingabe {

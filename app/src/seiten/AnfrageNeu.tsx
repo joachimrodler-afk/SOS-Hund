@@ -36,7 +36,7 @@ function Inhalt() {
       <p className="text-sm text-slate-600 dark:text-slate-300">
         Die Anfrage wird über die PLZ einer Region zugeordnet. Alle einsatzbereiten Helfer dort bekommen sofort eine Push-Nachricht (ohne Adresse).
       </p>
-      <AnfrageFormular start={start} knopf="Anfrage senden" senden={async (d) => {
+      <AnfrageFormular start={start} behoerde={s.rolle === 'behoerde'} knopf="Anfrage senden" senden={async (d) => {
         const r = await api<{ id: string; nummer: string; region: string; benachrichtigt: number }>('anfrage_anlegen', { ...d });
         setErgebnis(r);
         window.scrollTo(0, 0);

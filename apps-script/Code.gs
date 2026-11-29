@@ -372,7 +372,7 @@ function darfSehen_(a, s) {
   var regionen = [a.region].concat(liste_(a.eskaliertAn));
   var inRegion = !!a.region && s.regionen.indexOf(a.region) >= 0;
   if (s.rolle === 'tierheim') return (details_(a).transport || {}).tierheimId === s.mitgliedId;
-  if (s.rolle === 'behoerde') return a.erstelltVon === s.mitgliedId || (inRegion && a.status !== 'ungeprueft' && a.status !== 'verworfen');
+  if (s.rolle === 'behoerde') return a.erstelltVon === s.mitgliedId; // Behörden sehen nur ihre eigenen Fälle
   if (s.rolle === 'regionalleiter' && inRegion) return true;
   if (a.status === 'ungeprueft' || a.status === 'verworfen') return false;
   return schnitt_(regionen.filter(Boolean), s.regionen);
@@ -1026,6 +1026,7 @@ function anfrageDaten_(d) {
       email: txtFeld_(ag.email, 80), erreichbar: txtFeld_(ag.erreichbar, 120),
       strasse: txtFeld_(ag.strasse, 100), plz: txtFeld_(ag.plz, 5), ort: txtFeld_(ag.ort, 60),
       istHalter: ag.istHalter === true,
+      aktenzeichen: txtFeld_(ag.aktenzeichen, 60), ansprechpartner: txtFeld_(ag.ansprechpartner, 80),
     },
   };
   // Melder ist selbst der Hundehalter: Name, Telefon und E-Mail des Halters gelten auch als Kontakt
@@ -1072,7 +1073,7 @@ function naechsteNummer_() {
 /** Kurzfassung für Liste und Karte */
 function anfrageKurz_(a, s) {
   var d = details_(a);
-  return {
+  var o = {
     id: a.id, nummer: a.nummer, region: a.region, regionName: regionName_(a.region), status: a.status, dringlichkeit: a.dringlichkeit,
     quelle: a.quelle, erstellt: zelle_(a.erstellt), geaendert: zelle_(a.geaendert), beschreibung: d.beschreibung || '',
     ort: d.adresse ? (d.adresse.plz + ' ' + d.adresse.ort) : '', lat: d.adresse && d.adresse.lat, lon: d.adresse && d.adresse.lon,
@@ -1083,6 +1084,37 @@ function anfrageKurz_(a, s) {
     anonymisiert: String(a.anonymisiert) === 'true',
     fotos: (d.fotos || []).length,
   };
+  return s && s.rolle === 'behoerde' ? kurzAnonym_(o) : o;
+}
+
+// Helfer bleiben gegenüber Behörden anonym (Handout: nur P1 bis P5 nennen)
+function kurzAnonym_(o) {
+  o.uebernommenVon = '';
+  o.uebernommenName = o.uebernommenName ? 'Einsatz-Team' : '';
+  o.helfer = o.helfer.map(function (h, i) { return { id: '', name: 'Helfer ' + (i + 1) }; });
+  return o;
+}
+
+function detailAnonym_(o, a, s) {
+  var e = o.details.einsatz || {};
+  var rollen = e.rollen || {};
+  var team = [a.uebernommenVon].concat(helferListe_(a).map(function (h) { return h.id; })).filter(Boolean);
+  // Kontakt für die Behörde: P4 (Verbindung zu Behörden), sonst der Verantwortliche – nur Rolle und Telefon, kein Name
+  var p4 = team.filter(function (id) { return rollen[id] === 'P4'; })[0] || a.uebernommenVon;
+  o.team = o.team.map(function (t) {
+    var r = rollen[t.id] || '';
+    return { id: '', name: r ? 'Einsatz-Team' : (t.rolle === 'verantwortlich' ? 'Verantwortlich' : 'Helfer'), telefon: t.id === p4 ? t.telefon : '', rolle: t.id === p4 ? 'Ansprechpartner für Behörden' : '',
+      einsatzRolle: r, material: [] };
+  });
+  o.verlauf = o.verlauf.map(function (v, i) {
+    if (v.mitgliedId !== s.mitgliedId && v.name !== 'Öffentliche Meldung') v.name = 'Einsatz-Team';
+    v.aktion = String(v.aktion).replace(/ als P\d$/, '');
+    return v;
+  });
+  if (o.details.einsatz) o.details.einsatz = { ampel: e.ampel };
+  if (o.details.transport) o.details.transport.gewaehltVon = 'Einsatz-Team';
+  kurzAnonym_(o);
+  return o;
 }
 
 function anfragenListe_(d, s) {
@@ -1114,7 +1146,7 @@ function anfrageDetail_(d, s) {
   var o = anfrageKurz_(a, s);
   o.details = details_(a);
   o.verlauf = zeilen_('Verlauf').filter(function (v) { return v.anfrageId === a.id; }).map(function (v) {
-    return { zeit: zelle_(v.zeit), name: v.name, aktion: v.aktion, status: v.status, notiz: v.notiz };
+    return { zeit: zelle_(v.zeit), name: v.name, aktion: v.aktion, status: v.status, notiz: v.notiz, mitgliedId: v.mitgliedId };
   }).sort(function (x, y) { return x.zeit.localeCompare(y.zeit); });
   o.rechte = {
     bearbeiten: darfBearbeiten_(a, s),
@@ -1133,6 +1165,8 @@ function anfrageDetail_(d, s) {
     return { id: m.id, name: m.vorname + ' ' + m.nachname, telefon: zelle_(m.telefon), rolle: m.id === a.uebernommenVon ? 'verantwortlich' : 'Helfer',
       einsatzRolle: (e.rollen || {})[m.id] || '', material: (e.material || {})[m.id] || [] };
   });
+  if (s.rolle === 'behoerde') return detailAnonym_(o, a, s);
+  o.verlauf.forEach(function (v) { delete v.mitgliedId; });
   return o;
 }
 
@@ -1702,7 +1736,7 @@ function auftraggeberInformieren_(a, s) {
       to: mail,
       subject: name + ': Ihre Anfrage ' + a.nummer + ' wurde übernommen',
       body: 'Guten Tag ' + (dt.auftraggeber.name || '') + ',\n\nIhre Anfrage ' + a.nummer + ' (' + (dt.beschreibung || '') + ') wurde von '
-        + s.name + ' übernommen. Wir melden uns bei Ihnen unter ' + (dt.auftraggeber.telefon || 'der angegebenen Nummer') + '.\n\n'
+        + (a.quelle === 'behoerde' ? 'unserem Einsatz-Team' : s.name) + ' übernommen. Wir melden uns bei Ihnen unter ' + (dt.auftraggeber.telefon || 'der angegebenen Nummer') + '.\n\n'
         + 'Viele Grüße\n' + name + '\n\n(Diese Nachricht wurde automatisch erstellt.)',
     });
   } catch (e) { console.warn('Mail an Auftraggeber fehlgeschlagen: ' + e); }

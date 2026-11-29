@@ -292,7 +292,7 @@ assert.equal(st.akut, 1);
 assert.equal(ok(aufruf('start', {})).offen, undefined, 'öffentlich keine Zahlen');
 assert.equal(ok(aufruf('einstellungen', {})).eskalationMin, undefined, 'interne Einstellungen nicht öffentlich');
 const exp = ok(aufruf('export', {}, vet.token));
-assert.ok(exp.length >= 3);
+assert.ok(exp.length >= 1); // Behörden exportieren nur ihre eigenen Fälle
 nein(aufruf('export', {}, max.token), 'Mitglieder exportieren nicht');
 ok(aufruf('profil_speichern', { verfuegbar: false, telefon: '0170 9', profil: { fahrzeug: true, box: true } }, mia.token));
 pushes.length = 0;
@@ -449,6 +449,27 @@ const mitChip = ok(aufruf('anfrage_anlegen', { ...anfrage, hund: { ...anfrage.hu
   ok(aufruf('anfrage_bearbeiten', { ...anfrage, id: tA.id }, rita.token));
   assert.equal(ok(aufruf('anfrage_detail', { id: tA.id }, th.token)).details.transport.tierheimId, th.mitgliedId, 'Transport bleibt beim Bearbeiten');
   assert.equal(ok(aufruf('regionen_verwaltung', {}, admin.token)).find((r) => r.id === muc).helferIds.includes(th.mitgliedId), false, 'Tierheim ist kein Helfer');
+}
+
+// Behörden: nur eigene Fälle, Aktenzeichen, Helfer anonym
+{
+  const vet2 = neu('behoerde', [muc], 'Otto', 'Ordnung', { organisation: 'Ordnungsamt' });
+  const b1 = ok(aufruf('anfrage_anlegen', { ...anfrage, beschreibung: 'Behörden-Test', auftraggeber: { ...anfrage.auftraggeber, aktenzeichen: 'OA-7', ansprechpartner: 'PHK Meier' } }, vet2.token));
+  assert.equal(ok(aufruf('anfragen_liste', { filter: 'alle' }, vet2.token)).every((x) => x.id === b1.id), true, 'nur eigene Fälle');
+  nein(aufruf('anfrage_detail', { id: b1.id }, vet.token), 'andere Behörde sieht den Fall nicht');
+  ok(aufruf('anfrage_uebernehmen', { id: b1.id, rolle: 'P1' }, max.token));
+  const tom2 = neu('mitglied', [muc], 'Paul', 'Vier');
+  ok(aufruf('anfrage_helfen', { id: b1.id, dabei: true, rolle: 'P4' }, tom2.token));
+  const sicht = ok(aufruf('anfrage_detail', { id: b1.id }, vet2.token));
+  assert.equal(sicht.details.auftraggeber.aktenzeichen, 'OA-7');
+  assert.equal(sicht.uebernommenName, 'Einsatz-Team');
+  assert.ok(!JSON.stringify(sicht.team).includes('Max'), 'keine Helfernamen');
+  assert.ok(!JSON.stringify(sicht.verlauf).includes('Max'), 'keine Namen im Verlauf');
+  assert.equal(sicht.team.filter((t) => t.telefon).length, 1, 'nur P4 mit Telefon');
+  assert.equal(sicht.team.find((t) => t.telefon).einsatzRolle, 'P4');
+  const liste = ok(aufruf('anfragen_liste', {}, vet2.token));
+  assert.ok(!JSON.stringify(liste).includes('Max'), 'Liste ohne Helfernamen');
+  assert.equal(ok(aufruf('anfrage_detail', { id: b1.id }, max.token)).uebernommenName, 'Max Muster', 'Helfer sehen Namen');
 }
 
 console.log('Backend-Ablauftest: alles ok');

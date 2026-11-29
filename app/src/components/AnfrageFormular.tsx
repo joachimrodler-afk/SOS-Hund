@@ -91,8 +91,10 @@ function FotoAuswahl({ fotos, setFotos, fehler }: { fotos: Foto[]; setFotos: (f:
  * Formular für eine SOS-Anfrage. Wird für öffentliche Meldungen, neue Anfragen von Mitgliedern
  * und Behörden sowie zum Bearbeiten benutzt.
  */
-export function AnfrageFormular({ start, oeffentlich = false, knopf, senden, zusatz, mitFotos = true }: {
+export function AnfrageFormular({ start, oeffentlich = false, behoerde = false, knopf, senden, zusatz, mitFotos = true }: {
   start: AnfrageEingabe;
+  /** Formular für Behörden: Aktenzeichen und Ansprechpartner */
+  behoerde?: boolean;
   oeffentlich?: boolean;
   knopf: string;
   senden: (d: FormularErgebnis) => Promise<void>;
@@ -257,6 +259,12 @@ export function AnfrageFormular({ start, oeffentlich = false, knopf, senden, zus
       </Abschnitt>
 
       <Abschnitt nr={4} titel={oeffentlich ? 'Ihre Kontaktdaten' : 'Auftraggeber'}>
+        {(behoerde || !!d.auftraggeber.aktenzeichen || !!d.auftraggeber.ansprechpartner) && (
+          <div className="grid gap-3 rounded-xl bg-himmel-50 p-3 sm:grid-cols-2 dark:bg-slate-800">
+            <Feld label="Aktenzeichen"><input className="eingabe" maxLength={60} value={d.auftraggeber.aktenzeichen ?? ''} onChange={(e) => ag('aktenzeichen', e.target.value)} placeholder="z. B. VetA-2026-123" /></Feld>
+            <Feld label="Ansprechpartner vor Ort"><input className="eingabe" maxLength={80} value={d.auftraggeber.ansprechpartner ?? ''} onChange={(e) => ag('ansprechpartner', e.target.value)} placeholder="Name und Telefon, z. B. Polizei" /></Feld>
+          </div>
+        )}
         <label className={klassen('flex min-h-12 items-start gap-3 rounded-xl p-3 text-sm ring-1',
           d.auftraggeber.istHalter ? 'bg-himmel-50 ring-himmel-300 dark:bg-slate-800' : 'ring-himmel-200 dark:ring-slate-600')}>
           <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0" checked={!!d.auftraggeber.istHalter} onChange={(e) => setzeHalter(e.target.checked)} />
