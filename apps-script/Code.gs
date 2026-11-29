@@ -139,6 +139,8 @@ var AKTIONEN = {
   mitglied_anlegen: { recht: 'admin', fn: mitgliedAnlegen_ },
   mitglied_aendern: { recht: 'leitung', fn: mitgliedAendern_ },
   mitglied_loeschen: { recht: 'admin', fn: mitgliedLoeschen_ },
+  dubletten_liste: { recht: 'leitung', fn: dublettenListe_ },
+  mitglieder_zusammenfuehren: { recht: 'admin', fn: mitgliederZusammenfuehren_ },
   pin_zuruecksetzen: { recht: 'leitung', fn: pinZuruecksetzen_ },
   regionen_verwaltung: { recht: 'leitung', fn: regionenVerwaltung_ },
   region_speichern: { recht: 'admin', fn: regionSpeichern_ },
@@ -655,6 +657,92 @@ function mitgliedLoeschen_(d, s) {
     loescheZeilen_('PushAbos', function (r) { return r.mitgliedId === d.id; });
   });
   return true;
+}
+
+// ---------------------------------------------------------------------
+// Doppelte Zugänge: dieselbe Person mehrfach registriert (z. B. mit verschiedenen PLZ/Regionen)
+// ---------------------------------------------------------------------
+function telNorm_(t) {
+  var z = nurZiffern_(t);
+  if (/^0049/.test(z)) z = '0' + z.slice(4); else if (/^49/.test(z) && z.length > 10) z = '0' + z.slice(2);
+  return z;
+}
+
+/** Gruppen von Zugängen mit gleicher Telefonnummer, E-Mail oder gleichem Namen */
+function dublettenListe_(d, s) {
+  var alle = zeilen_('Mitglieder').filter(function (m) { return s.rolle === 'admin' || darfMitgliedVerwalten_(m, s); });
+  var gruppen = [], zugeordnet = {};
+  var schluessel = function (m) {
+    return [telNorm_(m.telefon).length >= 6 ? 't:' + telNorm_(m.telefon) : '', m.email ? 'e:' + String(m.email).trim().toLowerCase() : '',
+      'n:' + (String(m.vorname) + ' ' + String(m.nachname)).trim().toLowerCase().replace(/\s+/g, ' ')].filter(Boolean);
+  };
+  alle.forEach(function (m, i) {
+    if (zugeordnet[m.id]) return;
+    var k = schluessel(m), gruppe = [m], gruende = {};
+    alle.slice(i + 1).forEach(function (x) {
+      if (zugeordnet[x.id]) return;
+      var gemeinsam = schluessel(x).filter(function (y) { return k.indexOf(y) >= 0; });
+      if (gemeinsam.length) { gruppe.push(x); gemeinsam.forEach(function (g) { gruende[g.charAt(0)] = true; }); }
+    });
+    if (gruppe.length > 1) {
+      gruppe.forEach(function (x) { zugeordnet[x.id] = true; });
+      gruppen.push({
+        grund: Object.keys(gruende).map(function (g) { return { t: 'gleiche Telefonnummer', e: 'gleiche E-Mail', n: 'gleicher Name' }[g]; }),
+        zugaenge: gruppe.map(function (x) { return mitgliedOeffentlich_(x); }),
+      });
+    }
+  });
+  return gruppen;
+}
+
+/** Zwei Zugänge zusammenführen: „weg“ geht in „behalten“ auf (Regionen, Kontaktdaten, Einsätze, Verlauf) */
+function mitgliederZusammenfuehren_(d, s) {
+  if (!d.behalten || !d.weg || d.behalten === d.weg) throw fehler_('Bitte zwei verschiedene Zugänge wählen', 400);
+  superSchutz_(d.weg, s);
+  var b = mitgliedNachId_(d.behalten), w = mitgliedNachId_(d.weg);
+  if (!b || !w) throw fehler_('Zugang nicht gefunden', 404);
+  if (d.weg === s.mitgliedId) throw fehler_('Den eigenen Zugang bitte behalten, nicht entfernen', 400);
+  var ersetze = function (id) { return id === w.id ? b.id : id; };
+  mitSperre_(function () {
+    aktualisiereZeile_('Mitglieder', 'id', b.id, function (r) {
+      var reg = liste_(r.regionen);
+      liste_(w.regionen).forEach(function (x) { if (reg.indexOf(x) < 0) reg.push(x); });
+      r.regionen = reg.join(',');
+      ['telefon', 'email', 'organisation'].forEach(function (k) { if (!String(r[k] || '').replace(/^'/, '') && w[k]) r[k] = k === 'telefon' ? txt_(zelle_(w[k])) : w[k]; });
+      if (String(r.aktiv) !== 'true' && String(w.aktiv) === 'true') r.aktiv = 'true';
+      var pb = profil_(r), pw = profil_(w);
+      Object.keys(pw).forEach(function (k) { if (pb[k] === undefined || pb[k] === '' || pb[k] === false) pb[k] = pw[k]; });
+      r.profil = JSON.stringify(pb);
+      return r;
+    });
+    zeilen_('Anfragen').forEach(function (a) {
+      if (String(a.erstelltVon) !== w.id && String(a.uebernommenVon) !== w.id && String(a.helfer).indexOf(w.id) < 0 && String(a.json).indexOf(w.id) < 0) return;
+      aktualisiereZeile_('Anfragen', 'id', a.id, function (r) {
+        r.erstelltVon = ersetze(r.erstelltVon);
+        if (r.uebernommenVon === w.id) { r.uebernommenVon = b.id; r.uebernommenName = b.vorname + ' ' + b.nachname; }
+        var h = helferListe_(r).map(function (x) { return x.id === w.id ? { id: b.id, name: b.vorname + ' ' + b.nachname } : x; })
+          .filter(function (x, i, l) { return x.id !== r.uebernommenVon && l.findIndex(function (y) { return y.id === x.id; }) === i; });
+        r.helfer = JSON.stringify(h);
+        var j = details_(r), e = j.einsatz;
+        if (e) ['rollen', 'material'].forEach(function (k) { if (e[k] && e[k][w.id] !== undefined) { if (e[k][b.id] === undefined) e[k][b.id] = e[k][w.id]; delete e[k][w.id]; } });
+        if (j.transport && j.transport.tierheimId === w.id) j.transport.tierheimId = b.id;
+        if (j.kosten && j.kosten.abrechnung) j.kosten.abrechnung.posten.forEach(function (p) { p.id = ersetze(p.id); });
+        r.json = JSON.stringify(j);
+        return r;
+      });
+    });
+    zeilen_('Verlauf').forEach(function (v) { if (v.mitgliedId === w.id) aktualisiereZeile_('Verlauf', 'id', v.id, function (r) { r.mitgliedId = b.id; return r; }); });
+    zeilen_('Nachrichten').forEach(function (n) {
+      if (n.leiterId === w.id || n.vonId === w.id) aktualisiereZeile_('Nachrichten', 'id', n.id, function (r) { r.leiterId = ersetze(r.leiterId); r.vonId = ersetze(r.vonId); return r; });
+    });
+    zeilen_('PushAbos').forEach(function (p) { if (p.mitgliedId === w.id) aktualisiereZeile_('PushAbos', 'fcmToken', p.fcmToken, function (r) { r.mitgliedId = b.id; return r; }); });
+    sitzungCacheLeeren_(w.id);
+    loescheZeilen_('Sitzungen', function (r) { return r.mitgliedId === w.id; });
+    loescheZeilen_('Mitglieder', function (r) { return r.id === w.id; });
+  });
+  sitzungCacheLeeren_(b.id);
+  protokoll_(s, 'Zugänge zusammengeführt: ' + w.vorname + ' ' + w.nachname + ' → ' + b.vorname + ' ' + b.nachname, '');
+  return mitgliedOeffentlich_(mitgliedNachId_(b.id));
 }
 
 function setzePin_(id, pin) {

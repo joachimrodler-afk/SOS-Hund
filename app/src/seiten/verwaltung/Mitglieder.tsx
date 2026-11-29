@@ -147,6 +147,55 @@ function Anlegen({ fertig }: { fertig: (p: { name: string; pin: string; telefon:
   );
 }
 
+/** Dieselbe Person mehrfach registriert (gleiche Telefonnummer, E-Mail oder gleicher Name) – Admins führen zusammen */
+function Dubletten({ geaendert }: { geaendert: () => void }) {
+  const s = useSitzung()!;
+  const alle = useRegionen();
+  const liste = useLaden(() => api<{ grund: string[]; zugaenge: Mitglied[] }[]>('dubletten_liste'), [s.token]);
+  const [laedt, setLaedt] = useState('');
+  const [fehler, setFehler] = useState('');
+  const [offen, setOffen] = useState(false);
+  if (!liste.daten?.length) return null;
+
+  async function zusammen(behalten: Mitglied, weg: Mitglied[]) {
+    const namen = weg.map((w) => `„${w.vorname} ${w.nachname}“`).join(', ');
+    if (!confirm(`${namen} in „${behalten.vorname} ${behalten.nachname}“ zusammenführen?\n\nRegionen, fehlende Kontaktdaten, Einsätze und Verlauf werden übernommen. Die anderen Zugänge werden gelöscht und abgemeldet.`)) return;
+    setLaedt(behalten.id); setFehler('');
+    try {
+      for (const w of weg) await api('mitglieder_zusammenfuehren', { behalten: behalten.id, weg: w.id });
+      await liste.neu(); geaendert();
+    } catch (e) { setFehler((e as Error).message); } finally { setLaedt(''); }
+  }
+
+  return (
+    <section className="karte space-y-2 p-4 ring-2 ring-sonne">
+      <button type="button" className="flex w-full items-center justify-between text-left font-bold" onClick={() => setOffen(!offen)} aria-expanded={offen}>
+        <span>{liste.daten.length} mögliche doppelte Zugänge</span><Icon name={offen ? 'x' : 'rechts'} className="h-5 w-5 text-slate-400" />
+      </button>
+      {offen && (
+        <div className="space-y-3">
+          <p className="text-sm text-slate-500">Dieselbe Person ist offenbar mehrfach registriert, oft mit verschiedenen Postleitzahlen.{s.rolle === 'admin' ? ' Wähle, welcher Zugang bleibt.' : ' Zusammenführen können die Admins.'}</p>
+          {fehler && <Hinweis art="fehler">{fehler}</Hinweis>}
+          {liste.daten.map((g, i) => (
+            <div key={i} className="space-y-2 rounded-xl bg-himmel-50 p-3 dark:bg-slate-800">
+              <p className="text-xs font-semibold text-amber-800 dark:text-amber-300">{g.grund.join(', ')}</p>
+              {g.zugaenge.map((m) => (
+                <div key={m.id} className="flex flex-wrap items-center gap-2 text-sm">
+                  <span className="flex-1"><b>{m.vorname} {m.nachname}</b> · {ROLLEN_NAME[m.rolle]}<span className="block text-xs text-slate-500">{regionenNamen(m.regionen, alle) || 'keine Region'} · {m.telefon} {m.email}{m.letzteAnmeldung ? ` · zuletzt ${datumKurz(m.letzteAnmeldung)}` : ' · nie angemeldet'}</span></span>
+                  {s.rolle === 'admin' && (
+                    <Knopf art="sekundaer" className="min-h-9 px-3 text-sm" laedt={laedt === m.id} disabled={!!laedt}
+                      onClick={() => zusammen(m, g.zugaenge.filter((x) => x.id !== m.id))}>Diesen behalten</Knopf>
+                  )}
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function Inhalt() {
   const s = useSitzung()!;
   const { daten, fehler, laedt, neu } = useLaden(() => api<Mitglied[]>('mitglieder_liste'));
@@ -162,6 +211,7 @@ function Inhalt() {
     <div className="space-y-3">
       {pin && <PinAnzeige {...pin} schliessen={() => setPin(null)} />}
       {s.rolle === 'admin' && <Anlegen fertig={(p) => { setPin(p); void neu(); }} />}
+      <Dubletten geaendert={() => void neu()} />
       <div className="flex gap-2">
         <input className="eingabe" placeholder="Suchen …" value={suche} onChange={(e) => setSuche(e.target.value)} />
         <select className="eingabe w-40" value={rolle} onChange={(e) => setRolle(e.target.value as Rolle | '')}>

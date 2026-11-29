@@ -127,6 +127,7 @@ function beispieldaten() {
     intern.mitgliedSchreiben_({ vorname, nachname, rolle, regionen: regionen.join(','), telefon: extra.telefon ?? '0170 0000000', email: extra.email ?? '', organisation: extra.organisation ?? '' }, pin);
   neu('Rita', 'Regional', 'regionalleiter', [muc], '222222', { telefon: '0170 2222222' });
   neu('Max', 'Muster', 'mitglied', [muc], '111111', { telefon: '0171 1111111' });
+  neu('Maximilian', 'Muster', 'mitglied', [fs], '119119', { telefon: '+49 171 1111111' }); // doppelt registriert – zum Ausprobieren „Zusammenführen“
   neu('Mia', 'Helfer', 'mitglied', [muc, fs], '333333', { telefon: '0172 3333333' });
   neu('Erik', 'Ebersberger', 'mitglied', [ebe], '555555', { telefon: '0173 5555555' });
   neu('Vera', 'Veterinär', 'behoerde', [muc], '444444', { organisation: 'Veterinäramt Freising', telefon: '089 6221-0', email: 'veterinaeramt@example.org' });

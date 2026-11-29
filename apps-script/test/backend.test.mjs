@@ -501,4 +501,25 @@ const mitChip = ok(aufruf('anfrage_anlegen', { ...anfrage, hund: { ...anfrage.hu
   ok(aufruf('einstellungen_speichern', { kostenPauschale: 0, rechnungMwst: 0 }, admin.token));
 }
 
+// Doppelte Zugänge erkennen und zusammenführen
+{
+  const d1 = neu('mitglied', [ebe], 'Dora', 'Doppel', { telefon: '0175 5550000' });
+  const d2 = neu('mitglied', [muc], 'Dora', 'Doppelt', { telefon: '+49 175 5550000', email: 'dora@example.org' });
+  const gruppen = ok(aufruf('dubletten_liste', {}, admin.token));
+  const g = gruppen.find((x) => x.zugaenge.some((z) => z.id === d1.mitgliedId));
+  assert.ok(g && g.zugaenge.some((z) => z.id === d2.mitgliedId), 'gleiche Nummer erkannt');
+  assert.ok(g.grund.includes('gleiche Telefonnummer'));
+  const dA = ok(aufruf('anfrage_anlegen', { ...anfrage, beschreibung: 'Dubletten-Test' }, vet.token));
+  ok(aufruf('anfrage_uebernehmen', { id: dA.id, rolle: 'P2' }, d2.token));
+  nein(aufruf('mitglieder_zusammenfuehren', { behalten: d1.mitgliedId, weg: d2.mitgliedId }, rita.token), 'nur Admin');
+  const m = ok(aufruf('mitglieder_zusammenfuehren', { behalten: d1.mitgliedId, weg: d2.mitgliedId }, admin.token));
+  assert.deepEqual(m.regionen.sort(), [muc, ebe].sort(), 'Regionen vereint');
+  assert.equal(m.email, 'dora@example.org', 'fehlende E-Mail übernommen');
+  nein(aufruf('ich', {}, d2.token), 'alter Zugang abgemeldet');
+  const det = ok(aufruf('anfrage_detail', { id: dA.id }, d1.token));
+  assert.equal(det.uebernommenVon, d1.mitgliedId, 'Einsatz übernommen');
+  assert.equal(det.details.einsatz.rollen[d1.mitgliedId], 'P2', 'Rolle übernommen');
+  assert.equal(ok(aufruf('dubletten_liste', {}, admin.token)).some((x) => x.zugaenge.some((z) => z.id === d1.mitgliedId)), false);
+}
+
 console.log('Backend-Ablauftest: alles ok');
