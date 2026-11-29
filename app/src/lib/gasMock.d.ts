@@ -24,6 +24,7 @@ export function backendLaden(
     zeileAnhaengen_: (blatt: string, werte: unknown[]) => void;
     regionenNachPlzAnlegen_: () => { neu: number; vorhanden: number; gesamt: number };
     aktualisiereZeile_: (blatt: string, spalte: string, wert: string, fn: (r: Zeile) => Zeile) => boolean;
+    zeilen_: (blatt: string) => Zeile[];
     [k: string]: unknown;
   };
 };

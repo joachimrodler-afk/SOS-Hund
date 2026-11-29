@@ -17,7 +17,7 @@ import { sicherSchreiben } from './api';
 import code from '../../../apps-script/Code.gs?raw';
 import { backendLaden, gasDienste, neueTabelle, sha256 } from './gasMock.js';
 
-const KEY = 'sos.demo.v10';
+const KEY = 'sos.demo.v11';
 const KEY_DATEIEN = 'sos.demo.dateien';
 
 export const DEMO_ZUGAENGE = [
@@ -60,7 +60,7 @@ function speichern() {
 }
 
 function laden() {
-  try { localStorage.removeItem('sos.demo.v1'); localStorage.removeItem('sos.demo.v2'); localStorage.removeItem('sos.demo.v3'); localStorage.removeItem('sos.demo.v4'); localStorage.removeItem('sos.demo.v5'); localStorage.removeItem('sos.demo.v6'); localStorage.removeItem('sos.demo.v7'); localStorage.removeItem('sos.demo.v8'); localStorage.removeItem('sos.demo.v9'); } catch { /* alte Demo-Daten */ }
+  try { localStorage.removeItem('sos.demo.v1'); localStorage.removeItem('sos.demo.v2'); localStorage.removeItem('sos.demo.v3'); localStorage.removeItem('sos.demo.v4'); localStorage.removeItem('sos.demo.v5'); localStorage.removeItem('sos.demo.v6'); localStorage.removeItem('sos.demo.v7'); localStorage.removeItem('sos.demo.v8'); localStorage.removeItem('sos.demo.v9'); localStorage.removeItem('sos.demo.v10'); } catch { /* alte Demo-Daten */ }
   let gespeichert: Zustand | null = null;
   try {
     gespeichert = JSON.parse(localStorage.getItem(KEY) || 'null');
@@ -158,9 +158,17 @@ function beispieldaten() {
   const VORNAMEN = ['Anna', 'Ben', 'Clara', 'David', 'Eva', 'Finn', 'Gabi', 'Hannes', 'Ida', 'Jonas', 'Kerstin', 'Lukas', 'Marie', 'Nils', 'Paula', 'Robert'];
   const NACHNAMEN = ['Bauer', 'Becker', 'Hoffmann', 'Koch', 'Lang', 'Meyer', 'Neumann', 'Richter', 'Schulz', 'Vogel', 'Weber', 'Wolf'];
   let nr = 0;
+  // Erste Nachbarregion – jeder fünfte Helfer hilft auch dort (eine Person, ein Eintrag, eine Nummer, mehrere Regionen)
+  const nachbar = (regionId: string) => {
+    const r = intern.zeilen_('Regionen').find((x) => x.id === regionId);
+    return String(r?.nachbarn ?? '').split(',').map((x) => x.trim()).filter(Boolean)[0] ?? '';
+  };
   const helferDazu = (regionId: string, anzahl: number) => {
     for (let k = 0; k < anzahl; k++, nr++) {
-      intern.zeileAnhaengen_('Mitglieder', ['mh' + nr, VORNAMEN[nr % VORNAMEN.length], NACHNAMEN[Math.floor(nr / VORNAMEN.length) % NACHNAMEN.length], // 16 × 12 = 192 verschiedene Namen 'mitglied', regionId,
+      const regionen = nr % 5 === 0 && nachbar(regionId) ? [regionId, nachbar(regionId)] : [regionId];
+      // 16 Vornamen × 12 Nachnamen = 192 verschiedene Namen, jeder mit einer eigenen Nummer
+      const vorname = VORNAMEN[nr % VORNAMEN.length], nachname = NACHNAMEN[Math.floor(nr / VORNAMEN.length) % NACHNAMEN.length];
+      intern.zeileAnhaengen_('Mitglieder', ['mh' + nr, vorname, nachname, 'mitglied', regionen.join(','),
         "'0160 " + String(5000000 + nr), '', '', '', '', 'true', nr % 4 === 3 ? 'false' : 'true', '{}', new Date().toISOString(), '']);
     }
   };
