@@ -1,3 +1,4 @@
+import type { Einsatz, EinsatzRolle, MaterialPosten } from './einsatz';
 /** Datentypen – entsprechen den Antworten des Backends (apps-script/Code.gs) */
 
 export type Rolle = 'mitglied' | 'regionalleiter' | 'admin' | 'behoerde';
@@ -142,10 +143,10 @@ export interface VerlaufEintrag {
 }
 
 export interface AnfrageDetail extends AnfrageKurz {
-  details: Partial<Omit<AnfrageEingabe, 'dringlichkeit'>> & { hund?: Partial<Hund>; adresse?: Partial<Adresse>; auftraggeber?: Partial<Auftraggeber> };
+  details: Partial<Omit<AnfrageEingabe, 'dringlichkeit'>> & { hund?: Partial<Hund>; adresse?: Partial<Adresse>; auftraggeber?: Partial<Auftraggeber>; einsatz?: Einsatz };
   verlauf: VerlaufEintrag[];
-  rechte: { bearbeiten: boolean; leiten: boolean; uebernehmen: boolean; helfen: boolean; zurueckgeben: boolean; aendern: boolean; eigene: boolean };
-  team: { id: string; name: string; telefon: string; rolle: string }[];
+  rechte: { bearbeiten: boolean; leiten: boolean; uebernehmen: boolean; helfen: boolean; zurueckgeben: boolean; aendern: boolean; eigene: boolean; imTeam?: boolean };
+  team: { id: string; name: string; telefon: string; rolle: string; einsatzRolle?: EinsatzRolle | ''; material?: MaterialPosten[] }[];
 }
 
 export interface Einladung {

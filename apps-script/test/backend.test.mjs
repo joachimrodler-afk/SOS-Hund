@@ -400,4 +400,28 @@ nein(aufruf('anfrage_anlegen', { ...anfrage, hund: { ...anfrage.hund, chip: '276
 const mitChip = ok(aufruf('anfrage_anlegen', { ...anfrage, hund: { ...anfrage.hund, chip: '276 098 106 012 345', impfstatus: 'geimpft', bezugsperson: 'ja', bezugspersonInfo: 'Nachbarin' } }, vet.token));
 { const det = ok(aufruf('anfrage_detail', { id: mitChip.id }, vet.token)).details.hund;
   if (det.chip !== '276098106012345' || det.impfstatus !== 'geimpft' || det.bezugspersonInfo !== 'Nachbarin') throw new Error('Hundefelder nicht gespeichert: ' + JSON.stringify(det)); }
+// Einsatzplanung: Rolle beim Übernehmen/Mithelfen, Material je Helfer, Ampel, Ansprechpartner, Besprechung
+{
+  const tom = neu('mitglied', [muc], 'Tom', 'Team');
+  const e1 = ok(aufruf('anfrage_anlegen', { ...anfrage, beschreibung: 'Einsatz-Test' }, vet.token));
+  ok(aufruf('anfrage_uebernehmen', { id: e1.id, rolle: 'P1' }, max.token));
+  ok(aufruf('anfrage_helfen', { id: e1.id, dabei: true, rolle: 'P2' }, tom.token));
+  nein(aufruf('einsatz_speichern', { id: e1.id, rolle: 'P7' }, tom.token), 'unbekannte Rolle');
+  ok(aufruf('einsatz_speichern', { id: e1.id, material: [{ name: 'Moxon', anzahl: 2 }, { name: '', anzahl: 1 }] }, tom.token));
+  ok(aufruf('einsatz_speichern', { id: e1.id, ampel: { hund: { farbe: 'rot', notiz: 'beißt' }, mensch: { farbe: 'lila' } } }, max.token));
+  ok(aufruf('einsatz_speichern', { id: e1.id, kontakte: [{ funktion: 'Polizei', name: 'Hr. Foley', telefon: '110' }, {}] }, max.token));
+  let det = ok(aufruf('einsatz_speichern', { id: e1.id, besprechung: { rollen: true, abbruchwort: 'Amsel', fremd: true } }, max.token));
+  const ein = det.details.einsatz;
+  assert.equal(ein.rollen[max.mitgliedId], 'P1');
+  assert.equal(det.team.find((t) => t.id === tom.mitgliedId).einsatzRolle, 'P2');
+  assert.deepEqual(det.team.find((t) => t.id === tom.mitgliedId).material, [{ name: 'Moxon', anzahl: 2 }]);
+  assert.equal(ein.ampel.hund.farbe, 'rot'); assert.equal(ein.ampel.mensch.farbe, '', 'ungültige Farbe verworfen');
+  assert.equal(ein.kontakte.length, 1); assert.equal(ein.besprechung.abbruchwort, 'Amsel'); assert.equal(ein.besprechung.fremd, undefined);
+  nein(aufruf('einsatz_speichern', { id: e1.id, ampel: {} }, eva.token), 'nicht im Team, keine Leitung');
+  // Bearbeiten der Anfrage erhält die Einsatzplanung
+  ok(aufruf('anfrage_bearbeiten', { ...anfrage, id: e1.id, beschreibung: 'Einsatz-Test geändert' }, rita.token));
+  det = ok(aufruf('anfrage_detail', { id: e1.id }, max.token));
+  assert.equal(det.details.einsatz.ampel.hund.farbe, 'rot', 'Einsatz bleibt beim Bearbeiten erhalten');
+}
+
 console.log('Backend-Ablauftest: alles ok');

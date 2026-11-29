@@ -118,6 +118,8 @@ var AKTIONEN = {
   anfrage_uebernehmen: { recht: 'helfer', fn: anfrageUebernehmen_ },
   anfrage_zurueckgeben: { recht: 'helfer', fn: anfrageZurueckgeben_ },
   anfrage_helfen: { recht: 'helfer', fn: anfrageHelfen_ },
+  einsatz_speichern: { recht: 'angemeldet', fn: einsatzSpeichern_ },
+  anfrage_fotos_dazu: { recht: 'angemeldet', fn: fotosDazu_ },
   anfrage_status: { recht: 'angemeldet', fn: anfrageStatus_ },
   anfrage_pruefen: { recht: 'leitung', fn: anfragePruefen_ },
   meldungen_verwerfen: { recht: 'leitung', fn: meldungenVerwerfen_ },
@@ -1113,11 +1115,14 @@ function anfrageDetail_(d, s) {
     zurueckgeben: (a.uebernommenVon === s.mitgliedId || leitetRegion_(s, a.region)) && ['uebernommen', 'vor_ort'].indexOf(a.status) >= 0,
     aendern: leitetRegion_(s, a.region) || (a.erstelltVon === s.mitgliedId && ['ungeprueft', 'offen'].indexOf(a.status) >= 0),
     eigene: a.erstelltVon === s.mitgliedId,
+    imTeam: imTeam_(a, s.mitgliedId),
   };
   // Kontakte des Teams für die Zusammenarbeit
   var team = [a.uebernommenVon].concat(helferListe_(a).map(function (h) { return h.id; })).filter(Boolean);
   o.team = zeilen_('Mitglieder').filter(function (m) { return team.indexOf(m.id) >= 0; }).map(function (m) {
-    return { id: m.id, name: m.vorname + ' ' + m.nachname, telefon: zelle_(m.telefon), rolle: m.id === a.uebernommenVon ? 'verantwortlich' : 'Helfer' };
+    var e = o.details.einsatz || {};
+    return { id: m.id, name: m.vorname + ' ' + m.nachname, telefon: zelle_(m.telefon), rolle: m.id === a.uebernommenVon ? 'verantwortlich' : 'Helfer',
+      einsatzRolle: (e.rollen || {})[m.id] || '', material: (e.material || {})[m.id] || [] };
   });
   return o;
 }
@@ -1317,6 +1322,8 @@ function anfrageBearbeiten_(d, s) {
   }
   mitSperre_(function () {
     aktualisiereZeile_('Anfragen', 'id', a.id, function (r) {
+      var aktuell = details_(r);
+      ZUSATZ_DATEN.forEach(function (k) { if (aktuell[k] !== undefined) daten[k] = aktuell[k]; });
       r.json = JSON.stringify(daten);
       r.dringlichkeit = dringlichkeit_(d.dringlichkeit || r.dringlichkeit);
       r.region = neueRegion;
@@ -1366,10 +1373,11 @@ function anfrageUebernehmen_(d, s) {
       r.uebernommenName = s.name;
       r.uebernommenAm = txt_(jetzt_());
       r.helfer = JSON.stringify(helferListe_(r).filter(function (h) { return h.id !== s.mitgliedId; }));
+      rolleSetzen_(r, s.mitgliedId, d.rolle);
       r.geaendert = txt_(jetzt_());
       return r;
     });
-    verlauf_(a.id, s, 'übernommen', 'uebernommen', d.notiz);
+    verlauf_(a.id, s, 'übernommen' + (einsatzRolleGueltig_(d.rolle) ? ' als ' + d.rolle : ''), 'uebernommen', d.notiz);
     return a;
   });
   protokoll_(s, 'übernommen', d.id);
@@ -1415,11 +1423,119 @@ function anfrageHelfen_(d, s) {
       if (['uebernommen', 'vor_ort'].indexOf(a.status) < 0) throw fehler_('Helfen ist möglich, sobald jemand die Anfrage übernommen hat', 409);
       liste.push({ id: s.mitgliedId, name: s.name });
     }
-    aktualisiereZeile_('Anfragen', 'id', a.id, function (r) { r.helfer = JSON.stringify(liste); r.geaendert = txt_(jetzt_()); return r; });
-    verlauf_(a.id, s, d.dabei === false ? 'hilft nicht mehr mit' : 'hilft mit', '', d.notiz);
+    aktualisiereZeile_('Anfragen', 'id', a.id, function (r) {
+      r.helfer = JSON.stringify(liste);
+      if (d.dabei !== false) rolleSetzen_(r, s.mitgliedId, d.rolle);
+      r.geaendert = txt_(jetzt_());
+      return r;
+    });
+    verlauf_(a.id, s, d.dabei === false ? 'hilft nicht mehr mit' : 'hilft mit' + (einsatzRolleGueltig_(d.rolle) ? ' als ' + d.rolle : ''), '', d.notiz);
     if (d.dabei !== false && a.uebernommenVon) {
       pushSenden_('uebernahme', 'Hilfe kommt', s.name + ' hilft bei ' + a.nummer + ' mit.', '#/anfragen/' + a.id, null, [a.uebernommenVon]);
     }
+  });
+  return anfrageDetail_({ id: d.id }, s);
+}
+
+// ---------------------------------------------------------------------
+// Einsatzplanung (nach Handout „Ampelsystem und Planung“)
+// ---------------------------------------------------------------------
+// Gespeichert im JSON der Anfrage unter „einsatz“:
+//   ampel:       { hund|mensch|umgebung|tueren: { farbe: rot|gelb|gruen, notiz } }
+//   rollen:      { mitgliedId: P1…P5 }  – jeder Helfer wählt seine Rolle beim Übernehmen/Mithelfen
+//   material:    { mitgliedId: [{ name, anzahl }] } – jeder Helfer trägt sein Material ein
+//   kontakte:    [{ funktion, name, telefon }] – wichtige Ansprechpartner (Veterinäramt, Tierheim, Polizei …)
+//   besprechung: { punkt: true|false …, abbruch: 'Amsel', ziel: '…' }
+var ZUSATZ_DATEN = ['einsatz', 'transport', 'kosten'];
+var EINSATZ_ROLLEN = ['P1', 'P2', 'P3', 'P4', 'P5'];
+var AMPEL_BEREICHE = ['hund', 'mensch', 'umgebung', 'tueren'];
+var AMPEL_FARBEN = ['rot', 'gelb', 'gruen'];
+var BESPRECHUNG_PUNKTE = ['rollen', 'halter', 'hund', 'gelaende', 'abbruch', 'behoerden', 'ziel'];
+
+function einsatzRolleGueltig_(r) { return EINSATZ_ROLLEN.indexOf(r) >= 0; }
+
+/** Rolle P1–P5 eines Mitglieds in der Zeile setzen (r = Zeile der Anfrage) */
+function rolleSetzen_(r, mitgliedId, rolle) {
+  if (!einsatzRolleGueltig_(rolle)) return;
+  var j = details_(r);
+  j.einsatz = j.einsatz || {};
+  j.einsatz.rollen = j.einsatz.rollen || {};
+  j.einsatz.rollen[mitgliedId] = rolle;
+  r.json = JSON.stringify(j);
+}
+
+function imTeam_(a, id) {
+  return a.uebernommenVon === id || helferListe_(a).some(function (h) { return h.id === id; });
+}
+
+function einsatzSpeichern_(d, s) {
+  mitSperre_(function () {
+    var a = anfrageHolen_(d.id);
+    if (!darfBearbeiten_(a, s)) throw fehler_('Keine Berechtigung', 403);
+    var team = imTeam_(a, s.mitgliedId);
+    aktualisiereZeile_('Anfragen', 'id', a.id, function (r) {
+      var j = details_(r);
+      var e = j.einsatz = j.einsatz || {};
+      if (d.rolle !== undefined) {
+        if (!team) throw fehler_('Eine Rolle wählen kann nur, wer im Einsatz-Team ist', 403);
+        if (!einsatzRolleGueltig_(d.rolle)) throw fehler_('Unbekannte Rolle', 400);
+        e.rollen = e.rollen || {};
+        e.rollen[s.mitgliedId] = d.rolle;
+      }
+      if (d.material !== undefined) {
+        if (!team) throw fehler_('Material eintragen kann nur, wer im Einsatz-Team ist', 403);
+        e.material = e.material || {};
+        e.material[s.mitgliedId] = (Array.isArray(d.material) ? d.material : []).slice(0, 40).map(function (m) {
+          return { name: txtFeld_(m && m.name, 60), anzahl: Math.max(1, Math.min(999, Math.round(Number(m && m.anzahl) || 1))) };
+        }).filter(function (m) { return m.name; });
+      }
+      if (d.ampel !== undefined) {
+        var amp = {};
+        AMPEL_BEREICHE.forEach(function (b) {
+          var x = (d.ampel || {})[b] || {};
+          amp[b] = { farbe: AMPEL_FARBEN.indexOf(x.farbe) >= 0 ? x.farbe : '', notiz: txtFeld_(x.notiz, 300) };
+        });
+        e.ampel = amp;
+      }
+      if (d.kontakte !== undefined) {
+        e.kontakte = (Array.isArray(d.kontakte) ? d.kontakte : []).slice(0, 12).map(function (k) {
+          return { funktion: txtFeld_(k && k.funktion, 40), name: txtFeld_(k && k.name, 80), telefon: txtFeld_(k && k.telefon, 40) };
+        }).filter(function (k) { return k.funktion || k.name || k.telefon; });
+      }
+      if (d.besprechung !== undefined) {
+        var b = d.besprechung || {}, neu = {};
+        BESPRECHUNG_PUNKTE.forEach(function (k) { neu[k] = b[k] === true; });
+        neu.abbruchwort = txtFeld_(b.abbruchwort, 40);
+        neu.zielText = txtFeld_(b.zielText, 200);
+        e.besprechung = neu;
+      }
+      r.json = JSON.stringify(j);
+      r.geaendert = txt_(jetzt_());
+      return r;
+    });
+  });
+  return anfrageDetail_({ id: d.id }, s);
+}
+
+/** Weitere Fotos nachreichen, z. B. eine Skizze oder ein Foto als Lageplan (Team und Regionalleitung) */
+var FOTO_MAX_GESAMT = 10;
+function fotosDazu_(d, s) {
+  var a = anfrageHolen_(d.id);
+  if (!darfBearbeiten_(a, s)) throw fehler_('Keine Berechtigung', 403);
+  var vorher = (details_(a).fotos || []).length;
+  var neu = fotosPruefen_(d.fotos);
+  if (!neu.length) throw fehler_('Bitte ein Foto auswählen', 400);
+  if (vorher + neu.length > FOTO_MAX_GESAMT) throw fehler_('Höchstens ' + FOTO_MAX_GESAMT + ' Fotos je Anfrage', 400);
+  var ids = fotosSpeichern_(neu, a.id + '-n' + Date.now());
+  mitSperre_(function () {
+    aktualisiereZeile_('Anfragen', 'id', a.id, function (r) {
+      var j = details_(r);
+      j.fotos = (j.fotos || []).concat(ids);
+      r.json = JSON.stringify(j);
+      r.geaendert = txt_(jetzt_());
+      return r;
+    });
+    verlauf_(a.id, s, ids.length === 1 ? 'Foto hinzugefügt' : ids.length + ' Fotos hinzugefügt', '', d.notiz);
   });
   return anfrageDetail_({ id: d.id }, s);
 }
@@ -1630,6 +1746,7 @@ function anonymisieren_() {
         d.hund = { rasse: (d.hund || {}).rasse || '', groesse: (d.hund || {}).groesse || '', alter: (d.hund || {}).alter || '' };
         d.adresse = { plz: (d.adresse || {}).plz || '', ort: (d.adresse || {}).ort || '' };
         d.auftraggeber = { organisation: (d.auftraggeber || {}).organisation || '' };
+        if (d.einsatz) { d.einsatz.kontakte = []; if (d.einsatz.ampel) AMPEL_BEREICHE.forEach(function (b) { if (d.einsatz.ampel[b]) d.einsatz.ampel[b].notiz = ''; }); }
         fotosLoeschen_(d.fotos);
         d.fotos = [];
         r.json = JSON.stringify(d);

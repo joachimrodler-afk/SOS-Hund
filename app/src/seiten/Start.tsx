@@ -97,6 +97,7 @@ function Angemeldet({ d, neu }: { d: StartDaten; neu: () => void }) {
 
 /** Öffentliche Startseite */
 function Oeffentlich({ d }: { d: StartDaten | null }) {
+  const [behoerde, setBehoerde] = useState(false);
   return (
     <div className="space-y-4">
       <div className="karte overflow-hidden">
@@ -108,10 +109,28 @@ function Oeffentlich({ d }: { d: StartDaten | null }) {
           </div>
         </div>
         <div className="space-y-3 p-4">
-          <p>Sie haben einen auffälligen, entlaufenen oder herrenlosen Hund gesehen? Melden Sie ihn hier – erfahrene Helfer in Ihrer Region werden informiert.</p>
-          <Link to="/melden" className="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-sos-rot text-lg font-bold text-white shadow">
-            <Icon name="notfall" /> Hund melden
-          </Link>
+          <p className="font-semibold">Wer meldet?</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Link to="/melden" className="flex min-h-24 flex-col items-center justify-center gap-1 rounded-2xl bg-sos-rot p-4 text-center text-white shadow">
+              <span className="flex items-center gap-2 text-lg font-bold"><Icon name="notfall" /> Ich bin Privatperson</span>
+              <span className="text-sm opacity-90">Auffälligen, entlaufenen oder herrenlosen Hund melden</span>
+            </Link>
+            <button type="button" onClick={() => setBehoerde(!behoerde)} aria-expanded={behoerde}
+              className="flex min-h-24 flex-col items-center justify-center gap-1 rounded-2xl bg-himmel-700 p-4 text-center text-white shadow">
+              <span className="flex items-center gap-2 text-lg font-bold"><Icon name="schloss" /> Ich bin eine Behörde</span>
+              <span className="text-sm opacity-90">Ordnungsamt, Veterinäramt, Polizei</span>
+            </button>
+          </div>
+          {behoerde && (
+            <div className="space-y-2 rounded-2xl bg-himmel-50 p-4 text-sm ring-1 ring-himmel-200 dark:bg-slate-800 dark:ring-slate-600">
+              <p>Behörden melden Fälle über einen <b>eigenen Zugang</b>. Dort gibt es ein Formular mit Aktenzeichen und Ansprechpartner, und Sie sehen den Stand Ihrer Fälle.</p>
+              <div className="grid grid-cols-2 gap-2">
+                <Link to="/konto" className="karte flex min-h-12 items-center justify-center gap-2 p-2 font-semibold"><Icon name="schloss" className="h-5 w-5" /> Anmelden</Link>
+                <Link to="/einladung" className="karte flex min-h-12 items-center justify-center gap-2 p-2 font-semibold"><Icon name="einladung" className="h-5 w-5" /> Zugang mit Code</Link>
+              </div>
+              <p className="text-slate-500">Noch keinen Zugang? Die Regionalleitung legt ihn an. Im Notfall können Sie auch ohne Zugang <Link to="/melden" className="font-semibold underline">als Privatperson melden</Link>.</p>
+            </div>
+          )}
           <p className="rounded-xl bg-sonne-hell p-3 text-sm text-amber-950">
             <b>Gefahr für Menschen?</b> Bitte sofort <a href="tel:112" className="font-bold underline">112</a> oder <a href="tel:110" className="font-bold underline">110</a> anrufen.
           </p>

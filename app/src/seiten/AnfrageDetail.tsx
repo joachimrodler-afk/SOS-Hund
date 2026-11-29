@@ -10,6 +10,8 @@ import { klassen, vorZeit } from '../lib/helfer';
 import { STATUS_NAME, type Adresse, type AnfrageDetail as Detail, type Auftraggeber, type Hund, type Status } from '../lib/model';
 import { useSitzung } from '../lib/sitzung';
 import { chipFormat, chipPruefen } from '../lib/chip';
+import { EinsatzPlanung, RolleMarke, RolleWahl, belegteRollen } from '../components/Einsatz';
+import type { EinsatzRolle } from '../lib/einsatz';
 
 const Karte = lazy(() => import('../components/Karte'));
 
@@ -44,6 +46,7 @@ function Inhalt({ id }: { id: string }) {
   const [fehler2, setFehler2] = useState('');
   const [meldung, setMeldung] = useState('');
   const [notiz, setNotiz] = useState('');
+  const [rolleFuer, setRolleFuer] = useState<'uebernehmen' | 'helfen' | null>(null);
 
   async function aktion(name: string, aufruf: string, daten: Record<string, unknown> = {}, frage?: string) {
     if (frage && !confirm(frage)) return;
@@ -121,12 +124,12 @@ function Inhalt({ id }: { id: string }) {
           </div>
         )}
         {a.rechte.uebernehmen && (
-          <Knopf className="min-h-16 w-full text-lg" laedt={arbeitet === 'uebernehmen'} onClick={() => aktion('uebernehmen', 'anfrage_uebernehmen', {}, 'Du übernimmst die Verantwortung für diese Anfrage. Fortfahren?')}>
+          <Knopf className="min-h-16 w-full text-lg" laedt={arbeitet === 'uebernehmen'} onClick={() => setRolleFuer('uebernehmen')}>
             <Icon name="haken" /> Ich übernehme
           </Knopf>
         )}
         {a.rechte.helfen && !ichHelfe && (
-          <Knopf art="sekundaer" className="w-full" laedt={arbeitet === 'helfen'} onClick={() => aktion('helfen', 'anfrage_helfen', { dabei: true })}>
+          <Knopf art="sekundaer" className="w-full" laedt={arbeitet === 'helfen'} onClick={() => setRolleFuer('helfen')}>
             <Icon name="personen" className="h-5 w-5" /> Ich helfe mit
           </Knopf>
         )}
@@ -162,6 +165,15 @@ function Inhalt({ id }: { id: string }) {
           <button onClick={() => window.print()} className="nicht-drucken inline-flex min-h-12 items-center gap-1 rounded-xl px-4 font-semibold text-himmel-700 hover:bg-himmel-100 dark:text-himmel-200"><Icon name="drucker" className="h-5 w-5" /> Drucken</button>
         </div>
       </div>
+
+      {rolleFuer && (
+        <RolleWahl titel={rolleFuer === 'uebernehmen' ? 'Ich übernehme – als …' : 'Ich helfe mit – als …'}
+          text={rolleFuer === 'uebernehmen' ? 'Du übernimmst die Verantwortung für diese Anfrage. Welche Rolle hast du im Einsatz?' : 'Welche Rolle übernimmst du im Einsatz?'}
+          belegt={belegteRollen(a)} onAbbrechen={() => setRolleFuer(null)}
+          onWahl={(r: EinsatzRolle) => { const f = rolleFuer; setRolleFuer(null); void (f === 'uebernehmen' ? aktion('uebernehmen', 'anfrage_uebernehmen', { rolle: r }) : aktion('helfen', 'anfrage_helfen', { dabei: true, rolle: r })); }} />
+      )}
+
+      {s.rolle !== 'behoerde' && (a.team.length > 0 || a.details.einsatz) && <EinsatzPlanung a={a} setA={setDaten} />}
 
       {/* Ort */}
       <section className="karte p-4">
@@ -228,7 +240,7 @@ function Inhalt({ id }: { id: string }) {
             <h4 className="mb-1 mt-3 font-semibold">Team</h4>
             <ul className="space-y-1 text-sm">
               {a.team.map((t) => (
-                <li key={t.id} className="flex flex-wrap items-center gap-2"><b>{t.name}</b><span className="text-slate-500">({t.rolle})</span><TelLink nummer={t.telefon} /></li>
+                <li key={t.id} className="flex flex-wrap items-center gap-2"><RolleMarke rolle={t.einsatzRolle} klein /><b>{t.name}</b><span className="text-slate-500">({t.rolle})</span><TelLink nummer={t.telefon} /></li>
               ))}
             </ul>
           </>
