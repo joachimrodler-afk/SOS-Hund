@@ -9,6 +9,7 @@ import { klassen, markdown } from '../lib/helfer';
 import { ROLLEN_NAME, istHelfer, istLeitung, type AnfrageKurz, type StartDaten } from '../lib/model';
 import { useSitzung } from '../lib/sitzung';
 import { pushAuffrischen } from '../lib/push';
+import { TierheimPflege } from '../components/Tierheime';
 
 function Kachel({ zu, zahl, text, rot }: { zu: string; zahl: number; text: string; rot?: boolean }) {
   return (
@@ -33,7 +34,7 @@ function Angemeldet({ d, neu }: { d: StartDaten; neu: () => void }) {
     neu();
   }
 
-  const offene = (liste.daten ?? []).filter((a) => a.status === 'offen' || a.status === 'ungeprueft');
+  const offene = (liste.daten ?? []).filter((a) => s.rolle === 'tierheim' || a.status === 'offen' || a.status === 'ungeprueft');
   const meine = (liste.daten ?? []).filter((a) => a.meine && a.status !== 'offen');
   return (
     <div className="space-y-4">
@@ -43,11 +44,13 @@ function Angemeldet({ d, neu }: { d: StartDaten; neu: () => void }) {
         <p className="text-sm text-slate-500">{ROLLEN_NAME[s.rolle]}{s.organisation ? ` · ${s.organisation}` : ''}</p>
       </div>
 
-      <div className={klassen('grid gap-2', istLeitung(s) ? 'grid-cols-3' : 'grid-cols-2')}>
+      {s.rolle === 'tierheim' && d.tierheim && <TierheimPflege start={d.tierheim} />}
+
+      {s.rolle !== 'tierheim' && <div className={klassen('grid gap-2', istLeitung(s) ? 'grid-cols-3' : 'grid-cols-2')}>
         <Kachel zu="/anfragen" zahl={d.offen ?? 0} text="offen" rot />
         <Kachel zu="/anfragen" zahl={d.meine ?? 0} text={s.rolle === 'behoerde' ? 'meine laufenden' : 'meine Einsätze'} />
         {istLeitung(s) && <Kachel zu="/anfragen" zahl={d.ungeprueft ?? 0} text="zu prüfen" rot />}
-      </div>
+      </div>}
 
       {istLeitung(s) && (d.registrierungen ?? 0) > 0 && (
         <Link to="/verwaltung/zugaenge" className="karte flex items-center gap-3 p-4 ring-2 ring-sonne">
@@ -75,17 +78,17 @@ function Angemeldet({ d, neu }: { d: StartDaten; neu: () => void }) {
 
       <section className="space-y-2">
         <h2 className="flex items-center justify-between font-bold">
-          <span>Offene Anfragen</span>
+          <span>{s.rolle === 'tierheim' ? 'Hunde, die zu Ihnen kommen' : 'Offene Anfragen'}</span>
           <Link to="/anfragen" className="text-sm font-semibold text-himmel-700 dark:text-himmel-300">Alle & Karte</Link>
         </h2>
         {liste.laedt && !liste.daten ? <Laden /> : liste.fehler ? <Fehler fehler={liste.fehler} nochmal={liste.neu} /> : offene.length ? (
           offene.slice(0, 5).map((a) => <AnfrageZeile key={a.id} a={a} />)
         ) : (
-          <p className="karte p-4 text-center text-sm text-slate-500">Gerade keine offenen Anfragen in deinen Regionen. 🐾</p>
+          <p className="karte p-4 text-center text-sm text-slate-500">{s.rolle === 'tierheim' ? 'Gerade ist kein Hund zu Ihnen unterwegs.' : 'Gerade keine offenen Anfragen in deinen Regionen. 🐾'}</p>
         )}
       </section>
 
-      {meine.length > 0 && (
+      {s.rolle !== 'tierheim' && meine.length > 0 && (
         <section className="space-y-2">
           <h2 className="font-bold">Meine laufenden Anfragen</h2>
           {meine.map((a) => <AnfrageZeile key={a.id} a={a} />)}

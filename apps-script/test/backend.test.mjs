@@ -107,10 +107,10 @@ assert.equal(ok(aufruf('nachrichten_verlauf', {}, rita.token)).nachrichten.lengt
 nein(aufruf('einladung_erstellen', { rolle: 'mitglied', regionen: [ebe] }, rita.token), 'fremde Region');
 nein(aufruf('einladung_erstellen', { rolle: 'admin', regionen: [muc] }, rita.token), 'keine Admins einladen');
 const neu = (rolle, regionen, vorname, nachname, extra = {}) => {
-  const c = ok(aufruf('einladung_erstellen', { rolle, regionen }, rolle === 'mitglied' && regionen[0] === ebe ? admin.token : rita.token)).code;
+  const c = ok(aufruf('einladung_erstellen', { rolle, regionen }, regionen[0] === ebe ? admin.token : rita.token)).code;
   ok(aufruf('registrieren', { code: c, vorname, nachname, telefon: '0171 ' + vorname, datenschutz: true, ...extra }));
   const r = ok(aufruf('registrierungen_liste', {}, admin.token)).find((x) => x.vorname === vorname);
-  const f = ok(aufruf('registrierung_freigeben', { id: r.id }, rolle === 'mitglied' && regionen[0] === ebe ? admin.token : rita.token));
+  const f = ok(aufruf('registrierung_freigeben', { id: r.id }, regionen[0] === ebe ? admin.token : rita.token));
   return ok(aufruf('login', { name: vorname + ' ' + nachname, pin: f.pin }));
 };
 const max = neu('mitglied', [muc], 'Max', 'Muster');
@@ -422,6 +422,33 @@ const mitChip = ok(aufruf('anfrage_anlegen', { ...anfrage, hund: { ...anfrage.hu
   ok(aufruf('anfrage_bearbeiten', { ...anfrage, id: e1.id, beschreibung: 'Einsatz-Test geändert' }, rita.token));
   det = ok(aufruf('anfrage_detail', { id: e1.id }, max.token));
   assert.equal(det.details.einsatz.ampel.hund.farbe, 'rot', 'Einsatz bleibt beim Bearbeiten erhalten');
+}
+
+// Tierheime: Einladung durch Regionalleitung, eigene Plätze pflegen, Transportziel im Fall
+{
+  nein(aufruf('registrieren', { code: ok(aufruf('einladung_erstellen', { rolle: 'tierheim', regionen: [muc] }, rita.token)).code, vorname: 'Ohne', nachname: 'Name', telefon: '0171 9', datenschutz: true }), 'Name des Tierheims Pflicht');
+  const th = neu('tierheim', [muc], 'Tina', 'Tierheim', { organisation: 'Tierheim Riem' });
+  const th2 = neu('tierheim', [ebe], 'Ebbi', 'Heim', { organisation: 'Tierheim Ebersberg' });
+  nein(aufruf('tierheim_speichern', { plz: '123' }, th.token), 'PLZ prüfen');
+  let t = ok(aufruf('tierheim_speichern', { plaetze: 3, plaetzeGesamt: 40, strasse: 'Riemer Str. 1', plz: '81829', ort: 'München' }, th.token));
+  assert.equal(t.plaetze, 3); assert.equal(t.name, 'Tierheim Riem');
+  nein(aufruf('tierheim_speichern', { id: th.mitgliedId, plaetze: 9 }, max.token), 'fremdes Tierheim');
+  ok(aufruf('tierheim_speichern', { id: th.mitgliedId, plaetze: 2 }, rita.token));
+  assert.equal(ok(aufruf('start', {}, th.token)).tierheim.plaetze, 2);
+  nein(aufruf('anfrage_anlegen', anfrage, th.token), 'Tierheim legt keine Anfragen an');
+  const tA = ok(aufruf('anfrage_anlegen', { ...anfrage, beschreibung: 'Transport-Test' }, vet.token));
+  assert.equal(ok(aufruf('anfragen_liste', {}, th.token)).length, 0, 'Tierheim sieht nichts ohne Transport');
+  ok(aufruf('anfrage_uebernehmen', { id: tA.id, rolle: 'P1' }, max.token));
+  const wahl = ok(aufruf('tierheime_liste', { anfrageId: tA.id }, max.token));
+  assert.ok(wahl.some((x) => x.id === th.mitgliedId), 'Tierheim der Region');
+  assert.ok(wahl.some((x) => x.id === th2.mitgliedId), 'Tierheim der Nachbarregion');
+  nein(aufruf('transport_setzen', { id: tA.id, tierheimId: th.mitgliedId }, vet.token), 'Behörde setzt kein Transportziel');
+  const det = ok(aufruf('transport_setzen', { id: tA.id, tierheimId: th.mitgliedId }, max.token));
+  assert.equal(det.details.transport.name, 'Tierheim Riem');
+  assert.equal(ok(aufruf('anfragen_liste', {}, th.token)).length, 1, 'Tierheim sieht den Hund, der kommt');
+  ok(aufruf('anfrage_bearbeiten', { ...anfrage, id: tA.id }, rita.token));
+  assert.equal(ok(aufruf('anfrage_detail', { id: tA.id }, th.token)).details.transport.tierheimId, th.mitgliedId, 'Transport bleibt beim Bearbeiten');
+  assert.equal(ok(aufruf('regionen_verwaltung', {}, admin.token)).find((r) => r.id === muc).helferIds.includes(th.mitgliedId), false, 'Tierheim ist kein Helfer');
 }
 
 console.log('Backend-Ablauftest: alles ok');

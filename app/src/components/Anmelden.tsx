@@ -13,6 +13,7 @@ function DemoZugaenge({ waehle }: { waehle: (name: string, pin: string) => void 
     ['Rita Regional', '222222', 'Regionalleiterin'],
     ['Max Muster', '111111', 'Mitglied'],
     ['Vera Veterinär', '444444', 'Behörde'],
+    ['Tina Tierheim', '666666', 'Tierheim'],
   ];
   return (
     <Hinweis>

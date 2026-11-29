@@ -12,6 +12,7 @@ import { useSitzung } from '../lib/sitzung';
 import { TelLink } from './Anfrage';
 import { Icon } from './Icon';
 import { Hinweis, Knopf } from './ui';
+import { TransportZiel } from './Tierheime';
 
 export function RolleMarke({ rolle, klein }: { rolle?: string; klein?: boolean }) {
   const r = rolleInfo(rolle);
@@ -245,6 +246,10 @@ export function EinsatzPlanung({ a, setA }: { a: AnfrageDetail; setA: (a: Anfrag
             {e.kontakte.map((k, i) => <li key={i} className="flex flex-wrap items-center gap-2"><span className="w-28 text-slate-500">{k.funktion}</span><b>{k.name}</b>{k.telefon && <TelLink nummer={k.telefon} />}</li>)}
           </ul>
         ) : <p className="text-sm text-slate-500">Noch keine Ansprechpartner eingetragen.</p>}
+      </Abschnitt>
+
+      <Abschnitt titel="Transportziel (Tierheim)">
+        <TransportZiel a={a} setA={setA} />
       </Abschnitt>
 
       <Abschnitt titel="Lageplan" aktion={darf && (

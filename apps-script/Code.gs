@@ -27,8 +27,8 @@ var MAX_FEHLVERSUCHE = 5;
 var SPERRE_MIN = 10;
 var HASH_RUNDEN = 300;
 
-var ROLLEN = ['mitglied', 'regionalleiter', 'admin', 'behoerde'];
-var ROLLEN_NAME = { mitglied: 'Mitglied', regionalleiter: 'Regionalleiter', admin: 'Admin', behoerde: 'Behörde' };
+var ROLLEN = ['mitglied', 'regionalleiter', 'admin', 'behoerde', 'tierheim'];
+var ROLLEN_NAME = { mitglied: 'Mitglied', regionalleiter: 'Regionalleiter', admin: 'Admin', behoerde: 'Behörde', tierheim: 'Tierheim' };
 var STATUS = ['ungeprueft', 'offen', 'uebernommen', 'vor_ort', 'gesichert', 'abgeschlossen', 'abgebrochen', 'verworfen'];
 var STATUS_NAME = {
   ungeprueft: 'ungeprüft', offen: 'offen', uebernommen: 'übernommen', vor_ort: 'vor Ort', gesichert: 'gesichert',
@@ -120,6 +120,9 @@ var AKTIONEN = {
   anfrage_helfen: { recht: 'helfer', fn: anfrageHelfen_ },
   einsatz_speichern: { recht: 'angemeldet', fn: einsatzSpeichern_ },
   anfrage_fotos_dazu: { recht: 'angemeldet', fn: fotosDazu_ },
+  tierheime_liste: { recht: 'angemeldet', fn: tierheimeListe_ },
+  tierheim_speichern: { recht: 'angemeldet', fn: tierheimSpeichern_ },
+  transport_setzen: { recht: 'angemeldet', fn: transportSetzen_ },
   anfrage_status: { recht: 'angemeldet', fn: anfrageStatus_ },
   anfrage_pruefen: { recht: 'leitung', fn: anfragePruefen_ },
   meldungen_verwerfen: { recht: 'leitung', fn: meldungenVerwerfen_ },
@@ -368,6 +371,7 @@ function darfSehen_(a, s) {
   if (s.rolle === 'admin') return true;
   var regionen = [a.region].concat(liste_(a.eskaliertAn));
   var inRegion = !!a.region && s.regionen.indexOf(a.region) >= 0;
+  if (s.rolle === 'tierheim') return (details_(a).transport || {}).tierheimId === s.mitgliedId;
   if (s.rolle === 'behoerde') return a.erstelltVon === s.mitgliedId || (inRegion && a.status !== 'ungeprueft' && a.status !== 'verworfen');
   if (s.rolle === 'regionalleiter' && inRegion) return true;
   if (a.status === 'ungeprueft' || a.status === 'verworfen') return false;
@@ -692,7 +696,7 @@ function regionenVerwaltung_() {
   var mitglieder = zeilen_('Mitglieder').filter(function (m) { return String(m.aktiv) === 'true'; });
   return regionenAlle_().map(function (r) {
     var drin = mitglieder.filter(function (m) { return liste_(m.regionen).indexOf(r.id) >= 0; });
-    r.mitglieder = drin.filter(function (m) { return m.rolle !== 'behoerde'; }).length;
+    r.mitglieder = drin.filter(function (m) { return m.rolle !== 'behoerde' && m.rolle !== 'tierheim'; }).length;
     var leiter = drin.filter(function (m) { return m.rolle === 'regionalleiter'; });
     r.leiter = leiter.map(function (m) { return (m.vorname + ' ' + m.nachname).trim(); });
     r.leiterIds = leiter.map(function (m) { return m.id; });
@@ -785,7 +789,7 @@ function einladungErstellen_(d, s) {
   var rolle = rolleGueltig_(d.rolle || 'mitglied');
   var regionen = (d.regionen || []).filter(Boolean);
   if (s.rolle !== 'admin') {
-    if (rolle === 'admin' || rolle === 'regionalleiter') throw fehler_('Regionalleiter können nur Mitglieder und Behörden einladen', 403);
+    if (rolle === 'admin' || rolle === 'regionalleiter') throw fehler_('Regionalleiter können nur Mitglieder, Behörden und Tierheime einladen', 403);
     if (!regionen.length || regionen.some(function (r) { return s.regionen.indexOf(r) < 0; })) {
       throw fehler_('Bitte nur eigene Regionen auswählen', 403);
     }
@@ -836,6 +840,7 @@ function registrieren_(d) {
   if (!telefon) throw fehler_('Bitte eine Telefonnummer angeben – darüber bekommst du deinen PIN', 400);
   if (!d.datenschutz) throw fehler_('Bitte der Datenschutzerklärung zustimmen', 400);
   if (e.rolle === 'behoerde' && !String(d.organisation || '').trim()) throw fehler_('Bitte die Behörde angeben', 400);
+  if (e.rolle === 'tierheim' && !String(d.organisation || '').trim()) throw fehler_('Bitte den Namen des Tierheims angeben', 400);
   var gueltig = regionenAlle_().map(function (r) { return r.id; });
   var regionen = (d.regionen && d.regionen.length && e.rolle === 'mitglied' ? d.regionen : e.regionen)
     .filter(function (x) { return gueltig.indexOf(x) >= 0; });
@@ -975,6 +980,10 @@ function start_(d, s) {
   }
   var m = mitgliedNachId_(s.mitgliedId);
   o.verfuegbar = m ? String(m.verfuegbar) !== 'false' : true;
+  if (s.rolle === 'tierheim' && m) {
+    o.tierheim = tierheimDaten_(m);
+    o.meine = anfragen.filter(function (a) { return STATUS_ENDE.indexOf(a.status) < 0; }).length;
+  }
   return o;
 }
 
@@ -1159,6 +1168,7 @@ function anfrageSpeichern_(daten, dringlichkeit, quelle, status, s, fotos) {
 function dringlichkeit_(v) { return DRINGLICHKEIT.indexOf(v) >= 0 ? v : 'normal'; }
 
 function anfrageAnlegen_(d, s) {
+  if (s.rolle === 'tierheim') throw fehler_('Tierheime können keine Anfragen anlegen', 403);
   var daten = anfrageDaten_(d);
   if (s.rolle === 'behoerde' && !daten.auftraggeber.organisation) daten.auftraggeber.organisation = s.organisation;
   var erg = anfrageSpeichern_(daten, dringlichkeit_(d.dringlichkeit), s.rolle === 'behoerde' ? 'behoerde' : 'mitglied', 'offen', s, d.fotos);
@@ -1517,6 +1527,87 @@ function einsatzSpeichern_(d, s) {
   return anfrageDetail_({ id: d.id }, s);
 }
 
+// ---------------------------------------------------------------------
+// Tierheime: eigener Zugang (Rolle „tierheim“, Einladung durch die Regionalleitung),
+// pflegen selbst Adresse und freie Plätze. Im Fall wählt das Team ein Tierheim als Transportziel.
+// Angaben stehen im Profil des Zugangs: { strasse, plz, ort, plaetze, plaetzeGesamt, hinweis, aktualisiert }
+// ---------------------------------------------------------------------
+function tierheimDaten_(m) {
+  var p = profil_(m);
+  return {
+    id: m.id, name: m.organisation || (m.vorname + ' ' + m.nachname), ansprechpartner: m.vorname + ' ' + m.nachname,
+    telefon: zelle_(m.telefon), email: m.email || '', regionen: liste_(m.regionen),
+    strasse: p.strasse || '', plz: p.plz || '', ort: p.ort || '', plaetze: Number(p.plaetze) || 0, plaetzeGesamt: Number(p.plaetzeGesamt) || 0,
+    hinweis: p.hinweis || '', aktualisiert: p.aktualisiert || '',
+  };
+}
+
+/** Tierheime für eine Anfrage (Region und Nachbarregionen) oder für die eigenen Regionen der Leitung */
+function tierheimeListe_(d, s) {
+  if (s.rolle === 'behoerde') throw fehler_('Keine Berechtigung', 403);
+  var regionen;
+  if (d.anfrageId) {
+    var a = anfrageHolen_(d.anfrageId);
+    if (!darfSehen_(a, s)) throw fehler_('Keine Berechtigung für diese Anfrage', 403);
+    var reg = regionenAlle_().filter(function (r) { return r.id === a.region; })[0];
+    regionen = [a.region].concat(reg ? liste_(reg.nachbarn) : []).concat(liste_(a.eskaliertAn)).filter(Boolean);
+  } else if (s.rolle === 'admin') {
+    regionen = null;
+  } else {
+    regionen = s.regionen;
+  }
+  return zeilen_('Mitglieder').filter(function (m) {
+    return m.rolle === 'tierheim' && String(m.aktiv) === 'true' && (!regionen || schnitt_(liste_(m.regionen), regionen));
+  }).map(tierheimDaten_).sort(function (x, y) { return (y.plaetze > 0) - (x.plaetze > 0) || x.name.localeCompare(y.name, 'de'); });
+}
+
+/** Tierheim pflegt Adresse und freie Plätze selbst; die Regionalleitung darf ebenfalls ändern */
+function tierheimSpeichern_(d, s) {
+  var id = d.id || s.mitgliedId;
+  var m = mitgliedNachId_(id);
+  if (!m || m.rolle !== 'tierheim') throw fehler_('Kein Tierheim-Zugang', 404);
+  if (!(id === s.mitgliedId || (istLeitung_(s) && darfMitgliedVerwalten_(m, s)))) throw fehler_('Keine Berechtigung', 403);
+  if (d.plz && !/^\d{5}$/.test(String(d.plz))) throw fehler_('Bitte eine gültige Postleitzahl angeben', 400);
+  mitSperre_(function () {
+    aktualisiereZeile_('Mitglieder', 'id', id, function (r) {
+      var p = profil_(r);
+      ['strasse', 'plz', 'ort', 'hinweis'].forEach(function (k) { if (d[k] !== undefined) p[k] = txtFeld_(d[k], k === 'hinweis' ? 300 : 100); });
+      if (d.plaetzeGesamt !== undefined) p.plaetzeGesamt = Math.max(0, Math.min(999, Math.round(Number(d.plaetzeGesamt) || 0)));
+      if (d.plaetze !== undefined) p.plaetze = Math.max(0, Math.min(999, Math.round(Number(d.plaetze) || 0)));
+      p.aktualisiert = txt_(jetzt_());
+      r.profil = JSON.stringify(p);
+      if (d.name !== undefined && txtFeld_(d.name, 80)) r.organisation = txtFeld_(d.name, 80);
+      return r;
+    });
+  });
+  return tierheimDaten_(mitgliedNachId_(id));
+}
+
+/** Transportziel einer Anfrage setzen oder entfernen (Team und Regionalleitung) */
+function transportSetzen_(d, s) {
+  var a = anfrageHolen_(d.id);
+  if (!darfBearbeiten_(a, s) || s.rolle === 'behoerde' || s.rolle === 'tierheim') throw fehler_('Keine Berechtigung', 403);
+  var th = null;
+  if (d.tierheimId) {
+    var m = mitgliedNachId_(d.tierheimId);
+    if (!m || m.rolle !== 'tierheim' || String(m.aktiv) !== 'true') throw fehler_('Tierheim nicht gefunden', 404);
+    th = tierheimDaten_(m);
+  }
+  mitSperre_(function () {
+    aktualisiereZeile_('Anfragen', 'id', a.id, function (r) {
+      var j = details_(r);
+      j.transport = th ? { tierheimId: th.id, name: th.name, telefon: th.telefon, strasse: th.strasse, plz: th.plz, ort: th.ort,
+        gewaehltVon: s.name, gewaehltAm: txt_(jetzt_()), notiz: txtFeld_(d.notiz, 200) } : null;
+      r.json = JSON.stringify(j);
+      r.geaendert = txt_(jetzt_());
+      return r;
+    });
+    verlauf_(a.id, s, th ? 'Transportziel: ' + th.name : 'Transportziel entfernt', '', d.notiz);
+  });
+  if (th) pushSenden_('uebernahme', 'Hund kommt zu Ihnen', a.nummer + ': ' + (details_(a).beschreibung || '') + ' – bitte Platz bereithalten.', '#/anfragen/' + a.id, null, [th.id]);
+  return anfrageDetail_({ id: d.id }, s);
+}
+
 /** Weitere Fotos nachreichen, z. B. eine Skizze oder ein Foto als Lageplan (Team und Regionalleitung) */
 var FOTO_MAX_GESAMT = 10;
 function fotosDazu_(d, s) {
@@ -1784,7 +1875,7 @@ function protokollListe_(d) {
 /** Aktive, verfügbare Helfer (Mitglieder, Regionalleiter, Admins) in den Regionen */
 function regionsHelfer_(regionen) {
   return zeilen_('Mitglieder').filter(function (m) {
-    return String(m.aktiv) === 'true' && String(m.verfuegbar) !== 'false' && m.rolle !== 'behoerde' && schnitt_(liste_(m.regionen), regionen);
+    return String(m.aktiv) === 'true' && String(m.verfuegbar) !== 'false' && m.rolle !== 'behoerde' && m.rolle !== 'tierheim' && schnitt_(liste_(m.regionen), regionen);
   }).map(function (m) { return m.id; });
 }
 

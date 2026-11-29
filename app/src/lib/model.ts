@@ -1,7 +1,7 @@
 import type { Einsatz, EinsatzRolle, MaterialPosten } from './einsatz';
 /** Datentypen – entsprechen den Antworten des Backends (apps-script/Code.gs) */
 
-export type Rolle = 'mitglied' | 'regionalleiter' | 'admin' | 'behoerde';
+export type Rolle = 'mitglied' | 'regionalleiter' | 'admin' | 'behoerde' | 'tierheim';
 export type Status = 'ungeprueft' | 'offen' | 'uebernommen' | 'vor_ort' | 'gesichert' | 'abgeschlossen' | 'abgebrochen' | 'verworfen';
 export type Dringlichkeit = 'normal' | 'dringend' | 'akut';
 
@@ -143,7 +143,7 @@ export interface VerlaufEintrag {
 }
 
 export interface AnfrageDetail extends AnfrageKurz {
-  details: Partial<Omit<AnfrageEingabe, 'dringlichkeit'>> & { hund?: Partial<Hund>; adresse?: Partial<Adresse>; auftraggeber?: Partial<Auftraggeber>; einsatz?: Einsatz };
+  details: Partial<Omit<AnfrageEingabe, 'dringlichkeit'>> & { hund?: Partial<Hund>; adresse?: Partial<Adresse>; auftraggeber?: Partial<Auftraggeber>; einsatz?: Einsatz; transport?: Transport | null; kosten?: Kosten };
   verlauf: VerlaufEintrag[];
   rechte: { bearbeiten: boolean; leiten: boolean; uebernehmen: boolean; helfen: boolean; zurueckgeben: boolean; aendern: boolean; eigene: boolean; imTeam?: boolean };
   team: { id: string; name: string; telefon: string; rolle: string; einsatzRolle?: EinsatzRolle | ''; material?: MaterialPosten[] }[];
@@ -203,6 +203,7 @@ export interface StartDaten {
   /** ungelesene Nachrichten zwischen Regionalleitern und Admins */
   nachrichten?: number;
   verfuegbar?: boolean;
+  tierheim?: Tierheim;
 }
 
 export interface PushEinstellungen {
@@ -222,6 +223,7 @@ export const ROLLEN_NAME: Record<Rolle, string> = {
   regionalleiter: 'Regionalleiter',
   admin: 'Admin',
   behoerde: 'Behörde',
+  tierheim: 'Tierheim',
 };
 
 export const STATUS_NAME: Record<Status, string> = {
@@ -237,5 +239,38 @@ export const STATUS_NAME: Record<Status, string> = {
 
 export const DRINGLICHKEIT_NAME: Record<Dringlichkeit, string> = { normal: 'normal', dringend: 'dringend', akut: 'akut' };
 
-export const istHelfer = (s: Sitzung | null) => !!s && s.rolle !== 'behoerde';
+export const istHelfer = (s: Sitzung | null) => !!s && s.rolle !== 'behoerde' && s.rolle !== 'tierheim';
 export const istLeitung = (s: Sitzung | null) => !!s && (s.rolle === 'regionalleiter' || s.rolle === 'admin');
+
+export interface Tierheim {
+  id: string;
+  name: string;
+  ansprechpartner: string;
+  telefon: string;
+  email: string;
+  regionen: string[];
+  strasse: string;
+  plz: string;
+  ort: string;
+  plaetze: number;
+  plaetzeGesamt: number;
+  hinweis: string;
+  aktualisiert: string;
+}
+
+export interface Transport {
+  tierheimId: string;
+  name: string;
+  telefon: string;
+  strasse: string;
+  plz: string;
+  ort: string;
+  gewaehltVon: string;
+  gewaehltAm: string;
+  notiz: string;
+}
+
+/** Kosten eines Einsatzes (Prognose bei der Meldung, Abrechnung danach) */
+export interface Kosten {
+  [k: string]: unknown;
+}

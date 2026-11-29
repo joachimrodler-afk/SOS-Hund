@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { NurAngemeldet } from '../../components/Anmelden';
 import { Icon } from '../../components/Icon';
 import { Fehler, Feld, Hinweis, Knopf, Laden, Leer, Seite, useLaden } from '../../components/ui';
@@ -109,7 +110,8 @@ function Einladungen() {
   const admin = s.rolle === 'admin';
   const waehlbar = admin ? alle : alle.filter((r) => s.regionen.includes(r.id));
   const { daten, fehler, neu } = useLaden(() => api<Einladung[]>('einladungen_liste'));
-  const [rolle, setRolle] = useState<Rolle>('mitglied');
+  const [such] = useSearchParams();
+  const [rolle, setRolle] = useState<Rolle>(such.get('rolle') === 'tierheim' ? 'tierheim' : 'mitglied');
   const [regionen, setRegionen] = useState<string[]>(admin ? [] : s.regionen);
   const [notiz, setNotiz] = useState('');
   const [tage, setTage] = useState(14);
@@ -130,7 +132,7 @@ function Einladungen() {
     await api('einladung_loeschen', { code: c }).catch((e) => setFehler2((e as Error).message));
     void neu();
   }
-  const rollen: Rolle[] = admin ? ['mitglied', 'behoerde', 'regionalleiter', 'admin'] : ['mitglied', 'behoerde'];
+  const rollen: Rolle[] = admin ? ['mitglied', 'behoerde', 'tierheim', 'regionalleiter', 'admin'] : ['mitglied', 'behoerde', 'tierheim'];
 
   return (
     <section className="space-y-2">
@@ -138,7 +140,7 @@ function Einladungen() {
       {neuer ? <EinladungTeilen code={neuer} schliessen={() => setNeuer('')} /> : (
         <form onSubmit={erstellen} className="karte space-y-3 p-4">
           <Feld label="Rolle">
-            <div className="grid grid-cols-2 gap-1 rounded-xl bg-himmel-100 p-1 sm:grid-cols-4 dark:bg-slate-800">
+            <div className="grid grid-cols-3 gap-1 rounded-xl bg-himmel-100 p-1 sm:grid-cols-5 dark:bg-slate-800">
               {rollen.map((r) => (
                 <button type="button" key={r} onClick={() => setRolle(r)} className={klassen('min-h-10 rounded-lg text-sm font-semibold', rolle === r && 'bg-white shadow dark:bg-slate-700')}>{ROLLEN_NAME[r]}</button>
               ))}

@@ -23,6 +23,7 @@ const Zugaenge = lazy(() => import('./seiten/verwaltung/Zugaenge'));
 const Mitglieder = lazy(() => import('./seiten/verwaltung/Mitglieder'));
 const Regionen = lazy(() => import('./seiten/verwaltung/Regionen'));
 const Gebietskarte = lazy(() => import('./seiten/verwaltung/Gebietskarte'));
+const Tierheime = lazy(() => import('./seiten/verwaltung/Tierheime'));
 const AdminKontakt = lazy(() => import('./seiten/verwaltung/AdminKontakt'));
 const Nachrichten = lazy(() => import('./seiten/Nachrichten'));
 const EinstellungenSeite = lazy(() => import('./seiten/verwaltung/Einstellungen'));
@@ -60,9 +61,9 @@ function Fuss() {
   const punkte: { zu: string; icon: string; text: string; ende?: boolean; gross?: boolean }[] = [
     { zu: '/', icon: 'start', text: 'Start', ende: true },
     { zu: '/anfragen', icon: 'liste', text: 'Anfragen' },
-    s ? { zu: '/anfragen/neu', icon: 'plus', text: 'Neu', gross: true } : { zu: '/melden', icon: 'notfall', text: 'Melden', gross: true },
+    s && s.rolle !== 'tierheim' ? { zu: '/anfragen/neu', icon: 'plus', text: 'Neu', gross: true } : { zu: '/melden', icon: 'notfall', text: 'Melden', gross: true },
     { zu: '/info', icon: 'info', text: 'Info' },
-    s && s.rolle !== 'mitglied' && s.rolle !== 'behoerde' ? { zu: '/verwaltung', icon: 'zahnrad', text: 'Verwaltung' } : { zu: '/konto', icon: 'person', text: s ? 'Konto' : 'Anmelden' },
+    s && (s.rolle === 'regionalleiter' || s.rolle === 'admin') ? { zu: '/verwaltung', icon: 'zahnrad', text: 'Verwaltung' } : { zu: '/konto', icon: 'person', text: s ? 'Konto' : 'Anmelden' },
   ];
   return (
     <nav className="fussleiste sicher-unten nicht-drucken z-30 border-t border-himmel-200 bg-white dark:border-slate-700 dark:bg-slate-900" aria-label="Hauptnavigation">
@@ -119,6 +120,7 @@ export default function App() {
               <Route path="/verwaltung/mitglieder" element={<Mitglieder />} />
               <Route path="/verwaltung/regionen" element={<Regionen />} />
               <Route path="/verwaltung/karte" element={<Gebietskarte />} />
+              <Route path="/verwaltung/tierheime" element={<Tierheime />} />
               <Route path="/verwaltung/admin-kontakt" element={<AdminKontakt />} />
               <Route path="/nachrichten" element={<Nachrichten />} />
               <Route path="/verwaltung/einstellungen" element={<EinstellungenSeite />} />

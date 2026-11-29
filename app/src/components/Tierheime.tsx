@@ -1,0 +1,142 @@
+import { useState } from 'react';
+import { api } from '../lib/api';
+import { klassen, vorZeit } from '../lib/helfer';
+import type { AnfrageDetail, Tierheim } from '../lib/model';
+import { TelLink } from './Anfrage';
+import { Icon } from './Icon';
+import { Feld, Fehler, Hinweis, Knopf, Laden, useLaden } from './ui';
+
+export function PlaetzeMarke({ t }: { t: Tierheim }) {
+  return (
+    <span className={klassen('shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold', t.plaetze > 0 ? 'bg-green-600 text-white' : 'bg-slate-200 text-slate-700')}>
+      {t.plaetze > 0 ? `${t.plaetze} frei` : 'voll'}{t.plaetzeGesamt ? ` / ${t.plaetzeGesamt}` : ''}
+    </span>
+  );
+}
+
+export function TierheimZeile({ t, rechts }: { t: Tierheim; rechts?: React.ReactNode }) {
+  return (
+    <div className="flex items-start gap-3 p-3">
+      <div className="flex-1 space-y-0.5 text-sm">
+        <p className="flex flex-wrap items-center gap-2"><b className="text-base">{t.name}</b><PlaetzeMarke t={t} /></p>
+        <p className="text-slate-500">{[t.strasse, `${t.plz} ${t.ort}`.trim()].filter(Boolean).join(', ') || 'Adresse fehlt'}</p>
+        {t.hinweis && <p>{t.hinweis}</p>}
+        <p className="flex flex-wrap items-center gap-2">{t.telefon && <TelLink nummer={t.telefon} />}<span className="text-xs text-slate-500">{t.aktualisiert ? `Plätze aktualisiert ${vorZeit(t.aktualisiert)}` : 'Plätze noch nie gepflegt'}</span></p>
+      </div>
+      {rechts}
+    </div>
+  );
+}
+
+/** Startseite eines Tierheim-Zugangs: freie Plätze pflegen, Adresse und Hinweise */
+export function TierheimPflege({ start, gespeichert }: { start: Tierheim; gespeichert?: (t: Tierheim) => void }) {
+  const [t, setT] = useState(start);
+  const [form, setForm] = useState<Tierheim | null>(null);
+  const [laedt, setLaedt] = useState('');
+  const [fehler, setFehler] = useState('');
+
+  async function speichern(daten: Partial<Tierheim>, was: string) {
+    setLaedt(was); setFehler('');
+    try {
+      const neu = await api<Tierheim>('tierheim_speichern', { id: t.id, ...daten });
+      setT(neu); gespeichert?.(neu); return true;
+    } catch (e) { setFehler((e as Error).message); return false; } finally { setLaedt(''); }
+  }
+
+  return (
+    <section className="karte space-y-3 p-4">
+      <h2 className="flex items-center gap-2 font-bold"><Icon name="pfote" className="h-5 w-5 text-sos-rot" /> {t.name}</h2>
+      {fehler && <Hinweis art="fehler">{fehler}</Hinweis>}
+      <div className="flex items-center justify-center gap-4">
+        <Knopf art="sekundaer" className="h-14 w-14 text-2xl" disabled={t.plaetze <= 0} laedt={laedt === 'minus'} onClick={() => speichern({ plaetze: t.plaetze - 1 }, 'minus')} aria-label="Ein Platz weniger">−</Knopf>
+        <div className="text-center">
+          <p className="text-4xl font-extrabold tabular-nums">{t.plaetze}</p>
+          <p className="text-sm text-slate-500">freie Plätze für Hunde{t.plaetzeGesamt ? ` (von ${t.plaetzeGesamt})` : ''}</p>
+        </div>
+        <Knopf art="sekundaer" className="h-14 w-14 text-2xl" laedt={laedt === 'plus'} onClick={() => speichern({ plaetze: t.plaetze + 1 }, 'plus')} aria-label="Ein Platz mehr">+</Knopf>
+      </div>
+      <p className="text-center text-xs text-slate-500">{t.aktualisiert ? `Zuletzt aktualisiert ${vorZeit(t.aktualisiert)}` : 'Bitte die freien Plätze eintragen.'} Die Helfer sehen die Zahl, wenn sie ein Transportziel wählen.</p>
+      {form ? (
+        <form className="space-y-2" onSubmit={async (e) => { e.preventDefault(); if (await speichern(form, 'form')) setForm(null); }}>
+          <Feld label="Name des Tierheims"><input className="eingabe" value={form.name} maxLength={80} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Feld>
+          <Feld label="Straße"><input className="eingabe" value={form.strasse} maxLength={100} onChange={(e) => setForm({ ...form, strasse: e.target.value })} /></Feld>
+          <div className="grid grid-cols-[7rem_1fr] gap-2">
+            <Feld label="PLZ"><input className="eingabe" inputMode="numeric" maxLength={5} value={form.plz} onChange={(e) => setForm({ ...form, plz: e.target.value.replace(/\D/g, '') })} /></Feld>
+            <Feld label="Ort"><input className="eingabe" value={form.ort} maxLength={60} onChange={(e) => setForm({ ...form, ort: e.target.value })} /></Feld>
+          </div>
+          <Feld label="Plätze insgesamt"><input className="eingabe" type="number" min={0} max={999} value={form.plaetzeGesamt} onChange={(e) => setForm({ ...form, plaetzeGesamt: Number(e.target.value) || 0 })} /></Feld>
+          <Feld label="Hinweis für die Helfer"><input className="eingabe" value={form.hinweis} maxLength={300} onChange={(e) => setForm({ ...form, hinweis: e.target.value })} placeholder="z. B. Aufnahme rund um die Uhr, nur nach Anruf, Quarantäne möglich" /></Feld>
+          <div className="grid grid-cols-2 gap-2">
+            <Knopf art="leise" onClick={() => setForm(null)}>Abbrechen</Knopf>
+            <Knopf type="submit" laedt={laedt === 'form'}>Speichern</Knopf>
+          </div>
+        </form>
+      ) : (
+        <div className="space-y-1 text-sm">
+          <p>{[t.strasse, `${t.plz} ${t.ort}`.trim()].filter(Boolean).join(', ') || <span className="text-amber-700">Adresse fehlt noch</span>}</p>
+          {t.hinweis && <p className="text-slate-500">{t.hinweis}</p>}
+          <Knopf art="leise" className="w-full" onClick={() => setForm(t)}><Icon name="stift" className="h-5 w-5" /> Angaben bearbeiten</Knopf>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Transportziel im Fall: Tierheim aus Region und Nachbarregionen wählen */
+export function TransportZiel({ a, setA }: { a: AnfrageDetail; setA: (a: AnfrageDetail) => void }) {
+  const tr = a.details.transport;
+  const darf = a.rechte.bearbeiten && !['abgeschlossen', 'abgebrochen', 'verworfen'].includes(a.status) && !a.anonymisiert;
+  const [auswahl, setAuswahl] = useState(false);
+  const [laedt, setLaedt] = useState('');
+  const [fehler, setFehler] = useState('');
+
+  async function setzen(tierheimId: string) {
+    setLaedt(tierheimId || 'weg'); setFehler('');
+    try { setA(await api<AnfrageDetail>('transport_setzen', { id: a.id, tierheimId })); setAuswahl(false); } catch (e) { setFehler((e as Error).message); } finally { setLaedt(''); }
+  }
+
+  return (
+    <div className="space-y-2">
+      {fehler && <Hinweis art="fehler">{fehler}</Hinweis>}
+      {tr ? (
+        <div className="rounded-xl bg-green-50 p-3 text-sm ring-1 ring-green-300 dark:bg-green-950/30">
+          <p className="font-bold">{tr.name}</p>
+          <p>{[tr.strasse, `${tr.plz} ${tr.ort}`.trim()].filter(Boolean).join(', ')}</p>
+          <p className="flex flex-wrap items-center gap-2">{tr.telefon && <TelLink nummer={tr.telefon} />}<span className="text-xs text-slate-500">gewählt von {tr.gewaehltVon}</span></p>
+          {(tr.strasse || tr.ort) && (
+            <a className="mt-1 inline-flex items-center gap-1 font-semibold text-himmel-700 underline dark:text-himmel-300" target="_blank" rel="noopener noreferrer"
+              href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent([tr.strasse, `${tr.plz} ${tr.ort}`].join(', '))}`}><Icon name="route" className="h-4 w-4" /> Route zum Tierheim</a>
+          )}
+        </div>
+      ) : <p className="text-sm text-slate-500">Noch kein Tierheim als Ziel gewählt.</p>}
+      {darf && !auswahl && (
+        <div className="flex gap-2">
+          <Knopf art="sekundaer" className="flex-1" onClick={() => setAuswahl(true)}>{tr ? 'Anderes Tierheim' : 'Tierheim wählen'}</Knopf>
+          {tr && <Knopf art="leise" laedt={laedt === 'weg'} onClick={() => setzen('')}>Entfernen</Knopf>}
+        </div>
+      )}
+      {auswahl && <TierheimAuswahl anfrageId={a.id} aktuell={tr?.tierheimId} laedt={laedt} waehlen={setzen} abbrechen={() => setAuswahl(false)} />}
+    </div>
+  );
+}
+
+function TierheimAuswahl({ anfrageId, aktuell, laedt, waehlen, abbrechen }: { anfrageId: string; aktuell?: string; laedt: string; waehlen: (id: string) => void; abbrechen: () => void }) {
+  const liste = useLaden(() => api<Tierheim[]>('tierheime_liste', { anfrageId }), [anfrageId]);
+  return (
+    <div className="space-y-2 rounded-xl bg-himmel-50 p-2 dark:bg-slate-800">
+      <p className="px-1 text-sm text-slate-500">Tierheime in der Region und den Nachbarregionen – mit freien Plätzen zuerst. Bitte vorher anrufen.</p>
+      {liste.laedt && !liste.daten ? <Laden /> : liste.fehler ? <Fehler fehler={liste.fehler} nochmal={liste.neu} /> : !liste.daten?.length ? (
+        <p className="p-2 text-sm">In dieser Gegend ist noch kein Tierheim eingetragen. Die Regionalleitung kann Tierheime einladen.</p>
+      ) : (
+        <ul className="divide-y divide-himmel-100 rounded-xl bg-white dark:divide-slate-700 dark:bg-slate-900">
+          {liste.daten.map((t) => (
+            <li key={t.id}>
+              <TierheimZeile t={t} rechts={<Knopf className="min-h-10 px-3 text-sm" disabled={t.id === aktuell} laedt={laedt === t.id} onClick={() => waehlen(t.id)}>{t.id === aktuell ? 'gewählt' : 'Wählen'}</Knopf>} />
+            </li>
+          ))}
+        </ul>
+      )}
+      <Knopf art="leise" className="w-full" onClick={abbrechen}>Abbrechen</Knopf>
+    </div>
+  );
+}

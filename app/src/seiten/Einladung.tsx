@@ -86,6 +86,7 @@ export default function Einladung() {
             {feld('telefon', 'Handynummer *', { required: true, type: 'tel', autoComplete: 'tel', maxLength: 40 })}
             {feld('email', 'E-Mail', { type: 'email', autoComplete: 'email', maxLength: 80 })}
             {e.rolle === 'behoerde' && feld('organisation', 'Behörde *', { required: true, maxLength: 80, placeholder: 'z. B. Veterinäramt LK München' })}
+            {e.rolle === 'tierheim' && feld('organisation', 'Name des Tierheims *', { required: true, maxLength: 80, placeholder: 'z. B. Tierheim München-Riem' })}
             {e.rolle === 'mitglied' && (
               <Feld label="In welchen Regionen kannst du helfen?">
                 <div className="flex flex-wrap gap-2">

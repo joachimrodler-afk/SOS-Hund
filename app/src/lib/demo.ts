@@ -11,6 +11,7 @@
  *   Max Muster       111111   Mitglied LK München
  *   Mia Helfer       333333   Mitglied LK München + LK Freising
  *   Vera Veterinär   444444   Veterinäramt LK München
+ *   Tina Tierheim    666666   Tierheim München-Riem
  */
 import { sicherSchreiben } from './api';
 import code from '../../../apps-script/Code.gs?raw';
@@ -24,6 +25,7 @@ export const DEMO_ZUGAENGE = [
   { name: 'Rita Regional', pin: '222222', rolle: 'Regionalleiterin' },
   { name: 'Max Muster', pin: '111111', rolle: 'Mitglied' },
   { name: 'Vera Veterinär', pin: '444444', rolle: 'Behörde' },
+  { name: 'Tina Tierheim', pin: '666666', rolle: 'Tierheim' },
 ];
 
 /** Ungefähre Koordinaten für die Demo-Karte */
@@ -128,6 +130,15 @@ function beispieldaten() {
   neu('Mia', 'Helfer', 'mitglied', [muc, fs], '333333', { telefon: '0172 3333333' });
   neu('Erik', 'Ebersberger', 'mitglied', [ebe], '555555', { telefon: '0173 5555555' });
   neu('Vera', 'Veterinär', 'behoerde', [muc], '444444', { organisation: 'Veterinäramt Freising', telefon: '089 6221-0', email: 'veterinaeramt@example.org' });
+  // Tierheime mit eigenem Zugang: pflegen ihre freien Plätze selbst
+  const tierheim = (vorname: string, nachname: string, regionen: string[], pin: string, name: string, tel: string, profil: Record<string, unknown>) => {
+    const id = neu(vorname, nachname, 'tierheim', regionen, pin, { organisation: name, telefon: tel });
+    intern.aktualisiereZeile_('Mitglieder', 'id', id, (r: Record<string, unknown>) => { r.profil = JSON.stringify({ ...profil, aktualisiert: new Date(Date.now() - 2 * 3600e3).toISOString() }); return r; });
+    return id;
+  };
+  const riem = tierheim('Tina', 'Tierheim', [muc, fs], '666666', 'Tierheim München-Riem', '089 921000-0', { strasse: 'Riemer Straße 270', plz: '81829', ort: 'München', plaetze: 3, plaetzeGesamt: 40, hinweis: 'Aufnahme rund um die Uhr, bitte vorher anrufen' });
+  tierheim('Frank', 'Freisinger', [fs], '677777', 'Tierheim Freising', '08161 63666', { strasse: 'Erdinger Straße 89', plz: '85356', ort: 'Freising', plaetze: 0, plaetzeGesamt: 18, hinweis: 'Quarantänebox vorhanden' });
+  tierheim('Erna', 'Erding', [muc], '688888', 'Tierschutzhof Erding', '08122 99999', { strasse: 'Am Hof 3', plz: '85435', ort: 'Erding', plaetze: 1, plaetzeGesamt: 8, hinweis: 'nur kleine und mittlere Hunde' });
 
   // Verteilung für die Deutschlandkarte: rund 20 % der 95 Regionen mit Regionalleitung (Rita in 85 + 18 weitere),
   // davon einige ohne Helfer; dazu einige Regionen nur mit Helfern ohne Regionalleitung.
@@ -205,6 +216,7 @@ function beispieldaten() {
     material: [{ name: 'Lebendfalle', anzahl: 1 }, { name: 'Moxon', anzahl: 2 }, { name: 'Handschuhe', anzahl: 1 }, { name: 'Funkgerät', anzahl: 1 }],
   }, max));
   ok(aufruf('einsatz_speichern', { id: a3, material: [{ name: 'Sicherheitsschuhe', anzahl: 1 }, { name: 'Moxon', anzahl: 2 }, { name: 'Fangstange', anzahl: 1 }, { name: 'Funkgerät', anzahl: 1 }] }, mia));
+  ok(aufruf('transport_setzen', { id: a3, tierheimId: riem }, max));
   ok(aufruf('anfrage_status', { id: a3, status: 'vor_ort', notiz: 'Falle aufgestellt, Futterstelle eingerichtet' }, max));
   vorMinuten(a3, 300);
   // 4) Abgeschlossen
