@@ -668,28 +668,31 @@ function telNorm_(t) {
   return z;
 }
 
-/** Gruppen von Zugängen mit gleicher Telefonnummer, E-Mail oder gleichem Namen */
+/** Gruppen von Zugängen derselben Person: gleiche Telefonnummer oder E-Mail; gleicher Name nur, wenn eine Nummer fehlt */
 function dublettenListe_(d, s) {
   var alle = zeilen_('Mitglieder').filter(function (m) { return s.rolle === 'admin' || darfMitgliedVerwalten_(m, s); });
-  var gruppen = [], zugeordnet = {};
-  var schluessel = function (m) {
-    return [telNorm_(m.telefon).length >= 6 ? 't:' + telNorm_(m.telefon) : '', m.email ? 'e:' + String(m.email).trim().toLowerCase() : '',
-      'n:' + (String(m.vorname) + ' ' + String(m.nachname)).trim().toLowerCase().replace(/\s+/g, ' ')].filter(Boolean);
+  var tel = function (m) { var t = telNorm_(m.telefon); return t.length >= 6 ? t : ''; };
+  var mail = function (m) { return String(m.email || '').trim().toLowerCase(); };
+  var name = function (m) { return (String(m.vorname) + ' ' + String(m.nachname)).trim().toLowerCase().replace(/\s+/g, ' '); };
+  var grund = function (x, y) {
+    if (tel(x) && tel(x) === tel(y)) return 'gleiche Telefonnummer';
+    if (mail(x) && mail(x) === mail(y)) return 'gleiche E-Mail';
+    if (name(x) === name(y) && (!tel(x) || !tel(y))) return 'gleicher Name';
+    return '';
   };
+  var gruppen = [], zugeordnet = {};
   alle.forEach(function (m, i) {
     if (zugeordnet[m.id]) return;
-    var k = schluessel(m), gruppe = [m], gruende = {};
+    var gruppe = [m], gruende = [];
     alle.slice(i + 1).forEach(function (x) {
       if (zugeordnet[x.id]) return;
-      var gemeinsam = schluessel(x).filter(function (y) { return k.indexOf(y) >= 0; });
-      if (gemeinsam.length) { gruppe.push(x); gemeinsam.forEach(function (g) { gruende[g.charAt(0)] = true; }); }
+      var g = '';
+      gruppe.some(function (y) { g = grund(y, x); return !!g; });
+      if (g) { gruppe.push(x); if (gruende.indexOf(g) < 0) gruende.push(g); }
     });
     if (gruppe.length > 1) {
       gruppe.forEach(function (x) { zugeordnet[x.id] = true; });
-      gruppen.push({
-        grund: Object.keys(gruende).map(function (g) { return { t: 'gleiche Telefonnummer', e: 'gleiche E-Mail', n: 'gleicher Name' }[g]; }),
-        zugaenge: gruppe.map(function (x) { return mitgliedOeffentlich_(x); }),
-      });
+      gruppen.push({ grund: gruende, zugaenge: gruppe.map(function (x) { return mitgliedOeffentlich_(x); }) });
     }
   });
   return gruppen;

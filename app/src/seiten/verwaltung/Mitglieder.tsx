@@ -170,7 +170,7 @@ function Dubletten({ geaendert }: { geaendert: () => void }) {
   return (
     <section className="karte space-y-2 p-4 ring-2 ring-sonne">
       <button type="button" className="flex w-full items-center justify-between text-left font-bold" onClick={() => setOffen(!offen)} aria-expanded={offen}>
-        <span>{liste.daten.length} mögliche doppelte Zugänge</span><Icon name={offen ? 'x' : 'rechts'} className="h-5 w-5 text-slate-400" />
+        <span>{liste.daten.length === 1 ? '1 Person ist vermutlich doppelt registriert' : `${liste.daten.length} Personen sind vermutlich doppelt registriert`}</span><Icon name={offen ? 'x' : 'rechts'} className="h-5 w-5 text-slate-400" />
       </button>
       {offen && (
         <div className="space-y-3">
