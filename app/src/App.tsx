@@ -65,13 +65,12 @@ function Fuss() {
   const punkte: { zu: string; icon: string; text: string; ende?: boolean; gross?: boolean }[] = [
     { zu: '/', icon: 'start', text: 'Start', ende: true },
     { zu: '/anfragen', icon: 'liste', text: 'Anfragen' },
-    s && s.rolle !== 'tierheim' ? { zu: '/anfragen/neu', icon: 'plus', text: 'Neu', gross: true } : { zu: '/melden', icon: 'notfall', text: 'Melden', gross: true },
     { zu: '/info', icon: 'info', text: 'Info' },
     s && (s.rolle === 'regionalleiter' || s.rolle === 'admin') ? { zu: '/verwaltung', icon: 'zahnrad', text: 'Verwaltung' } : { zu: '/konto', icon: 'person', text: s ? 'Konto' : 'Anmelden' },
   ];
   return (
     <nav className="fussleiste sicher-unten nicht-drucken z-30 border-t border-himmel-200 bg-white dark:border-slate-700 dark:bg-slate-900" aria-label="Hauptnavigation">
-      <div className="mx-auto grid max-w-2xl grid-cols-5">
+      <div className="mx-auto grid max-w-2xl grid-cols-4">
         {punkte.map((p) => (
           <NavLink key={p.zu} to={p.zu} end={p.ende ?? p.zu === '/anfragen'}
             className={({ isActive }) => klassen('flex min-h-16 flex-col items-center justify-center gap-0.5 text-xs font-semibold',

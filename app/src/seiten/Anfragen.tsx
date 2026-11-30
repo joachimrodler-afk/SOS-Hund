@@ -1,5 +1,4 @@
 import { lazy, Suspense, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { NurAngemeldet } from '../components/Anmelden';
 import { AnfrageZeile } from '../components/Anfrage';
 import { Icon } from '../components/Icon';
@@ -112,11 +111,8 @@ function Inhalt() {
 }
 
 export default function Anfragen() {
-  const s = useSitzung();
   return (
-    <Seite titel="Anfragen" zurueck={false} aktion={s && (
-      <Link to="/anfragen/neu" className="flex min-h-11 items-center gap-1 rounded-xl bg-sos-rot px-3 font-semibold text-white"><Icon name="plus" className="h-5 w-5" /> Neu</Link>
-    )}>
+    <Seite titel="Anfragen" zurueck={false}>
       <NurAngemeldet text="Anfragen sehen nur Mitglieder des Netzwerks und Behörden. Einen Hund melden kann jeder unter „Melden“.">
         <Inhalt />
       </NurAngemeldet>

@@ -9,7 +9,6 @@ import { StatusLinkBox } from '../components/StatusLink';
 import { Icon } from '../components/Icon';
 import { aufgabeStarten, type GeloesteAufgabe } from '../lib/aufgabe';
 import type { Einstellungen } from '../lib/model';
-import { useSitzung } from '../lib/sitzung';
 import { istDemo } from '../config';
 import type { AnfrageEingabe } from '../lib/model';
 
@@ -35,7 +34,6 @@ const BEISPIEL: AnfrageEingabe = {
 
 /** Öffentliche Meldung: ohne Anmeldung, landet „ungeprüft“ bei der Regionalleitung */
 export default function Melden() {
-  const s = useSitzung();
   const [nummer, setNummer] = useState('');
   const [token, setToken] = useState('');
   const [beispiel, setBeispiel] = useState(0);
@@ -88,7 +86,6 @@ export default function Melden() {
   return (
     <Seite titel="Hund melden">
       <div className="space-y-4">
-        {s && <Hinweis>Du bist angemeldet. <Link to="/anfragen/neu" className="font-semibold underline">Als Anfrage anlegen</Link> – dann werden die Helfer sofort benachrichtigt.</Hinweis>}
         <p className="text-sm text-slate-600 dark:text-slate-300">
           Je genauer Ihre Angaben, desto schneller kann geholfen werden. Pflichtfelder sind mit * markiert.
           Die Meldung wird geprüft und dann an die Helfer in Ihrer Region weitergegeben.

@@ -38,8 +38,9 @@ Die Oberfläche ist komplett deutsch, für das Handy gebaut und ohne App-Store i
 ## Erscheinungsbild
 - Eigenes Logo (Datei liefere ich) im Kopf der App, auf der Startseite und als App-Symbol in allen Größen.
 - Farben: Blau für den Kopf, Rot für Notfall und „Hund melden“, klare Karten, große Tippflächen.
-- Unten eine Leiste: Start, Anfragen, großer roter Knopf in der Mitte (Neu bzw. Melden), Info,
-  Verwaltung bzw. Konto. Hell- und Dunkelmodus.
+- Unten eine Leiste mit vier Punkten: Start, Anfragen, Info, Verwaltung bzw. Konto. Neue Fälle entstehen
+  nur über die Startseite („Ich bin Privatperson“ bzw. „Neue Anfrage stellen“ für angemeldete Behörden).
+  Hell- und Dunkelmodus.
 
 ## Anmeldung und Zugang
 - **Persönlicher PIN** (6 Ziffern), in der Tabelle nur als Salt und Hash. Einmal anmelden, dann
