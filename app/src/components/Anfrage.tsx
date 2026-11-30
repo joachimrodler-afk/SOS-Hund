@@ -46,6 +46,7 @@ export function AnfrageZeile({ a }: { a: AnfrageKurz }) {
       <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
         <StatusMarke status={a.status} />
         <DringlichkeitMarke d={a.dringlichkeit} />
+        {a.angabeFehlt && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">Zeit/km eintragen</span>}
         {a.ampel && <span className={klassen('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold', AMPEL_KLASSE[a.ampel])} title="Gefahreneinschätzung">
           <span className="h-2 w-2 rounded-full bg-current opacity-80" aria-hidden="true" />{AMPEL_NAME[a.ampel]}</span>}
         {a.eskaliertBeiMir && <span className="rounded-full bg-orange-100 px-2 py-0.5 text-xs font-bold text-orange-900">Nachbarregion</span>}

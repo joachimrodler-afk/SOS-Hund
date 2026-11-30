@@ -495,7 +495,19 @@ const mitChip = ok(aufruf('anfrage_anlegen', { ...anfrage, hund: { ...anfrage.hu
   nein(aufruf('kosten_abrechnen', { id: k1.id, helfer: [{ name: 'Max', stunden: 2 }] }, max.token), 'vor Übernahme');
   ok(aufruf('anfrage_uebernehmen', { id: k1.id, rolle: 'P1' }, max.token));
   nein(aufruf('kosten_abrechnen', { id: k1.id, helfer: [{ name: 'X', stunden: 1 }] }, eva.token), 'fremde dürfen nicht');
-  det = ok(aufruf('kosten_abrechnen', { id: k1.id, helfer: [{ id: max.mitgliedId, name: 'Max Muster', stunden: 2, km: '42,5', stauMin: 30 }, { name: '' }] }, max.token));
+  nein(aufruf('kosten_angabe', { id: k1.id, stunden: 2 }, max.token), 'Angabe erst nach Abschluss');
+  nein(aufruf('kosten_abrechnen', { id: k1.id, helfer: [{ name: 'Max', stunden: 2 }] }, rita.token), 'Abrechnen erst nach Abschluss');
+  ok(aufruf('anfrage_status', { id: k1.id, status: 'abgeschlossen' }, max.token));
+  assert.equal(ok(aufruf('anfragen_liste', { filter: 'alle' }, max.token)).find((x) => x.id === k1.id).angabeFehlt, true, 'Hinweis: Angabe fehlt');
+  nein(aufruf('kosten_angabe', { id: k1.id, stunden: 0 }, max.token), 'Stunden Pflicht');
+  nein(aufruf('kosten_angabe', { id: k1.id, stunden: 1 }, eva.token), 'nicht im Team');
+  let ang = ok(aufruf('kosten_angabe', { id: k1.id, stunden: '2', km: '42,5', stauMin: 30, start: '85737 Ismaning' }, max.token));
+  assert.equal(ang.details.kosten.angaben[max.mitgliedId].km, 42.5);
+  assert.equal(ang.rechte.abrechnen, false, 'Helfer rechnet nicht ab');
+  assert.equal(ok(aufruf('anfragen_liste', { filter: 'alle' }, max.token)).find((x) => x.id === k1.id).angabeFehlt, false);
+  nein(aufruf('kosten_abrechnen', { id: k1.id, helfer: [{ name: 'Max', stunden: 2 }] }, max.token), 'nur Regionalleitung');
+  assert.equal(ok(aufruf('anfrage_detail', { id: k1.id }, rita.token)).rechte.abrechnen, true);
+  det = ok(aufruf('kosten_abrechnen', { id: k1.id, helfer: [{ id: max.mitgliedId, name: 'Max Muster', stunden: 2, km: '42,5', stauMin: 30 }, { name: '' }] }, rita.token));
   const ab = det.details.kosten.abrechnung;
   // 2 × 85 + 0,5 × 85 + 42,5 × 0,40 + 5,50 = 235,00 netto, 19 % = 44,65
   assert.equal(ab.posten.length, 1); assert.equal(ab.netto, 235); assert.equal(ab.mwst, 44.65); assert.equal(ab.brutto, 279.65);
@@ -562,9 +574,10 @@ const mitChip = ok(aufruf('anfrage_anlegen', { ...anfrage, hund: { ...anfrage.hu
   ok(aufruf('anfrage_pruefen', { id, freigeben: true, ampel: AMPEL_VOLL }, rita.token));
   ok(aufruf('anfrage_uebernehmen', { id, rolle: 'P1', notiz: 'geheime Notiz' }, max.token));
   ok(aufruf('anfrage_status', { id, status: 'gesichert' }, max.token));
-  ok(aufruf('kosten_abrechnen', { id, helfer: [{ id: max.mitgliedId, name: 'Max Muster', stunden: 1, km: 10 }] }, max.token));
+  ok(aufruf('anfrage_status', { id, status: 'abgeschlossen' }, max.token));
+  ok(aufruf('kosten_abrechnen', { id, helfer: [{ id: max.mitgliedId, name: 'Max Muster', stunden: 1, km: 10 }] }, rita.token));
   st = ok(aufruf('fall_status', { token: m.statusToken }));
-  assert.deepEqual(st.verlauf.map((v) => v.status), ['ungeprueft', 'offen', 'uebernommen', 'gesichert']);
+  assert.deepEqual(st.verlauf.map((v) => v.status), ['ungeprueft', 'offen', 'uebernommen', 'gesichert', 'abgeschlossen']);
   const text = JSON.stringify(st);
   assert.ok(!text.includes('Max') && !text.includes('geheime Notiz'), 'keine Namen, keine Notizen');
   assert.equal(st.rechnung.posten[0].name, 'P1'); assert.ok(st.rechnung.brutto > 0);

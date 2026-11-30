@@ -17,7 +17,7 @@ import { sicherSchreiben } from './api';
 import code from '../../../apps-script/Code.gs?raw';
 import { backendLaden, gasDienste, neueTabelle, sha256 } from './gasMock.js';
 
-const KEY = 'sos.demo.v14';
+const KEY = 'sos.demo.v15';
 const KEY_DATEIEN = 'sos.demo.dateien';
 
 export const DEMO_ZUGAENGE = [
@@ -60,7 +60,7 @@ function speichern() {
 }
 
 function laden() {
-  try { localStorage.removeItem('sos.demo.v1'); localStorage.removeItem('sos.demo.v2'); localStorage.removeItem('sos.demo.v3'); localStorage.removeItem('sos.demo.v4'); localStorage.removeItem('sos.demo.v5'); localStorage.removeItem('sos.demo.v6'); localStorage.removeItem('sos.demo.v7'); localStorage.removeItem('sos.demo.v8'); localStorage.removeItem('sos.demo.v9'); localStorage.removeItem('sos.demo.v10'); localStorage.removeItem('sos.demo.v11'); localStorage.removeItem('sos.demo.v12'); localStorage.removeItem('sos.demo.v13'); } catch { /* alte Demo-Daten */ }
+  try { localStorage.removeItem('sos.demo.v1'); localStorage.removeItem('sos.demo.v2'); localStorage.removeItem('sos.demo.v3'); localStorage.removeItem('sos.demo.v4'); localStorage.removeItem('sos.demo.v5'); localStorage.removeItem('sos.demo.v6'); localStorage.removeItem('sos.demo.v7'); localStorage.removeItem('sos.demo.v8'); localStorage.removeItem('sos.demo.v9'); localStorage.removeItem('sos.demo.v10'); localStorage.removeItem('sos.demo.v11'); localStorage.removeItem('sos.demo.v12'); localStorage.removeItem('sos.demo.v13'); localStorage.removeItem('sos.demo.v14'); } catch { /* alte Demo-Daten */ }
   let gespeichert: Zustand | null = null;
   try {
     gespeichert = JSON.parse(localStorage.getItem(KEY) || 'null');
@@ -251,16 +251,16 @@ function beispieldaten() {
     adresse: basis('85774', 'Unterföhring', 'Bahnhofstraße 5'),
     auftraggeber: { name: 'Vera Veterinär', organisation: '', telefon: '089 6221-0', email: '', erreichbar: '' },
   }, vera)).id;
-  ok(aufruf('anfrage_uebernehmen', { id: a4 }, mia));
+  ok(aufruf('anfrage_uebernehmen', { id: a4, rolle: 'P1' }, mia));
+  ok(aufruf('anfrage_helfen', { id: a4, dabei: true, rolle: 'P2' }, max));
   ok(aufruf('anfrage_status', { id: a4, status: 'gesichert', notiz: 'Beide Hunde ruhig gesichert' }, mia));
   ok(aufruf('anfrage_status', { id: a4, status: 'abgeschlossen', notiz: 'Im Tierheim Riem abgegeben' }, mia));
-  // Abrechnung mit Rechnung an die Behörde
+  // Kosten- und Rechnungsangaben
   const adminR = login('Demo Admin', '123456');
   ok(aufruf('einstellungen_speichern', { kostenPauschale: 10, rechnungAbsender: 'SOS Hund – Netzwerk zur Sicherung auffälliger Hunde\nMusterstraße 1\n85737 Ismaning', rechnungFuss: 'Bitte überweisen Sie den Betrag innerhalb von 14 Tagen unter Angabe der Rechnungsnummer.\nIBAN DE00 1234 5678 9000 0000 00 · Demo-Bank' }, adminR));
-  ok(aufruf('kosten_abrechnen', { id: a4, helfer: [
-    { id: ok<{ id: string }>(aufruf('ich', {}, mia)).id, name: 'Mia Helfer', stunden: 2.5, km: 38.4, stauMin: 20, start: '85748 Garching' },
-    { name: 'Max Muster', stunden: 2, km: 24, stauMin: 0, start: '85737 Ismaning' },
-  ] }, mia));
+  // Nach Abschluss: Mia hat Zeit und km eingetragen, bei Max fehlt es noch (Hinweis auf seiner Startseite);
+  // Rita (Regionalleitung) erstellt daraus die Abrechnung
+  ok(aufruf('kosten_angabe', { id: a4, stunden: 2.5, km: 38.4, stauMin: 20, start: '85748 Garching' }, mia));
 
   // Nachrichten zwischen Regionalleitern und Admin
   ok(aufruf('nachricht_an_admins', { titel: 'Transportbox gesucht', text: 'Unsere große Box ist kaputt. Kann das Netzwerk eine neue anschaffen?' }, rita));

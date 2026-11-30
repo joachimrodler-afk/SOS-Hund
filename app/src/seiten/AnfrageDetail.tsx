@@ -12,7 +12,7 @@ import { useSitzung } from '../lib/sitzung';
 import { chipFormat, chipPruefen } from '../lib/chip';
 import { AmpelAnzeige, AmpelFelder, EinsatzPlanung, EquipmentWahl, RolleMarke, RolleWahl, ampelVollstaendig, belegteRollen, leereAmpel, type AmpelWerte } from '../components/Einsatz';
 import type { EinsatzRolle } from '../lib/einsatz';
-import { KostenAbschnitt } from '../components/Kosten';
+import { KostenAbschnitt, KostenAngabeKarte } from '../components/Kosten';
 import { StandortKarte } from '../components/StandortKarte';
 import { standortAbgleichen } from '../lib/standort';
 import { StatusLinkBox } from '../components/StatusLink';
@@ -194,12 +194,15 @@ function Inhalt({ id }: { id: string }) {
           }} />
       )}
 
+      <KostenAngabeKarte a={a} setA={setDaten} />
+      <KostenAbschnitt a={a} setA={setDaten} />
+
       <StandortKarte a={a} />
 
       {s.rolle !== 'behoerde' && s.rolle !== 'tierheim' && a.team.length === 0 && a.status !== 'ungeprueft' && <AmpelAnzeige e={a.details.einsatz} />}
       {s.rolle !== 'behoerde' && a.team.length > 0 && <EinsatzPlanung a={a} setA={setDaten} />}
 
-      {s.rolle !== 'tierheim' && <KostenAbschnitt a={a} setA={setDaten} />}
+
 
       {/* Ort */}
       <section className="karte p-4">

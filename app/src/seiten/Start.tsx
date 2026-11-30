@@ -89,6 +89,14 @@ function Angemeldet({ d, neu }: { d: StartDaten; neu: () => void }) {
         )}
       </section>
 
+      {(d.angabenFehlen ?? []).map((a) => (
+        <Link key={a.id} to={`/anfragen/${a.id}`} className="karte flex items-center gap-3 p-4 ring-2 ring-sonne">
+          <Icon name="uhr" className="h-6 w-6 shrink-0 text-sos-rot" />
+          <span className="flex-1"><b>Zeit und km eintragen</b><span className="block text-sm text-slate-500">{a.nummer}: {a.beschreibung}</span></span>
+          <Icon name="rechts" className="h-5 w-5 text-slate-400" />
+        </Link>
+      ))}
+
       {s.rolle !== 'tierheim' && meine.length > 0 && (
         <section className="space-y-2">
           <h2 className="font-bold">Meine laufenden Anfragen</h2>

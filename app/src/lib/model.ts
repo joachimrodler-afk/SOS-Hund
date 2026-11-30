@@ -116,6 +116,8 @@ export interface AnfrageEingabe {
 
 export interface AnfrageKurz {
   id: string;
+  /** Einsatz beendet, eigene Zeit/km fehlen noch */
+  angabeFehlt?: boolean;
   /** Gesamtampel der Gefahrenbeurteilung (höchste Gefahr) */
   ampel?: '' | 'rot' | 'gelb' | 'gruen';
   nummer: string;
@@ -153,7 +155,7 @@ export interface VerlaufEintrag {
 export interface AnfrageDetail extends AnfrageKurz {
   details: Partial<Omit<AnfrageEingabe, 'dringlichkeit'>> & { hund?: Partial<Hund>; adresse?: Partial<Adresse>; auftraggeber?: Partial<Auftraggeber>; einsatz?: Einsatz; transport?: Transport | null; kosten?: Kosten };
   verlauf: VerlaufEintrag[];
-  rechte: { bearbeiten: boolean; leiten: boolean; uebernehmen: boolean; helfen: boolean; zurueckgeben: boolean; aendern: boolean; eigene: boolean; imTeam?: boolean; abrechnen?: boolean };
+  rechte: { bearbeiten: boolean; leiten: boolean; uebernehmen: boolean; helfen: boolean; zurueckgeben: boolean; aendern: boolean; eigene: boolean; imTeam?: boolean; abrechnen?: boolean; kostenAngabe?: boolean };
   team: { id: string; name: string; telefon: string; rolle: string; einsatzRolle?: EinsatzRolle | ''; material?: MaterialPosten[] }[];
 }
 
@@ -231,6 +233,8 @@ export interface StartDaten {
   nachrichten?: number;
   verfuegbar?: boolean;
   tierheim?: Tierheim;
+  /** beendete Einsätze, bei denen die eigene Zeit/km noch fehlen */
+  angabenFehlen?: { id: string; nummer: string; beschreibung: string }[];
 }
 
 export interface PushEinstellungen {
@@ -304,7 +308,10 @@ export interface Abrechnung {
   nummer: string; datum: string; geaendert: string; posten: KostenPosten[]; saetze: KostenSaetze;
   netto: number; mwst: number; brutto: number; notiz: string; erstelltVon: string; absender: string; fuss: string; netzwerk: string;
 }
+export interface KostenAngabe { stunden: number; km: number; stauMin: number; start: string; zeit: string; name: string }
 export interface Kosten {
+  /** Angaben der Helfer nach Abschluss: Einsatzzeit, km hin und zurück, Stau */
+  angaben?: Record<string, KostenAngabe>;
   akzeptiert?: boolean;
   zeit?: string;
   prognose?: { von: number; bis: number };

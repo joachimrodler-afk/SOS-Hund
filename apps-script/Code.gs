@@ -126,6 +126,7 @@ var AKTIONEN = {
   tierheim_speichern: { recht: 'angemeldet', fn: tierheimSpeichern_ },
   transport_setzen: { recht: 'angemeldet', fn: transportSetzen_ },
   kosten_abrechnen: { recht: 'angemeldet', fn: kostenAbrechnen_ },
+  kosten_angabe: { recht: 'helfer', fn: kostenAngabe_ },
   standort_senden: { recht: 'helfer', fn: standortSenden_ },
   standort_beenden: { recht: 'helfer', fn: standortBeenden_ },
   standorte: { recht: 'angemeldet', fn: standorte_ },
@@ -1091,6 +1092,10 @@ function start_(d, s) {
   if (!s) return o;
   var anfragen = zeilen_('Anfragen').filter(function (a) { return darfSehen_(a, s); });
   o.offen = anfragen.filter(function (a) { return a.status === 'offen'; }).length;
+  // beendete Einsätze, bei denen die eigene Zeit/km noch fehlen
+  o.angabenFehlen = anfragen.filter(function (a) {
+    return KOSTEN_ANGABE_STATUS.indexOf(a.status) >= 0 && imTeam_(a, s.mitgliedId) && !((details_(a).kosten || {}).angaben || {})[s.mitgliedId];
+  }).map(function (a) { return { id: a.id, nummer: a.nummer, beschreibung: String(details_(a).beschreibung || '').slice(0, 80) }; });
   o.akut = anfragen.filter(function (a) { return a.status === 'offen' && a.dringlichkeit === 'akut'; }).length;
   o.meine = anfragen.filter(function (a) {
     return STATUS_ENDE.indexOf(a.status) < 0 && (a.uebernommenVon === s.mitgliedId || a.erstelltVon === s.mitgliedId ||
@@ -1207,6 +1212,7 @@ function anfrageKurz_(a, s) {
     anonymisiert: String(a.anonymisiert) === 'true',
     fotos: (d.fotos || []).length,
     ampel: s && (s.rolle === 'behoerde' || s.rolle === 'tierheim') ? '' : ampelGesamt_((d.einsatz || {}).ampel),
+    angabeFehlt: !!s && KOSTEN_ANGABE_STATUS.indexOf(a.status) >= 0 && imTeam_(a, s.mitgliedId) && !((d.kosten || {}).angaben || {})[s.mitgliedId],
   };
   return s && s.rolle === 'behoerde' ? kurzAnonym_(o) : o;
 }
@@ -1237,6 +1243,7 @@ function detailAnonym_(o, a, s) {
   });
   if (o.details.einsatz) o.details.einsatz = { ampel: e.ampel };
   if (o.details.transport) o.details.transport.gewaehltVon = 'Einsatz-Team';
+  if (o.details.kosten) delete o.details.kosten.angaben;
   var ab = o.details.kosten && o.details.kosten.abrechnung;
   if (ab) { ab.erstelltVon = 'Einsatz-Team'; ab.posten.forEach(function (p, i) { p.name = (rollen[p.id] || 'Einsatzkraft ' + (i + 1)); p.id = ''; p.start = ''; }); }
   kurzAnonym_(o);
@@ -1283,7 +1290,8 @@ function anfrageDetail_(d, s) {
     aendern: leitetRegion_(s, a.region) || (a.erstelltVon === s.mitgliedId && ['ungeprueft', 'offen'].indexOf(a.status) >= 0),
     eigene: a.erstelltVon === s.mitgliedId,
     imTeam: imTeam_(a, s.mitgliedId),
-    abrechnen: leitetRegion_(s, a.region) || a.uebernommenVon === s.mitgliedId,
+    abrechnen: leitetRegion_(s, a.region) && KOSTEN_ANGABE_STATUS.indexOf(a.status) >= 0,
+    kostenAngabe: imTeam_(a, s.mitgliedId) && KOSTEN_ANGABE_STATUS.indexOf(a.status) >= 0,
   };
   // Kontakte des Teams für die Zusammenarbeit
   var team = [a.uebernommenVon].concat(helferListe_(a).map(function (h) { return h.id; })).filter(Boolean);
@@ -1829,13 +1837,36 @@ function kostenBestaetigung_(d) {
   return { akzeptiert: true, zeit: jetzt_(), prognose: kostenPrognose_(e), saetze: kostenSaetze_(e) };
 }
 
+var KOSTEN_ANGABE_STATUS = ['abgeschlossen', 'abgebrochen'];
+
+/** Nach Abschluss: jeder Helfer trägt seine Einsatzzeit, km (hin und zurück) und Stauzeit selbst ein */
+function kostenAngabe_(d, s) {
+  mitSperre_(function () {
+    var a = anfrageHolen_(d.id);
+    if (!imTeam_(a, s.mitgliedId)) throw fehler_('Eintragen kann nur, wer im Einsatz-Team war', 403);
+    if (KOSTEN_ANGABE_STATUS.indexOf(a.status) < 0) throw fehler_('Zeit und km werden nach Abschluss des Einsatzes eingetragen', 409);
+    var zahl = function (v, max) { return Math.max(0, Math.min(max, rund2_(Number(String(v === undefined ? 0 : v).replace(',', '.')) || 0))); };
+    var angabe = { stunden: zahl(d.stunden, 48), km: zahl(d.km, 3000), stauMin: Math.round(zahl(d.stauMin, 600)), start: txtFeld_(d.start, 80), zeit: jetzt_(), name: s.name };
+    if (!angabe.stunden) throw fehler_('Bitte die Einsatzzeit in Stunden angeben', 400);
+    aktualisiereZeile_('Anfragen', 'id', a.id, function (r) {
+      var j = details_(r);
+      j.kosten = j.kosten || {};
+      j.kosten.angaben = j.kosten.angaben || {};
+      j.kosten.angaben[s.mitgliedId] = angabe;
+      r.json = JSON.stringify(j);
+      return r;
+    });
+  });
+  return anfrageDetail_({ id: d.id }, s);
+}
+
 /** Abrechnung nach dem Einsatz: je Helfer Stunden, gefahrene km (hin und zurück) und Stauzeit */
 function kostenAbrechnen_(d, s) {
   var e = einstellungenLesen_();
   mitSperre_(function () {
     var a = anfrageHolen_(d.id);
-    if (!(leitetRegion_(s, a.region) || a.uebernommenVon === s.mitgliedId)) throw fehler_('Abrechnen dürfen die Regionalleitung und der Verantwortliche', 403);
-    if (['uebernommen', 'vor_ort', 'gesichert', 'abgeschlossen', 'abgebrochen'].indexOf(a.status) < 0) throw fehler_('Abrechnen ist erst nach der Übernahme möglich', 409);
+    if (!leitetRegion_(s, a.region)) throw fehler_('Abrechnen darf die Regionalleitung', 403);
+    if (KOSTEN_ANGABE_STATUS.indexOf(a.status) < 0) throw fehler_('Abrechnen ist erst nach Abschluss des Einsatzes möglich', 409);
     var k = kostenSaetze_(e);
     var zahl = function (v, max) { return Math.max(0, Math.min(max, rund2_(Number(String(v === undefined ? 0 : v).replace(',', '.')) || 0))); };
     var posten = (Array.isArray(d.helfer) ? d.helfer : []).slice(0, 20).map(function (h) {
@@ -2055,6 +2086,11 @@ function anfrageStatus_(d, s) {
       .filter(function (x) { return x && x !== s.mitgliedId; });
     if (beteiligte.length) {
       pushSenden_('status', a2.nummer + ': ' + STATUS_NAME[neu], s.name + (d.notiz ? ': ' + String(d.notiz).slice(0, 120) : ''), '#/anfragen/' + a2.id, null, beteiligte);
+    }
+    // Einsatz beendet: jeder Helfer im Team soll seine Zeit und km eintragen
+    if (KOSTEN_ANGABE_STATUS.indexOf(neu) >= 0) {
+      var team = [a2.uebernommenVon].concat(helferListe_(a2).map(function (h) { return h.id; })).filter(Boolean);
+      if (team.length) pushSenden_('status', a2.nummer + ': Zeit und km eintragen', 'Bitte trage deine Einsatzzeit und die gefahrenen Kilometer für die Abrechnung ein.', '#/anfragen/' + a2.id, null, team);
     }
   }
   return anfrageDetail_({ id: a.id }, s);
