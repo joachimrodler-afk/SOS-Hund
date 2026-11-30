@@ -17,7 +17,7 @@ import { sicherSchreiben } from './api';
 import code from '../../../apps-script/Code.gs?raw';
 import { backendLaden, gasDienste, neueTabelle, sha256 } from './gasMock.js';
 
-const KEY = 'sos.demo.v17';
+const KEY = 'sos.demo.v18';
 const KEY_DATEIEN = 'sos.demo.dateien';
 
 export const DEMO_ZUGAENGE = [
@@ -60,7 +60,7 @@ function speichern() {
 }
 
 function laden() {
-  try { localStorage.removeItem('sos.demo.v1'); localStorage.removeItem('sos.demo.v2'); localStorage.removeItem('sos.demo.v3'); localStorage.removeItem('sos.demo.v4'); localStorage.removeItem('sos.demo.v5'); localStorage.removeItem('sos.demo.v6'); localStorage.removeItem('sos.demo.v7'); localStorage.removeItem('sos.demo.v8'); localStorage.removeItem('sos.demo.v9'); localStorage.removeItem('sos.demo.v10'); localStorage.removeItem('sos.demo.v11'); localStorage.removeItem('sos.demo.v12'); localStorage.removeItem('sos.demo.v13'); localStorage.removeItem('sos.demo.v14'); localStorage.removeItem('sos.demo.v15'); localStorage.removeItem('sos.demo.v16'); } catch { /* alte Demo-Daten */ }
+  try { localStorage.removeItem('sos.demo.v1'); localStorage.removeItem('sos.demo.v2'); localStorage.removeItem('sos.demo.v3'); localStorage.removeItem('sos.demo.v4'); localStorage.removeItem('sos.demo.v5'); localStorage.removeItem('sos.demo.v6'); localStorage.removeItem('sos.demo.v7'); localStorage.removeItem('sos.demo.v8'); localStorage.removeItem('sos.demo.v9'); localStorage.removeItem('sos.demo.v10'); localStorage.removeItem('sos.demo.v11'); localStorage.removeItem('sos.demo.v12'); localStorage.removeItem('sos.demo.v13'); localStorage.removeItem('sos.demo.v14'); localStorage.removeItem('sos.demo.v15'); localStorage.removeItem('sos.demo.v16'); localStorage.removeItem('sos.demo.v17'); } catch { /* alte Demo-Daten */ }
   let gespeichert: Zustand | null = null;
   try {
     gespeichert = JSON.parse(localStorage.getItem(KEY) || 'null');
@@ -250,7 +250,8 @@ function beispieldaten() {
   // Einsatzplanung wie im Handout: Ampel und Material je Helfer
   ok(aufruf('einsatz_speichern', { id: a3,
     ampel: { hund: { farbe: 'gelb', notiz: 'sehr ängstlich, flüchtet, beißt nur in die Enge getrieben' }, mensch: { farbe: 'gruen', notiz: '' },
-      umgebung: { farbe: 'rot', notiz: 'Staatsstraße 300 m entfernt' } },
+      umgebung: { farbe: 'rot', notiz: 'Staatsstraße 300 m entfernt' } } }, rita));
+  ok(aufruf('einsatz_speichern', { id: a3,
     material: [{ name: 'Lebendfalle', anzahl: 1 }, { name: 'Moxon', anzahl: 2 }, { name: 'Handschuhe', anzahl: 2 }, { name: 'Helm', anzahl: 1 }, { name: 'Funkgeräte', anzahl: 1 }],
   }, max));
   ok(aufruf('einsatz_speichern', { id: a3, material: [{ name: 'Sicherheitsschuhe', anzahl: 1 }, { name: 'Moxon', anzahl: 2 }, { name: 'Schlingstange', anzahl: 1 }, { name: 'Funkgeräte', anzahl: 1 }] }, mia));
