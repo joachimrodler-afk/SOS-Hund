@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" width="300" height="300">
+<ellipse cx="62" cy="122" rx="27" ry="35" transform="rotate(-25 62 122)" fill="#173A73"/>
+<ellipse cx="112" cy="70" rx="29" ry="37" transform="rotate(-8 112 70)" fill="#173A73"/>
+<ellipse cx="188" cy="70" rx="29" ry="37" transform="rotate(8 188 70)" fill="#173A73"/>
+<ellipse cx="238" cy="122" rx="27" ry="35" transform="rotate(25 238 122)" fill="#173A73"/>
+<path d="M150 128 C 205 128 248 160 248 205 C 248 250 210 270 150 270 C 90 270 52 250 52 205 C 52 160 95 128 150 128 Z" fill="#C8102E"/>
+<text x="150" y="218" text-anchor="middle" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="64" fill="#fff" textLength="150" lengthAdjust="spacingAndGlyphs">SOS</text>
+<text x="150" y="250" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="18" letter-spacing="8" fill="#fff">HUND</text>
+</svg>
