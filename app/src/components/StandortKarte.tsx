@@ -18,7 +18,7 @@ const AKTIV = ['uebernommen', 'vor_ort', 'gesichert'];
 export function StandortKarte({ a }: { a: AnfrageDetail }) {
   const darfSehen = !!a.rechte.imTeam || a.rechte.leiten;
   const aktivFall = AKTIV.includes(a.status) && !a.anonymisiert;
-  const { aktiv: ichTeile, fehler: gpsFehler } = useStandortTeilen(a.id);
+  const { aktiv: ichTeile, fehler: gpsFehler, auto } = useStandortTeilen(a.id);
   const [liste, setListe] = useState<Standort[]>([]);
   const [fehler, setFehler] = useState('');
   const [laedt, setLaedt] = useState(false);
@@ -86,7 +86,8 @@ export function StandortKarte({ a }: { a: AnfrageDetail }) {
       {a.rechte.imTeam && (
         <div className="-mx-4 border-y border-himmel-100 dark:border-slate-700">
           <Schalter an={ichTeile} onChange={(v) => { if (!laedt) void schalten(v); }} label={ichTeile ? 'Ich teile meinen Standort' : 'Meinen Standort teilen'}
-            text={ichTeile ? 'Sichtbar für Team, Regionalleitung und Admins – nur solange die App geöffnet ist. Beim Abschluss wird er gelöscht.' : 'Team, Regionalleitung und Admins sehen dich auf der Karte, bis du ausschaltest oder der Fall endet.'} />
+            text={ichTeile ? 'Sichtbar für Team, Regionalleitung und Admins – nur solange die App geöffnet ist. Beim Abschluss wird er gelöscht.'
+            : auto ? 'Für diesen Fall ausgeschaltet. Unter „Mein Konto“ ist das automatische Teilen weiter an.' : 'Team, Regionalleitung und Admins sehen dich auf der Karte, bis du ausschaltest oder der Fall endet. Dauerhaft: unter „Mein Konto“.'} />
         </div>
       )}
       {(fehler || (ichTeile && gpsFehler)) && <Hinweis art="fehler">{fehler || gpsFehler}</Hinweis>}

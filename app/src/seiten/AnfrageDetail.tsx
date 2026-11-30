@@ -14,6 +14,7 @@ import { EinsatzPlanung, RolleMarke, RolleWahl, belegteRollen } from '../compone
 import type { EinsatzRolle } from '../lib/einsatz';
 import { KostenAbschnitt } from '../components/Kosten';
 import { StandortKarte } from '../components/StandortKarte';
+import { standortAbgleichen } from '../lib/standort';
 
 const Karte = lazy(() => import('../components/Karte'));
 
@@ -58,6 +59,7 @@ function Inhalt({ id }: { id: string }) {
       if (r.nichtMehrSichtbar) { setDaten(null); setMeldung('Danke – die Anfrage ist wieder offen und liegt jetzt wieder bei der zuständigen Region.'); return; }
       if (r.verlauf) setDaten(r); else await neu();
       setNotiz('');
+      if (aufruf === 'anfrage_uebernehmen' || aufruf === 'anfrage_helfen') void standortAbgleichen();
       if (aufruf === 'anfrage_uebernehmen') setMeldung('Du hast die Anfrage übernommen. Bitte jetzt den Auftraggeber anrufen und dich abstimmen.');
       if (aufruf === 'meldungen_verwerfen') setMeldung('Meldung verworfen, Telefonnummer gesperrt.');
       if (aufruf === 'anfrage_pruefen') setMeldung(daten.freigeben ? `Freigegeben – ${r.benachrichtigt ?? 0} Helfer benachrichtigt.` : 'Meldung verworfen.');

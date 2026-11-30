@@ -6,6 +6,7 @@ import { istDemo } from '../config';
 import { api, speichereSitzung } from '../lib/api';
 import { klassen } from '../lib/helfer';
 import { ROLLEN_NAME, istHelfer, istLeitung, type Mitglied, type PushEinstellungen } from '../lib/model';
+import { standortAutoAusschalten, standortAutoEinschalten, standortErlaubnis, useStandortAuto } from '../lib/standort';
 import { regionenNamen, useRegionen } from '../lib/regionen';
 import { erlaubnisHilfe, pushAuffrischen, pushAusschalten, pushEinschalten, pushEinstellungenSpeichern, pushErlaubnis, pushMoeglich, pushStatus, pushTesten, STANDARD_PUSH } from '../lib/push';
 import { useSitzung } from '../lib/sitzung';
@@ -87,6 +88,42 @@ function PushBereich({ helfer, leitung }: { helfer: boolean; leitung: boolean })
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+/** Standort bei Einsätzen: einmal erlauben, dann wird er bei jedem eigenen Fall automatisch geteilt */
+function StandortBereich() {
+  const { auto, fehler: gpsFehler } = useStandortAuto();
+  const [laedt, setLaedt] = useState(false);
+  const [fehler, setFehler] = useState('');
+  const [erlaubnis, setErlaubnis] = useState<string>('unbekannt');
+  useEffect(() => { void standortErlaubnis().then(setErlaubnis); }, [auto]);
+
+  async function schalten(an: boolean) {
+    setLaedt(true); setFehler('');
+    try { if (an) await standortAutoEinschalten(); else await standortAutoAusschalten(); } catch (e) { setFehler((e as Error).message); } finally {
+      setLaedt(false); void standortErlaubnis().then(setErlaubnis);
+    }
+  }
+
+  return (
+    <div className="karte overflow-hidden">
+      <div className="flex items-center gap-3 p-4">
+        <Icon name="ort" className="h-6 w-6 text-himmel-600" />
+        <h2 className="flex-1 font-bold">Standort bei Einsätzen</h2>
+        <span className={klassen('rounded-full px-2.5 py-0.5 text-xs font-bold', auto ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200')}>{auto ? 'an' : 'aus'}</span>
+      </div>
+      <div className="border-t border-himmel-100 dark:border-slate-700">
+        <Schalter an={auto} onChange={(v) => { if (!laedt) void schalten(v); }} label="Standort automatisch teilen"
+          text="Bei jedem Fall, den du übernimmst oder bei dem du mithilfst, sehen Team, Regionalleitung und Admins dich auf der Karte. Nur solange die App geöffnet ist; gelöscht beim Abschluss des Falls. Im Fall einzeln abschaltbar." />
+      </div>
+      <div className="space-y-2 px-4 pb-4">
+        {(fehler || (auto && gpsFehler)) && <Fehler fehler={fehler || gpsFehler} />}
+        {erlaubnis === 'denied' && <Hinweis art="warnung">Der Standort ist für diese App gesperrt. Bitte in den Einstellungen des Telefons bzw. Browsers für diese Seite „Standort erlauben“ wählen.</Hinweis>}
+        {!auto && erlaubnis !== 'denied' && <p className="text-sm text-slate-500">Beim Einschalten fragt das Telefon einmal nach der Erlaubnis – bitte „Erlauben“ wählen.</p>}
+        <p className="text-xs text-slate-500">Gilt für dieses Gerät.</p>
+      </div>
     </div>
   );
 }
@@ -248,6 +285,7 @@ export default function Konto() {
             </div>
             <ProfilBereich />
             <PushBereich helfer={istHelfer(s)} leitung={istLeitung(s)} />
+            {istHelfer(s) && <StandortBereich />}
             <PinAendern />
             <Knopf art="gefahr" className="w-full" onClick={abmelden}>Abmelden</Knopf>
           </>
