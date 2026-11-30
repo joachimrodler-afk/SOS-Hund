@@ -113,6 +113,8 @@ export interface AnfrageEingabe {
 
 export interface AnfrageKurz {
   id: string;
+  /** Gesamtampel der Gefahrenbeurteilung (höchste Gefahr) */
+  ampel?: '' | 'rot' | 'gelb' | 'gruen';
   nummer: string;
   region: string;
   regionName: string;

@@ -59,6 +59,62 @@ export function belegteRollen(a: AnfrageDetail) {
 
 const naechsteFarbe: Record<AmpelFarbe, AmpelFarbe> = { '': 'gruen', gruen: 'gelb', gelb: 'rot', rot: '' };
 
+export type AmpelWerte = Record<AmpelBereich, { farbe: AmpelFarbe; notiz: string }>;
+export const leereAmpel = (e?: Einsatz): AmpelWerte =>
+  Object.fromEntries(AMPEL.map((b) => [b.id, e?.ampel?.[b.id] ?? { farbe: '' as AmpelFarbe, notiz: '' }])) as AmpelWerte;
+export const ampelVollstaendig = (w: AmpelWerte) => AMPEL.every((b) => !!w[b.id]?.farbe);
+
+/** Die vier Felder der Gefahrenbeurteilung (Hund, Mensch, Umgebung, Türen) – antippen wechselt die Farbe */
+export function AmpelFelder({ werte, darf, laedt, aendern }: { werte: AmpelWerte; darf: boolean; laedt?: boolean; aendern: (neu: AmpelWerte) => Promise<unknown> | void }) {
+  const [notizFuer, setNotizFuer] = useState<AmpelBereich | null>(null);
+  return (
+    <div className="space-y-2">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {AMPEL.map((x) => {
+          const w = werte[x.id];
+          return (
+            <div key={x.id} className="space-y-1">
+              <button type="button" disabled={!darf || laedt} aria-label={`${x.titel}: ${w.farbe ? AMPEL_NAME[w.farbe as Exclude<AmpelFarbe, ''>] : 'nicht eingeschätzt'}${darf ? ' – antippen zum Ändern' : ''}`}
+                onClick={() => void aendern({ ...werte, [x.id]: { ...w, farbe: naechsteFarbe[w.farbe] } })}
+                className={klassen('flex min-h-16 w-full flex-col items-center justify-center rounded-xl p-2 text-center font-bold', AMPEL_KLASSE[w.farbe], darf && !w.farbe && 'ring-2 ring-dashed ring-slate-300')}>
+                {x.titel}
+                <span className="text-xs font-semibold opacity-90">{w.farbe ? AMPEL_NAME[w.farbe as Exclude<AmpelFarbe, ''>] : darf ? 'antippen' : 'offen'}</span>
+              </button>
+              {notizFuer === x.id ? (
+                <form onSubmit={async (ev) => { ev.preventDefault(); const t = new FormData(ev.currentTarget).get('n') as string; await aendern({ ...werte, [x.id]: { ...w, notiz: t } }); setNotizFuer(null); }}>
+                  <textarea name="n" defaultValue={w.notiz} maxLength={300} className="eingabe min-h-16 text-sm" autoFocus />
+                  <Knopf type="submit" art="sekundaer" className="mt-1 w-full" laedt={laedt}>OK</Knopf>
+                </form>
+              ) : (
+                <p className="text-xs text-slate-600 dark:text-slate-300">
+                  {w.notiz}
+                  {darf && <button type="button" className="ml-1 font-semibold text-himmel-700 underline dark:text-himmel-300" onClick={() => setNotizFuer(x.id)}>{w.notiz ? 'ändern' : 'Notiz'}</button>}
+                </p>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {darf && <p className="text-xs text-slate-500">Antippen wechselt: grün (geringe Gefahr) → gelb (Vorsicht) → rot (hohe Gefahr) → offen.</p>}
+    </div>
+  );
+}
+
+/** Gefahreneinschätzung zum Lesen – für Helfer, bevor sie übernehmen */
+export function AmpelAnzeige({ e }: { e?: Einsatz }) {
+  const ges = gesamtAmpel(e);
+  if (!ges) return null;
+  return (
+    <section className="karte space-y-2 p-4">
+      <h3 className="flex items-center gap-2 font-bold">
+        <Icon name="info" className="h-5 w-5 text-sos-rot" /> Gefahreneinschätzung
+        <span className={klassen('ml-auto rounded-full px-2 py-0.5 text-xs font-bold', AMPEL_KLASSE[ges])}>Gesamt: {AMPEL_NAME[ges as Exclude<AmpelFarbe, ''>]}</span>
+      </h3>
+      <AmpelFelder werte={leereAmpel(e)} darf={false} aendern={() => undefined} />
+    </section>
+  );
+}
+
 function Abschnitt({ titel, children, aktion }: { titel: string; children: React.ReactNode; aktion?: React.ReactNode }) {
   return (
     <div className="space-y-2 border-t border-himmel-100 pt-3 first:border-0 first:pt-0 dark:border-slate-700">
@@ -115,7 +171,6 @@ export function EinsatzPlanung({ a, setA }: { a: AnfrageDetail; setA: (a: Anfrag
   const [arbeitet, setArbeitet] = useState('');
   const [rolleOffen, setRolleOffen] = useState(false);
   const [materialOffen, setMaterialOffen] = useState(false);
-  const [ampelNotiz, setAmpelNotiz] = useState<AmpelBereich | null>(null);
   const [kontakte, setKontakte] = useState<Ansprechpartner[] | null>(null);
   const datei = useRef<HTMLInputElement>(null);
 
@@ -124,8 +179,7 @@ export function EinsatzPlanung({ a, setA }: { a: AnfrageDetail; setA: (a: Anfrag
     try { setA(await api<AnfrageDetail>(aufruf, { id: a.id, ...daten })); return true; } catch (err) { setFehler((err as Error).message); return false; } finally { setArbeitet(''); }
   }
 
-  const ampel = (b: AmpelBereich) => e.ampel?.[b] ?? { farbe: '' as AmpelFarbe, notiz: '' };
-  const alleAmpel = () => Object.fromEntries(AMPEL.map((b) => [b.id, ampel(b.id)]));
+  const alleAmpel = () => leereAmpel(e);
   const ges = gesamtAmpel(e);
   const pack = packliste(e);
   const b: Besprechung = e.besprechung ?? {};
@@ -149,33 +203,7 @@ export function EinsatzPlanung({ a, setA }: { a: AnfrageDetail; setA: (a: Anfrag
       {fehler && <Hinweis art="fehler">{fehler}</Hinweis>}
 
       <Abschnitt titel="Gefahrenbeurteilung (Ampel)">
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {AMPEL.map((x) => {
-            const w = ampel(x.id);
-            return (
-              <div key={x.id} className="space-y-1">
-                <button type="button" disabled={!darf || arbeitet === 'ampel'} aria-label={`${x.titel}: ${w.farbe ? AMPEL_NAME[w.farbe as Exclude<AmpelFarbe, ''>] : 'nicht eingeschätzt'}${darf ? ' – antippen zum Ändern' : ''}`}
-                  onClick={() => speichern('ampel', { ampel: { ...alleAmpel(), [x.id]: { ...w, farbe: naechsteFarbe[w.farbe] } } })}
-                  className={klassen('flex min-h-16 w-full flex-col items-center justify-center rounded-xl p-2 text-center font-bold', AMPEL_KLASSE[w.farbe])}>
-                  {x.titel}
-                  <span className="text-xs font-semibold opacity-90">{w.farbe ? AMPEL_NAME[w.farbe as Exclude<AmpelFarbe, ''>] : 'offen'}</span>
-                </button>
-                {ampelNotiz === x.id ? (
-                  <form onSubmit={(ev) => { ev.preventDefault(); const t = new FormData(ev.currentTarget).get('n') as string; void speichern('ampel', { ampel: { ...alleAmpel(), [x.id]: { ...w, notiz: t } } }).then((ok) => ok && setAmpelNotiz(null)); }}>
-                    <textarea name="n" defaultValue={w.notiz} maxLength={300} className="eingabe min-h-16 text-sm" autoFocus />
-                    <Knopf type="submit" art="sekundaer" className="mt-1 w-full" laedt={arbeitet === 'ampel'}>OK</Knopf>
-                  </form>
-                ) : (
-                  <p className="text-xs text-slate-600 dark:text-slate-300">
-                    {w.notiz}
-                    {darf && <button type="button" className="ml-1 font-semibold text-himmel-700 underline dark:text-himmel-300" onClick={() => setAmpelNotiz(x.id)}>{w.notiz ? 'ändern' : 'Notiz'}</button>}
-                  </p>
-                )}
-              </div>
-            );
-          })}
-        </div>
-        {darf && <p className="text-xs text-slate-500">Antippen wechselt: offen → grün → gelb → rot.</p>}
+        <AmpelFelder werte={alleAmpel()} darf={darf} laedt={arbeitet === 'ampel'} aendern={(neu) => speichern('ampel', { ampel: neu })} />
       </Abschnitt>
 
       <Abschnitt titel="Rollen und Material" aktion={imTeam && darf && (

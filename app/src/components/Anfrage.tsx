@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { klassen, vorZeit } from '../lib/helfer';
 import { DRINGLICHKEIT_NAME, STATUS_NAME, type AnfrageKurz, type Dringlichkeit, type Status } from '../lib/model';
 import { Icon } from './Icon';
+import { AMPEL_KLASSE, AMPEL_NAME } from '../lib/einsatz';
 
 const STATUS_STIL: Record<Status, string> = {
   ungeprueft: 'bg-amber-100 text-amber-900 ring-amber-300 dark:bg-amber-900/40 dark:text-amber-100',
@@ -45,6 +46,8 @@ export function AnfrageZeile({ a }: { a: AnfrageKurz }) {
       <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
         <StatusMarke status={a.status} />
         <DringlichkeitMarke d={a.dringlichkeit} />
+        {a.ampel && <span className={klassen('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold', AMPEL_KLASSE[a.ampel])} title="Gefahreneinschätzung">
+          <span className="h-2 w-2 rounded-full bg-current opacity-80" aria-hidden="true" />{AMPEL_NAME[a.ampel]}</span>}
         {a.eskaliertBeiMir && <span className="rounded-full bg-orange-100 px-2 py-0.5 text-xs font-bold text-orange-900">Nachbarregion</span>}
         {a.meine && <span className="rounded-full bg-himmel-600 px-2 py-0.5 text-xs font-bold text-white">meine</span>}
         <span className="ml-auto text-xs text-slate-500">{a.nummer}</span>

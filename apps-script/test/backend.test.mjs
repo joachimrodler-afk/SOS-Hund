@@ -131,6 +131,7 @@ for (const [s, t] of [[admin, 'T-admin'], [rita, 'T-rita'], [max, 'T-max'], [mia
 }
 
 // ---------------------------------------------------------------- Anfrage einer Behörde
+const AMPEL_VOLL = { hund: { farbe: 'gelb' }, mensch: { farbe: 'gruen' }, umgebung: { farbe: 'gruen' }, tueren: { farbe: 'gruen' } };
 const anfrage = {
   kostenAkzeptiert: true,
   dringlichkeit: 'dringend',
@@ -209,7 +210,12 @@ assert.ok(meldung);
 assert.equal(ok(aufruf('anfragen_liste', {}, max.token)).length, 0, 'Mitglieder sehen Ungeprüftes nicht');
 nein(aufruf('anfrage_pruefen', { id: meldung.id, freigeben: true }, max.token), 'nur Leitung');
 pushes.length = 0;
-const gepr = ok(aufruf('anfrage_pruefen', { id: meldung.id, freigeben: true }, rita.token));
+nein(aufruf('anfrage_pruefen', { id: meldung.id, freigeben: true }, rita.token), 'Ampel Pflicht');
+nein(aufruf('anfrage_pruefen', { id: meldung.id, freigeben: true, ampel: { ...AMPEL_VOLL, tueren: { farbe: '' } } }, rita.token), 'Ampel unvollständig');
+const gepr = ok(aufruf('anfrage_pruefen', { id: meldung.id, freigeben: true, ampel: { ...AMPEL_VOLL, hund: { farbe: 'rot', notiz: 'beißt' } } }, rita.token));
+{ const k = ok(aufruf('anfragen_liste', {}, max.token)).find((x) => x.id === meldung.id);
+  assert.equal(k.ampel, 'rot', 'Gesamtampel für Helfer in der Liste');
+  assert.equal(ok(aufruf('anfrage_detail', { id: meldung.id }, max.token)).details.einsatz.ampel.hund.notiz, 'beißt', 'Helfer sehen die Ampel vor der Übernahme'); }
 assert.equal(gepr.status, 'offen');
 assert.equal(pushAn('T-max').length, 1, 'nach Freigabe Push an Helfer');
 assert.match(pushAn('T-max')[0].data.titel, /AKUT/);
@@ -553,7 +559,7 @@ const mitChip = ok(aufruf('anfrage_anlegen', { ...anfrage, hund: { ...anfrage.hu
   let st = ok(aufruf('fall_status', { token: m.statusToken }));
   assert.equal(st.nummer, m.nummer); assert.equal(st.status, 'ungeprueft'); assert.equal(st.verlauf.length, 1);
   const id = ok(aufruf('anfragen_liste', {}, rita.token)).find((x) => x.nummer === m.nummer).id;
-  ok(aufruf('anfrage_pruefen', { id, freigeben: true }, rita.token));
+  ok(aufruf('anfrage_pruefen', { id, freigeben: true, ampel: AMPEL_VOLL }, rita.token));
   ok(aufruf('anfrage_uebernehmen', { id, rolle: 'P1', notiz: 'geheime Notiz' }, max.token));
   ok(aufruf('anfrage_status', { id, status: 'gesichert' }, max.token));
   ok(aufruf('kosten_abrechnen', { id, helfer: [{ id: max.mitgliedId, name: 'Max Muster', stunden: 1, km: 10 }] }, max.token));

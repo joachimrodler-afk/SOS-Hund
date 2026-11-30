@@ -1202,6 +1202,7 @@ function anfrageKurz_(a, s) {
     meine: !!s && (a.uebernommenVon === s.mitgliedId || a.erstelltVon === s.mitgliedId || helferListe_(a).some(function (h) { return h.id === s.mitgliedId; })),
     anonymisiert: String(a.anonymisiert) === 'true',
     fotos: (d.fotos || []).length,
+    ampel: s && (s.rolle === 'behoerde' || s.rolle === 'tierheim') ? '' : ampelGesamt_((d.einsatz || {}).ampel),
   };
   return s && s.rolle === 'behoerde' ? kurzAnonym_(o) : o;
 }
@@ -1513,8 +1514,12 @@ function anfragePruefen_(d, s) {
   if (a.status !== 'ungeprueft') throw fehler_('Die Meldung wurde bereits geprüft', 409);
   var freigeben = !!d.freigeben;
   if (freigeben && !a.region) throw fehler_('Bitte zuerst eine Region zuordnen', 400);
+  // Gefahrenbeurteilung (Ampel) ist Pflicht vor der Freigabe – neu mitgeschickt oder schon gespeichert
+  var ampel = d.ampel !== undefined ? ampelPruefen_(d.ampel) : ((details_(a).einsatz || {}).ampel || null);
+  if (freigeben && !ampelVollstaendig_(ampel)) throw fehler_('Bitte vor der Freigabe die Ampel für Hund, Mensch, Umgebung und Türen einschätzen', 400);
   mitSperre_(function () {
     aktualisiereZeile_('Anfragen', 'id', a.id, function (r) {
+      if (ampel && d.ampel !== undefined) { var j = details_(r); j.einsatz = j.einsatz || {}; j.einsatz.ampel = ampel; r.json = JSON.stringify(j); }
       r.status = freigeben ? 'offen' : 'verworfen';
       if (!freigeben) r.abgeschlossenAm = txt_(jetzt_());
       if (freigeben) r.erstellt = txt_(jetzt_()); // Eskalationszeit ab Freigabe
@@ -1623,6 +1628,22 @@ var AMPEL_BEREICHE = ['hund', 'mensch', 'umgebung', 'tueren'];
 var AMPEL_FARBEN = ['rot', 'gelb', 'gruen'];
 var BESPRECHUNG_PUNKTE = ['rollen', 'halter', 'hund', 'gelaende', 'abbruch', 'behoerden', 'ziel'];
 
+function ampelPruefen_(eingabe) {
+  var amp = {};
+  AMPEL_BEREICHE.forEach(function (b) {
+    var x = (eingabe || {})[b] || {};
+    amp[b] = { farbe: AMPEL_FARBEN.indexOf(x.farbe) >= 0 ? x.farbe : '', notiz: txtFeld_(x.notiz, 300) };
+  });
+  return amp;
+}
+function ampelVollstaendig_(amp) { return !!amp && AMPEL_BEREICHE.every(function (b) { return amp[b] && AMPEL_FARBEN.indexOf(amp[b].farbe) >= 0; }); }
+/** Gesamtampel = höchste Gefahr der vier Bereiche */
+function ampelGesamt_(amp) {
+  if (!amp) return '';
+  var f = AMPEL_BEREICHE.map(function (b) { return (amp[b] || {}).farbe || ''; });
+  return f.indexOf('rot') >= 0 ? 'rot' : f.indexOf('gelb') >= 0 ? 'gelb' : f.indexOf('gruen') >= 0 ? 'gruen' : '';
+}
+
 function einsatzRolleGueltig_(r) { return EINSATZ_ROLLEN.indexOf(r) >= 0; }
 
 /** Rolle P1–P5 eines Mitglieds in der Zeile setzen (r = Zeile der Anfrage) */
@@ -1660,14 +1681,7 @@ function einsatzSpeichern_(d, s) {
           return { name: txtFeld_(m && m.name, 60), anzahl: Math.max(1, Math.min(999, Math.round(Number(m && m.anzahl) || 1))) };
         }).filter(function (m) { return m.name; });
       }
-      if (d.ampel !== undefined) {
-        var amp = {};
-        AMPEL_BEREICHE.forEach(function (b) {
-          var x = (d.ampel || {})[b] || {};
-          amp[b] = { farbe: AMPEL_FARBEN.indexOf(x.farbe) >= 0 ? x.farbe : '', notiz: txtFeld_(x.notiz, 300) };
-        });
-        e.ampel = amp;
-      }
+      if (d.ampel !== undefined) e.ampel = ampelPruefen_(d.ampel);
       if (d.kontakte !== undefined) {
         e.kontakte = (Array.isArray(d.kontakte) ? d.kontakte : []).slice(0, 12).map(function (k) {
           return { funktion: txtFeld_(k && k.funktion, 40), name: txtFeld_(k && k.name, 80), telefon: txtFeld_(k && k.telefon, 40) };

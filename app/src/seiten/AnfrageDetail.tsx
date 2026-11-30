@@ -10,7 +10,7 @@ import { klassen, vorZeit } from '../lib/helfer';
 import { STATUS_NAME, type Adresse, type AnfrageDetail as Detail, type Auftraggeber, type Hund, type Status } from '../lib/model';
 import { useSitzung } from '../lib/sitzung';
 import { chipFormat, chipPruefen } from '../lib/chip';
-import { EinsatzPlanung, RolleMarke, RolleWahl, belegteRollen } from '../components/Einsatz';
+import { AmpelAnzeige, AmpelFelder, EinsatzPlanung, RolleMarke, RolleWahl, ampelVollstaendig, belegteRollen, leereAmpel, type AmpelWerte } from '../components/Einsatz';
 import type { EinsatzRolle } from '../lib/einsatz';
 import { KostenAbschnitt } from '../components/Kosten';
 import { StandortKarte } from '../components/StandortKarte';
@@ -51,6 +51,7 @@ function Inhalt({ id }: { id: string }) {
   const [meldung, setMeldung] = useState('');
   const [notiz, setNotiz] = useState('');
   const [rolleFuer, setRolleFuer] = useState<'uebernehmen' | 'helfen' | null>(null);
+  const [pruefAmpelNeu, setPruefAmpel] = useState<AmpelWerte | null>(null);
 
   async function aktion(name: string, aufruf: string, daten: Record<string, unknown> = {}, frage?: string) {
     if (frage && !confirm(frage)) return;
@@ -76,6 +77,7 @@ function Inhalt({ id }: { id: string }) {
   if (!a && meldung) return <div className="space-y-3"><Hinweis art="ok">{meldung}</Hinweis><Link to="/anfragen" className="block text-center font-semibold underline">Zu den Anfragen</Link></div>;
   if (laedt && !a) return <Laden />;
   if (!a) return null;
+  const pruefAmpel = pruefAmpelNeu ?? leereAmpel(a.details.einsatz);
 
   const d = a.details;
   const ad: Partial<Adresse> = d.adresse ?? {};
@@ -116,10 +118,16 @@ function Inhalt({ id }: { id: string }) {
             <p className="font-semibold">Öffentliche Meldung prüfen</p>
             <p className="text-sm text-slate-500">Bitte kurz beim Melder anrufen und prüfen, ob die Angaben stimmen. Erst nach der Freigabe bekommen die Helfer eine Push-Nachricht.</p>
             {!a.region && <Hinweis art="warnung">Die PLZ gehört zu keiner Region. Bitte zuerst über „Bearbeiten“ eine Region zuordnen.</Hinweis>}
+            <div className="space-y-1 rounded-xl bg-himmel-50 p-3 dark:bg-slate-800">
+              <p className="text-sm font-semibold">Gefahrenbeurteilung (Ampel) – Pflicht vor der Freigabe</p>
+              <p className="text-xs text-slate-500">Nach dem Gespräch mit dem Melder einschätzen. Die Helfer sehen die Ampel vor dem Übernehmen.</p>
+              <AmpelFelder werte={pruefAmpel} darf aendern={(neu) => setPruefAmpel(neu)} />
+            </div>
             <div className="grid grid-cols-2 gap-2">
               <Knopf art="gefahr" laedt={arbeitet === 'verwerfen'} onClick={() => aktion('verwerfen', 'anfrage_pruefen', { freigeben: false, notiz: prompt('Grund (optional):') ?? '' })}>Verwerfen</Knopf>
-              <Knopf laedt={arbeitet === 'freigeben'} disabled={!a.region} onClick={() => aktion('freigeben', 'anfrage_pruefen', { freigeben: true })}><Icon name="haken" className="h-5 w-5" /> Freigeben</Knopf>
+              <Knopf laedt={arbeitet === 'freigeben'} disabled={!a.region || !ampelVollstaendig(pruefAmpel)} onClick={() => aktion('freigeben', 'anfrage_pruefen', { freigeben: true, ampel: pruefAmpel })}><Icon name="haken" className="h-5 w-5" /> Freigeben</Knopf>
             </div>
+            {!ampelVollstaendig(pruefAmpel) && <p className="text-center text-xs text-slate-500">Freigeben geht, sobald alle vier Felder eingeschätzt sind.</p>}
             {a.quelle === 'oeffentlich' && (
               <Knopf art="leise" className="w-full" laedt={arbeitet === 'sperren'}
                 onClick={() => aktion('sperren', 'meldungen_verwerfen', { ids: [a.id], sperren: true, notiz: 'Missbrauch' }, 'Meldung verwerfen und die Telefonnummer des Melders sperren? Weitere Meldungen von dieser Nummer werden dann still verworfen.')}>
@@ -180,7 +188,8 @@ function Inhalt({ id }: { id: string }) {
 
       <StandortKarte a={a} />
 
-      {s.rolle !== 'behoerde' && (a.team.length > 0 || a.details.einsatz) && <EinsatzPlanung a={a} setA={setDaten} />}
+      {s.rolle !== 'behoerde' && s.rolle !== 'tierheim' && a.team.length === 0 && a.status !== 'ungeprueft' && <AmpelAnzeige e={a.details.einsatz} />}
+      {s.rolle !== 'behoerde' && a.team.length > 0 && <EinsatzPlanung a={a} setA={setDaten} />}
 
       {s.rolle !== 'tierheim' && <KostenAbschnitt a={a} setA={setDaten} />}
 

@@ -13,6 +13,7 @@ export default function Karte({ anfragen, hoehe = 'h-[60vh]' }: { anfragen: Anfr
   const el = useRef<HTMLDivElement>(null);
   const nav = useNavigate();
 
+  const schluessel = anfragen.map((a) => `${a.id}|${a.lat}|${a.lon}|${a.status}|${a.dringlichkeit}`).join(';');
   useEffect(() => {
     if (!el.current) return;
     const karte = L.map(el.current, { zoomControl: true }).setView([config.karte.lat, config.karte.lon], config.karte.zoom);
@@ -33,7 +34,8 @@ export default function Karte({ anfragen, hoehe = 'h-[60vh]' }: { anfragen: Anfr
     if (punkte.length === 1) karte.setView(punkte[0], 13);
     else if (punkte.length > 1) karte.fitBounds(L.latLngBounds(punkte), { padding: [30, 30], maxZoom: 14 });
     return () => { karte.remove(); };
-  }, [anfragen, nav]);
+  // nur neu zeichnen, wenn sich Punkte wirklich ändern – nicht bei jedem neuen Array (sonst bricht Leaflet mitten in der Animation ab)
+  }, [schluessel, nav]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return <div ref={el} className={`${hoehe} w-full overflow-hidden rounded-2xl ring-1 ring-himmel-200 dark:ring-slate-700`} role="region" aria-label="Karte der Anfragen" />;
 }
