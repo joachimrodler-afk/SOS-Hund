@@ -20,6 +20,8 @@ export function KostenAbschnitt({ a, setA }: { a: AnfrageDetail; setA: (a: Anfra
   const [fehler, setFehler] = useState('');
   const darf = !!a.rechte.abrechnen && !a.anonymisiert && !['offen', 'ungeprueft', 'verworfen'].includes(a.status);
   const saetze: KostenSaetze = ab?.saetze ?? k?.saetze ?? { stunde: 85, km: 0.4, pauschale: 0, mwst: 0 };
+  // erst ab Übernahme zeigen – beim Prüfen und bei offenen Fällen ausgeblendet
+  if (['ungeprueft', 'offen', 'verworfen'].includes(a.status)) return null;
   if (!k && !darf) return null;
 
   function starten() {
