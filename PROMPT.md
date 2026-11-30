@@ -126,8 +126,10 @@ dürfen, jeder Abruf ins Zugriffsprotokoll, bei der Anonymisierung in den Papier
   Nachbarregion, meine), Anzahl der Fotos, Gesamtpunkt der Ampel.
 
 ## Prüfen und Angebot (öffentliche Meldungen)
-1. Der Melder gibt seine Daten ein und bestätigt den Kostenhinweis (Pflicht-Häkchen). Der Hinweis sagt
-   auch, dass nach der Prüfung ein Angebot kommt. E-Mail bleibt freiwillig.
+1. Der Melder gibt seine Daten ein. Der Kasten „So geht es weiter – und was es kostet“ erklärt: Die
+   Meldung wird der Regionalleitung zugeteilt, die sich meldet und nach dem Gespräch ein **unverbindliches
+   Angebot** schickt; erst mit der Annahme wird der Einsatz beauftragt. Dazu Richtwert und Sätze.
+   Pflicht-Häkchen „gelesen“ (noch kein Auftrag). E-Mail bleibt freiwillig.
 2. Die Regionalleitung ruft den Melder an, füllt die **Ampel** aus und wählt die **Kategorie**
    einfach / mittel / schwer. Jede Kategorie hat einen Preisrahmen von–bis (Einstellungen
    `katEinfachVon` … `katSchwerBis`, Standard 150–300, 300–600, 600–1.200 €). Daraus entsteht das

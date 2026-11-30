@@ -61,7 +61,7 @@ export function KostenErklaerung({ e }: { e: Partial<Einstellungen> }) {
       <section className="space-y-2">
         <h2 className="text-base font-bold">Ihr Angebot</h2>
         <p>
-          Nach Ihrer Meldung ruft Sie unsere Regionalleitung an und stuft den Einsatz ein. Daraus erhalten Sie ein <b>Angebot</b> mit dem voraussichtlichen
+          Ihre Meldung wird der Regionalleitung Ihrer Region zugeteilt. Sie setzt sich mit Ihnen in Verbindung, bespricht die Lage und stuft den Einsatz ein. Danach erhalten Sie ein <b>unverbindliches Angebot</b> mit dem voraussichtlichen
           Preisrahmen – über Ihren persönlichen Link und, wenn Sie eine E-Mail-Adresse angegeben haben, per E-Mail. Erst wenn Sie das Angebot annehmen,
           machen sich die Helfer auf den Weg.
         </p>

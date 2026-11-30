@@ -1965,7 +1965,7 @@ function kostenPrognose_(e) {
 function kostenBestaetigung_(d) {
   var e = einstellungenLesen_();
   if (e.kostenAktiv === false) return undefined;
-  if (d.kostenAkzeptiert !== true) throw fehler_('Bitte bestätigen, dass der Einsatz kostenpflichtig ist', 400);
+  if (d.kostenAkzeptiert !== true) throw fehler_('Bitte bestätigen, dass Sie die Informationen zu den Kosten gelesen haben', 400);
   return { akzeptiert: true, zeit: jetzt_(), prognose: kostenPrognose_(e), saetze: kostenSaetze_(e) };
 }
 
