@@ -65,8 +65,8 @@ function Eintrag({ m, neu, onPin, ziel = false }: { m: Mitglied; neu: () => void
             {m.email && <a href={`mailto:${m.email}`} className="underline">{m.email}</a>}
             {m.letzteAnmeldung && <span className="text-slate-500">zuletzt angemeldet {datumKurz(m.letzteAnmeldung)}</span>}
           </div>
-          {(m.profil.fahrzeug || m.profil.box || m.profil.fanggeraet || m.profil.qualifikation) && (
-            <p>{[m.profil.fahrzeug && 'Fahrzeug', m.profil.box && 'Transportbox', m.profil.fanggeraet && 'Fanggeräte'].filter(Boolean).join(', ')}{m.profil.qualifikation && <> · {m.profil.qualifikation}</>}</p>
+          {(m.profil.fahrzeug || m.profil.ausruestung?.length || m.profil.qualifikation) && (
+            <p>{[m.profil.fahrzeug && 'Fahrzeug', ...(m.profil.ausruestung ?? []).map((x) => (x.anzahl > 1 ? `${x.anzahl}× ${x.name}` : x.name))].filter(Boolean).join(', ')}{m.profil.qualifikation && <> · {m.profil.qualifikation}</>}</p>
           )}
           {darf && (
             <>

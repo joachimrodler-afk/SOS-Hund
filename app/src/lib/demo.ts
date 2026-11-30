@@ -17,7 +17,7 @@ import { sicherSchreiben } from './api';
 import code from '../../../apps-script/Code.gs?raw';
 import { backendLaden, gasDienste, neueTabelle, sha256 } from './gasMock.js';
 
-const KEY = 'sos.demo.v13';
+const KEY = 'sos.demo.v14';
 const KEY_DATEIEN = 'sos.demo.dateien';
 
 export const DEMO_ZUGAENGE = [
@@ -60,7 +60,7 @@ function speichern() {
 }
 
 function laden() {
-  try { localStorage.removeItem('sos.demo.v1'); localStorage.removeItem('sos.demo.v2'); localStorage.removeItem('sos.demo.v3'); localStorage.removeItem('sos.demo.v4'); localStorage.removeItem('sos.demo.v5'); localStorage.removeItem('sos.demo.v6'); localStorage.removeItem('sos.demo.v7'); localStorage.removeItem('sos.demo.v8'); localStorage.removeItem('sos.demo.v9'); localStorage.removeItem('sos.demo.v10'); localStorage.removeItem('sos.demo.v11'); localStorage.removeItem('sos.demo.v12'); } catch { /* alte Demo-Daten */ }
+  try { localStorage.removeItem('sos.demo.v1'); localStorage.removeItem('sos.demo.v2'); localStorage.removeItem('sos.demo.v3'); localStorage.removeItem('sos.demo.v4'); localStorage.removeItem('sos.demo.v5'); localStorage.removeItem('sos.demo.v6'); localStorage.removeItem('sos.demo.v7'); localStorage.removeItem('sos.demo.v8'); localStorage.removeItem('sos.demo.v9'); localStorage.removeItem('sos.demo.v10'); localStorage.removeItem('sos.demo.v11'); localStorage.removeItem('sos.demo.v12'); localStorage.removeItem('sos.demo.v13'); } catch { /* alte Demo-Daten */ }
   let gespeichert: Zustand | null = null;
   try {
     gespeichert = JSON.parse(localStorage.getItem(KEY) || 'null');
@@ -183,6 +183,13 @@ function beispieldaten() {
   const vera = login('Vera Veterinär', '444444');
   const max = login('Max Muster', '111111');
   const mia = login('Mia Helfer', '333333');
+  // Eigene Ausrüstung im Konto (Auswahl beim Übernehmen)
+  ok(aufruf('profil_speichern', { profil: { fahrzeug: true, qualifikation: 'Sachkunde §11', ausruestung: [
+    { name: 'Moxon', anzahl: 2 }, { name: 'Cat Grabber', anzahl: 1 }, { name: 'Handschuhe', anzahl: 2 }, { name: 'Sicherheitsschuhe', anzahl: 1 },
+    { name: 'Vollschutzanzug', anzahl: 1 }, { name: 'Helm', anzahl: 1 }, { name: 'Kabelbinder', anzahl: 20 }, { name: 'Funkgeräte', anzahl: 2 }, { name: 'Lebendfalle', anzahl: 1 }] } }, max));
+  ok(aufruf('profil_speichern', { profil: { fahrzeug: false, ausruestung: [
+    { name: 'Moxon', anzahl: 2 }, { name: 'Polizeischild', anzahl: 1 }, { name: 'Sicherheitsschuhe', anzahl: 1 }, { name: 'Abwehrspray', anzahl: 1 },
+    { name: 'Maulkörbe', anzahl: 2 }, { name: 'Schlingstange', anzahl: 1 }, { name: 'Funkgeräte', anzahl: 1 }] } }, mia));
   const rita = login('Rita Regional', '222222');
 
   const basis = (plz: string, ort: string, strasse: string) => ({ halter: '', strasse, plz, ort, hinweis: '' });
@@ -225,9 +232,9 @@ function beispieldaten() {
   ok(aufruf('einsatz_speichern', { id: a3,
     ampel: { hund: { farbe: 'gelb', notiz: 'sehr ängstlich, flüchtet, beißt nur in die Enge getrieben' }, mensch: { farbe: 'gruen', notiz: '' },
       umgebung: { farbe: 'rot', notiz: 'Staatsstraße 300 m entfernt' } },
-    material: [{ name: 'Lebendfalle', anzahl: 1 }, { name: 'Moxon', anzahl: 2 }, { name: 'Handschuhe', anzahl: 1 }, { name: 'Funkgerät', anzahl: 1 }],
+    material: [{ name: 'Lebendfalle', anzahl: 1 }, { name: 'Moxon', anzahl: 2 }, { name: 'Handschuhe', anzahl: 2 }, { name: 'Helm', anzahl: 1 }, { name: 'Funkgeräte', anzahl: 1 }],
   }, max));
-  ok(aufruf('einsatz_speichern', { id: a3, material: [{ name: 'Sicherheitsschuhe', anzahl: 1 }, { name: 'Moxon', anzahl: 2 }, { name: 'Fangstange', anzahl: 1 }, { name: 'Funkgerät', anzahl: 1 }] }, mia));
+  ok(aufruf('einsatz_speichern', { id: a3, material: [{ name: 'Sicherheitsschuhe', anzahl: 1 }, { name: 'Moxon', anzahl: 2 }, { name: 'Schlingstange', anzahl: 1 }, { name: 'Funkgeräte', anzahl: 1 }] }, mia));
   ok(aufruf('transport_setzen', { id: a3, tierheimId: riem }, max));
   // Live-Standorte des Teams (in der Demo fest; im echten Einsatz sendet die App alle 20 s)
   ok(aufruf('standort_senden', { id: a3, lat: 48.2824, lon: 11.5738, genau: 8 }, max));

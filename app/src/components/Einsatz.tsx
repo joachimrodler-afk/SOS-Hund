@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { api } from '../lib/api';
 import {
-  AMPEL, AMPEL_KLASSE, AMPEL_NAME, MATERIAL_ALLE, ROLLEN, gesamtAmpel, packliste, rolleInfo,
+  AMPEL, AMPEL_KLASSE, AMPEL_NAME, EQUIPMENT_HANDOUT, ROLLEN, gesamtAmpel, packliste, rolleInfo,
   type AmpelBereich, type AmpelFarbe, type Einsatz, type EinsatzRolle, type MaterialPosten,
 } from '../lib/einsatz';
 import { klassen } from '../lib/helfer';
-import type { AnfrageDetail, Einstellungen } from '../lib/model';
+import type { AnfrageDetail, Einstellungen, Mitglied } from '../lib/model';
+import { AusruestungAuswahl } from './Ausruestung';
 import { useSitzung } from '../lib/sitzung';
 import { TelLink } from './Anfrage';
 import { Icon } from './Icon';
@@ -43,6 +44,37 @@ export function RolleWahl({ titel, text, belegt, onWahl, onAbbrechen }: {
           ))}
         </div>
         <Knopf art="leise" className="w-full" onClick={onAbbrechen}>Abbrechen</Knopf>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+/** Zweiter Schritt beim Übernehmen/Mithelfen: Equipment aus der eigenen Ausrüstung wählen, dazu Freitext */
+export function EquipmentWahl({ rolle, onFertig, onZurueck }: { rolle: EinsatzRolle; onFertig: (m: MaterialPosten[]) => void; onZurueck: () => void }) {
+  const [eigene, setEigene] = useState<MaterialPosten[] | null>(null);
+  const [wahl, setWahl] = useState<MaterialPosten[]>([]);
+  useEffect(() => {
+    let aus = false;
+    api<Mitglied>('ich').then((m) => { if (aus) return; const l = m.profil.ausruestung ?? []; setEigene(l); setWahl(l); })
+      .catch(() => { if (!aus) setEigene([]); });
+    return () => { aus = true; };
+  }, []);
+  const vorschlaege = eigene?.length ? eigene.map((m) => m.name) : (rolleInfo(rolle)?.material ?? EQUIPMENT_HANDOUT);
+  return createPortal(
+    <div className="fixed inset-0 z-[2000] flex items-end justify-center bg-black/50 p-3 sm:items-center" role="dialog" aria-modal="true" aria-label="Equipment wählen" onClick={onZurueck}>
+      <div className="karte flex max-h-[90vh] w-full max-w-md flex-col" onClick={(e) => e.stopPropagation()}>
+        <div className="space-y-1 p-4 pb-2">
+          <h2 className="flex items-center gap-2 text-lg font-bold"><RolleMarke rolle={rolle} /> Was nimmst du mit?</h2>
+          <p className="text-sm text-slate-500">
+            {eigene === null ? 'Deine Ausrüstung wird geladen …' : eigene.length ? 'Aus deiner Ausrüstung im Konto – abwählen, was zu Hause bleibt.' : 'Im Konto ist noch keine Ausrüstung hinterlegt. Vorschlag für deine Rolle:'}
+          </p>
+        </div>
+        <div className="overflow-y-auto px-4">{eigene !== null && <AusruestungAuswahl vorschlaege={vorschlaege} wert={wahl} onChange={setWahl} kompakt />}</div>
+        <div className="grid grid-cols-2 gap-2 p-4">
+          <Knopf art="leise" onClick={onZurueck}>Zurück</Knopf>
+          <Knopf disabled={eigene === null} onClick={() => onFertig(wahl)}>Fertig</Knopf>
+        </div>
       </div>
     </div>,
     document.body,
@@ -143,30 +175,14 @@ function Abschnitt({ titel, children, aktion }: { titel: string; children: React
 }
 
 /** Material des eigenen Helfers bearbeiten: Vorschlag aus der Rolle, Anzahl änderbar */
-function MaterialEditor({ start, rolle, speichern, abbrechen }: { start: MaterialPosten[]; rolle?: string; speichern: (m: MaterialPosten[]) => Promise<void>; abbrechen: () => void }) {
-  const vorschlag = rolleInfo(rolle)?.material ?? [];
-  const [liste, setListe] = useState<MaterialPosten[]>(start.length ? start : vorschlag.map((name) => ({ name, anzahl: name === 'Kabelbinder' ? 10 : 1 })));
-  const [frei, setFrei] = useState('');
+/** Eigenes Equipment im Fall nachträglich ändern – Auswahl wie im Konto (Handout-Liste + Freitext) */
+function MaterialEditor({ start, speichern, abbrechen }: { start: MaterialPosten[]; speichern: (m: MaterialPosten[]) => Promise<void>; abbrechen: () => void }) {
+  const [liste, setListe] = useState<MaterialPosten[]>(start);
   const [laedt, setLaedt] = useState(false);
-  const namen = [...new Set([...vorschlag, ...MATERIAL_ALLE, ...liste.map((m) => m.name)])];
-  const anzahl = (n: string) => liste.find((m) => m.name === n)?.anzahl ?? 0;
-  const setze = (n: string, z: number) => setListe(z <= 0 ? liste.filter((m) => m.name !== n) : anzahl(n) ? liste.map((m) => (m.name === n ? { ...m, anzahl: z } : m)) : [...liste, { name: n, anzahl: z }]);
   return (
     <div className="space-y-2 rounded-xl bg-himmel-50 p-3 dark:bg-slate-800">
-      <p className="text-sm text-slate-500">Was bringst du mit? {rolle ? `Vorschlag für ${rolle} ist angehakt.` : ''}</p>
-      <ul className="grid gap-1 sm:grid-cols-2">
-        {namen.map((n) => (
-          <li key={n} className="flex items-center gap-2 text-sm">
-            <input type="checkbox" className="h-5 w-5" checked={anzahl(n) > 0} onChange={(e) => setze(n, e.target.checked ? 1 : 0)} aria-label={n} />
-            <span className="flex-1">{n}</span>
-            {anzahl(n) > 0 && <input type="number" min={1} max={999} value={anzahl(n)} onChange={(e) => setze(n, Number(e.target.value) || 1)} className="eingabe h-9 w-16 px-2 py-0 text-sm" aria-label={`Anzahl ${n}`} />}
-          </li>
-        ))}
-      </ul>
-      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (frei.trim()) { setze(frei.trim(), 1); setFrei(''); } }}>
-        <input className="eingabe" value={frei} onChange={(e) => setFrei(e.target.value)} placeholder="Weiteres Material …" maxLength={60} />
-        <Knopf type="submit" art="sekundaer" aria-label="Material hinzufügen"><Icon name="plus" className="h-5 w-5" /></Knopf>
-      </form>
+      <p className="text-sm text-slate-500">Was bringst du mit?</p>
+      <AusruestungAuswahl vorschlaege={EQUIPMENT_HANDOUT} wert={liste} onChange={setListe} />
       <div className="grid grid-cols-2 gap-2">
         <Knopf art="leise" onClick={abbrechen}>Abbrechen</Knopf>
         <Knopf laedt={laedt} onClick={async () => { setLaedt(true); try { await speichern(liste); } finally { setLaedt(false); } }}>Speichern</Knopf>
@@ -226,7 +242,7 @@ export function EinsatzPlanung({ a, setA }: { a: AnfrageDetail; setA: (a: Anfrag
                 {t.einsatzRolle && <p className="mt-1 text-xs text-slate-500">{rolleInfo(t.einsatzRolle)?.aufgabe}</p>}
                 {t.id === s.mitgliedId && materialOffen ? (
                   <div className="mt-2">
-                    <MaterialEditor start={t.material ?? []} rolle={t.einsatzRolle || undefined} abbrechen={() => setMaterialOffen(false)}
+                    <MaterialEditor start={t.material ?? []} abbrechen={() => setMaterialOffen(false)}
                       speichern={async (m) => { if (await speichern('material', { material: m })) setMaterialOffen(false); }} />
                   </div>
                 ) : (
@@ -243,10 +259,19 @@ export function EinsatzPlanung({ a, setA }: { a: AnfrageDetail; setA: (a: Anfrag
       </Abschnitt>
 
       {pack.length > 0 && (
-        <Abschnitt titel="Packliste (alle Helfer zusammen)">
-          <ul className="grid grid-cols-2 gap-x-4 text-sm sm:grid-cols-3">
-            {pack.map((m) => <li key={m.name} className="flex justify-between border-b border-dashed border-himmel-100 py-0.5 dark:border-slate-700"><span>{m.name}</span><b className="tabular-nums">{m.anzahl}</b></li>)}
-          </ul>
+        <Abschnitt titel="Equipment im Einsatz (alle Helfer)">
+          <table className="w-full text-sm">
+            <thead><tr className="border-b border-himmel-200 text-left text-xs text-slate-500 dark:border-slate-600"><th className="py-1 font-semibold">Material</th><th className="py-1 text-right font-semibold">Anzahl</th><th className="py-1 pl-3 font-semibold">bringt mit</th></tr></thead>
+            <tbody>
+              {pack.map((m) => (
+                <tr key={m.name} className="border-b border-dashed border-himmel-100 dark:border-slate-700">
+                  <td className="py-1">{m.name}</td>
+                  <td className="py-1 text-right font-bold tabular-nums">{m.anzahl}</td>
+                  <td className="py-1 pl-3 text-xs text-slate-500">{a.team.filter((t) => t.material?.some((x) => x.name === m.name)).map((t) => `${t.name.split(' ')[0]}${t.einsatzRolle ? ` (${t.einsatzRolle})` : ''}`).join(', ')}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </Abschnitt>
       )}
 

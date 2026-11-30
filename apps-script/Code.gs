@@ -524,11 +524,12 @@ function profilSpeichern_(d, s) {
       if (d.email !== undefined) r.email = String(d.email).slice(0, 80);
       if (d.verfuegbar !== undefined) r.verfuegbar = d.verfuegbar ? 'true' : 'false';
       if (d.profil !== undefined) {
-        var p = d.profil || {};
-        r.profil = JSON.stringify({
-          qualifikation: String(p.qualifikation || '').slice(0, 300),
-          fahrzeug: !!p.fahrzeug, box: !!p.box, fanggeraet: !!p.fanggeraet,
-        });
+        var p = d.profil || {}, alt = profil_(r); // zusammenführen: andere Angaben (z. B. eines Tierheims) bleiben erhalten
+        alt.qualifikation = String(p.qualifikation || '').slice(0, 300);
+        alt.fahrzeug = !!p.fahrzeug;
+        if (p.ausruestung !== undefined) alt.ausruestung = materialListe_(p.ausruestung);
+        delete alt.box; delete alt.fanggeraet;
+        r.profil = JSON.stringify(alt);
       }
       if (d.regionen !== undefined && s.rolle === 'mitglied') {
         r.regionen = (d.regionen || []).filter(function (x) { return regionenGueltig.indexOf(x) >= 0; }).join(',');
@@ -1552,6 +1553,7 @@ function anfrageUebernehmen_(d, s) {
       r.uebernommenAm = txt_(jetzt_());
       r.helfer = JSON.stringify(helferListe_(r).filter(function (h) { return h.id !== s.mitgliedId; }));
       rolleSetzen_(r, s.mitgliedId, d.rolle);
+      materialSetzen_(r, s.mitgliedId, d.material);
       r.geaendert = txt_(jetzt_());
       return r;
     });
@@ -1604,7 +1606,7 @@ function anfrageHelfen_(d, s) {
     }
     aktualisiereZeile_('Anfragen', 'id', a.id, function (r) {
       r.helfer = JSON.stringify(liste);
-      if (d.dabei !== false) rolleSetzen_(r, s.mitgliedId, d.rolle);
+      if (d.dabei !== false) { rolleSetzen_(r, s.mitgliedId, d.rolle); materialSetzen_(r, s.mitgliedId, d.material); }
       r.geaendert = txt_(jetzt_());
       return r;
     });
@@ -1659,6 +1661,23 @@ function rolleSetzen_(r, mitgliedId, rolle) {
   r.json = JSON.stringify(j);
 }
 
+/** Ausrüstung bereinigen: [{ name, anzahl }], höchstens 40 Posten */
+function materialListe_(liste) {
+  return (Array.isArray(liste) ? liste : []).slice(0, 40).map(function (m) {
+    return { name: txtFeld_(m && m.name, 60), anzahl: Math.max(1, Math.min(999, Math.round(Number(m && m.anzahl) || 1))) };
+  }).filter(function (m) { return m.name; });
+}
+
+/** Mitgenommenes Equipment eines Helfers in der Zeile der Anfrage setzen */
+function materialSetzen_(r, mitgliedId, liste) {
+  if (liste === undefined) return;
+  var j = details_(r);
+  j.einsatz = j.einsatz || {};
+  j.einsatz.material = j.einsatz.material || {};
+  j.einsatz.material[mitgliedId] = materialListe_(liste);
+  r.json = JSON.stringify(j);
+}
+
 function imTeam_(a, id) {
   return a.uebernommenVon === id || helferListe_(a).some(function (h) { return h.id === id; });
 }
@@ -1680,9 +1699,7 @@ function einsatzSpeichern_(d, s) {
       if (d.material !== undefined) {
         if (!team) throw fehler_('Material eintragen kann nur, wer im Einsatz-Team ist', 403);
         e.material = e.material || {};
-        e.material[s.mitgliedId] = (Array.isArray(d.material) ? d.material : []).slice(0, 40).map(function (m) {
-          return { name: txtFeld_(m && m.name, 60), anzahl: Math.max(1, Math.min(999, Math.round(Number(m && m.anzahl) || 1))) };
-        }).filter(function (m) { return m.name; });
+        e.material[s.mitgliedId] = materialListe_(d.material);
       }
       if (d.ampel !== undefined) e.ampel = ampelPruefen_(d.ampel);
       if (d.kontakte !== undefined) {

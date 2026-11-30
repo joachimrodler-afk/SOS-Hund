@@ -33,9 +33,10 @@ export const ROLLEN: { id: EinsatzRolle; titel: string; aufgabe: string; farbe: 
 ];
 export const rolleInfo = (id?: string) => ROLLEN.find((r) => r.id === id);
 
-/** Alle Materialien aus dem Handout – Auswahl für die Packliste */
-export const MATERIAL_ALLE = ['Sicherheitsschuhe', 'Vollschutzhose', 'Vollschutzjacke', 'Vollschutzanzug', 'Helm inkl. Nackenschutz', 'Handschuhe',
-  'Moxon', 'Schild', 'Polizeischild', 'Abwehrspray', 'Cat Grabber', 'Fangstange', 'Schlingstange', 'Maulkorb', 'Kabelbinder', 'Funkgerät', 'Transportbox'];
+/** Equipment wie in der Liste des Handouts „Ampelsystem und Planung“ – im Konto und beim Übernehmen wählbar, dazu Freitext */
+export const EQUIPMENT_HANDOUT = ['Moxon', 'Cat Grabber', 'Polizeischild', 'Handschuhe', 'Sicherheitsschuhe', 'Vollschutzanzug', 'Helm',
+  'Kabelbinder', 'Abwehrspray', 'Maulkörbe', 'Schlingstange', 'Funkgeräte'];
+export const MATERIAL_ALLE = EQUIPMENT_HANDOUT;
 
 export const AMPEL: { id: AmpelBereich; titel: string }[] = [
   { id: 'hund', titel: 'Hund' },

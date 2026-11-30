@@ -10,7 +10,7 @@ import { klassen, vorZeit } from '../lib/helfer';
 import { STATUS_NAME, type Adresse, type AnfrageDetail as Detail, type Auftraggeber, type Hund, type Status } from '../lib/model';
 import { useSitzung } from '../lib/sitzung';
 import { chipFormat, chipPruefen } from '../lib/chip';
-import { AmpelAnzeige, AmpelFelder, EinsatzPlanung, RolleMarke, RolleWahl, ampelVollstaendig, belegteRollen, leereAmpel, type AmpelWerte } from '../components/Einsatz';
+import { AmpelAnzeige, AmpelFelder, EinsatzPlanung, EquipmentWahl, RolleMarke, RolleWahl, ampelVollstaendig, belegteRollen, leereAmpel, type AmpelWerte } from '../components/Einsatz';
 import type { EinsatzRolle } from '../lib/einsatz';
 import { KostenAbschnitt } from '../components/Kosten';
 import { StandortKarte } from '../components/StandortKarte';
@@ -51,6 +51,7 @@ function Inhalt({ id }: { id: string }) {
   const [meldung, setMeldung] = useState('');
   const [notiz, setNotiz] = useState('');
   const [rolleFuer, setRolleFuer] = useState<'uebernehmen' | 'helfen' | null>(null);
+  const [rolleGewaehlt, setRolleGewaehlt] = useState<EinsatzRolle | null>(null);
   const [pruefAmpelNeu, setPruefAmpel] = useState<AmpelWerte | null>(null);
 
   async function aktion(name: string, aufruf: string, daten: Record<string, unknown> = {}, frage?: string) {
@@ -179,11 +180,18 @@ function Inhalt({ id }: { id: string }) {
         </div>
       </div>
 
-      {rolleFuer && (
+      {rolleFuer && !rolleGewaehlt && (
         <RolleWahl titel={rolleFuer === 'uebernehmen' ? 'Ich übernehme – als …' : 'Ich helfe mit – als …'}
           text={rolleFuer === 'uebernehmen' ? 'Du übernimmst die Verantwortung für diese Anfrage. Welche Rolle hast du im Einsatz?' : 'Welche Rolle übernimmst du im Einsatz?'}
           belegt={belegteRollen(a)} onAbbrechen={() => setRolleFuer(null)}
-          onWahl={(r: EinsatzRolle) => { const f = rolleFuer; setRolleFuer(null); void (f === 'uebernehmen' ? aktion('uebernehmen', 'anfrage_uebernehmen', { rolle: r }) : aktion('helfen', 'anfrage_helfen', { dabei: true, rolle: r })); }} />
+          onWahl={(r: EinsatzRolle) => setRolleGewaehlt(r)} />
+      )}
+      {rolleFuer && rolleGewaehlt && (
+        <EquipmentWahl rolle={rolleGewaehlt} onZurueck={() => setRolleGewaehlt(null)}
+          onFertig={(material) => {
+            const f = rolleFuer, r = rolleGewaehlt; setRolleFuer(null); setRolleGewaehlt(null);
+            void (f === 'uebernehmen' ? aktion('uebernehmen', 'anfrage_uebernehmen', { rolle: r, material }) : aktion('helfen', 'anfrage_helfen', { dabei: true, rolle: r, material }));
+          }} />
       )}
 
       <StandortKarte a={a} />

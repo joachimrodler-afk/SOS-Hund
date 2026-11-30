@@ -19,8 +19,11 @@ export interface Sitzung {
 export interface Profil {
   qualifikation?: string;
   fahrzeug?: boolean;
+  /** frühere Felder, werden beim Speichern entfernt */
   box?: boolean;
   fanggeraet?: boolean;
+  /** eigene Ausrüstung (Equipment) mit Anzahl – Auswahl beim Übernehmen eines Falls */
+  ausruestung?: { name: string; anzahl: number }[];
 }
 
 export interface Mitglied {

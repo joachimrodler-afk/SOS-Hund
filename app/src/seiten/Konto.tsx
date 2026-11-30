@@ -6,6 +6,8 @@ import { istDemo } from '../config';
 import { api, speichereSitzung } from '../lib/api';
 import { klassen } from '../lib/helfer';
 import { ROLLEN_NAME, istHelfer, istLeitung, type Mitglied, type PushEinstellungen } from '../lib/model';
+import { AusruestungAuswahl } from '../components/Ausruestung';
+import { EQUIPMENT_HANDOUT } from '../lib/einsatz';
 import { standortAutoAusschalten, standortAutoEinschalten, standortErlaubnis, useStandortAuto } from '../lib/standort';
 import { regionenNamen, useRegionen } from '../lib/regionen';
 import { erlaubnisHilfe, pushAuffrischen, pushAusschalten, pushEinschalten, pushEinstellungenSpeichern, pushErlaubnis, pushMoeglich, pushStatus, pushTesten, STANDARD_PUSH } from '../lib/push';
@@ -225,13 +227,13 @@ function ProfilBereich() {
               </div>
             ) : <p className="text-sm">{regionenNamen(m.regionen, alle) || '–'}</p>}
           </Feld>
+          <label className="flex min-h-10 items-center gap-2 text-sm">
+            <input type="checkbox" className="h-5 w-5" checked={!!m.profil.fahrzeug} onChange={(e) => profil('fahrzeug', e.target.checked)} /> Fahrzeug für Hundetransport
+          </label>
           <fieldset className="space-y-1">
-            <legend className="label">Ausstattung</legend>
-            {[['fahrzeug', 'Fahrzeug für Hundetransport'], ['box', 'Transportbox'], ['fanggeraet', 'Fanggeräte (Falle, Schlinge, Netz)']].map(([k, n]) => (
-              <label key={k} className="flex min-h-10 items-center gap-2 text-sm">
-                <input type="checkbox" className="h-5 w-5" checked={!!m.profil[k as 'box']} onChange={(e) => profil(k, e.target.checked)} /> {n}
-              </label>
-            ))}
+            <legend className="label">Meine Ausrüstung (Equipment)</legend>
+            <p className="text-xs text-slate-500">Was du besitzt und zu Einsätzen mitbringen kannst. Beim Übernehmen eines Falls wählst du daraus, was du mitnimmst.</p>
+            <AusruestungAuswahl vorschlaege={EQUIPMENT_HANDOUT} wert={m.profil.ausruestung ?? []} onChange={(neu) => profil('ausruestung', neu)} />
           </fieldset>
           <Feld label="Erfahrung / Qualifikation"><textarea className="eingabe min-h-20" maxLength={300} value={m.profil.qualifikation ?? ''} onChange={(e) => profil('qualifikation', e.target.value)} placeholder="z. B. Hundetrainerin, Sachkunde §11, Erfahrung mit Angsthunden" /></Feld>
         </>

@@ -574,4 +574,24 @@ const mitChip = ok(aufruf('anfrage_anlegen', { ...anfrage, hund: { ...anfrage.hu
   nein(aufruf('status_link', { id }, eva.token), 'fremde nicht');
 }
 
+// Ausrüstung im Konto und Auswahl beim Übernehmen
+{
+  const eq = neu('mitglied', [muc], 'Eddi', 'Equip');
+  ok(aufruf('profil_speichern', { profil: { qualifikation: 'Sachkunde', fahrzeug: true, ausruestung: [{ name: 'Moxon', anzahl: 2 }, { name: 'Wärmedecke', anzahl: 1 }, { name: '' }] } }, eq.token));
+  const ich = ok(aufruf('ich', {}, eq.token));
+  assert.deepEqual(ich.profil.ausruestung, [{ name: 'Moxon', anzahl: 2 }, { name: 'Wärmedecke', anzahl: 1 }]);
+  assert.equal(ich.profil.fahrzeug, true);
+  const eA = ok(aufruf('anfrage_anlegen', { ...anfrage, beschreibung: 'Equipment-Test' }, vet.token));
+  ok(aufruf('anfrage_uebernehmen', { id: eA.id, rolle: 'P2', material: [{ name: 'Moxon', anzahl: 1 }, { name: 'Leine extra lang', anzahl: 1 }] }, eq.token));
+  ok(aufruf('anfrage_helfen', { id: eA.id, dabei: true, rolle: 'P1', material: [{ name: 'Helm', anzahl: 1 }, { name: 'Moxon', anzahl: 3 }] }, max.token));
+  const det = ok(aufruf('anfrage_detail', { id: eA.id }, rita.token));
+  assert.deepEqual(det.team.find((t) => t.id === eq.mitgliedId).material, [{ name: 'Moxon', anzahl: 1 }, { name: 'Leine extra lang', anzahl: 1 }]);
+  assert.equal(det.team.find((t) => t.id === max.mitgliedId).material.length, 2);
+  // Tierheim-Angaben bleiben beim Profil-Speichern erhalten
+  const th = neu('tierheim', [muc], 'Theo', 'Heim', { organisation: 'Tierheim Test' });
+  ok(aufruf('tierheim_speichern', { plaetze: 4 }, th.token));
+  ok(aufruf('profil_speichern', { telefon: '0170 1', profil: {} }, th.token));
+  assert.equal(ok(aufruf('start', {}, th.token)).tierheim.plaetze, 4, 'Profil zusammengeführt');
+}
+
 console.log('Backend-Ablauftest: alles ok');
