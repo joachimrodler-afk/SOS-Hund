@@ -3,6 +3,8 @@ import { FOTO_MAX, verkleinern, type Foto } from '../lib/bilder';
 import { klassen } from '../lib/helfer';
 import type { AnfrageEingabe, Dringlichkeit, Einstellungen } from '../lib/model';
 import { euro, prognose, saetze } from '../lib/kosten';
+import { createPortal } from 'react-dom';
+import { KostenErklaerung } from './KostenErklaerung';
 import { Feld, Hinweis, Knopf } from './ui';
 import { Icon } from './Icon';
 import { chipPruefen } from '../lib/chip';
@@ -110,6 +112,7 @@ export function AnfrageFormular({ start, oeffentlich = false, behoerde = false, 
   const [d, setD] = useState<AnfrageEingabe>(start);
   const [datenschutz, setDatenschutz] = useState(false);
   const [kostenOk, setKostenOk] = useState(false);
+  const [erklaerung, setErklaerung] = useState(false);
   const mitKosten = !!kosten && kosten.kostenAktiv !== false;
   const [website, setWebsite] = useState('');
   const [fehler, setFehler] = useState('');
@@ -322,7 +325,9 @@ export function AnfrageFormular({ start, oeffentlich = false, behoerde = false, 
               Berechnet werden {euro(k.stunde)} je Helfer und Stunde und die Fahrt jedes Helfers hin und zurück mit {euro(k.km)} je km{k.pauschale ? ` plus ${euro(k.pauschale)} Pauschale je Helfer` : ''}.
               Wartezeit im Stau zählt als Arbeitszeit. Die Rechnung geht an Sie als Melder.
             </p>
-            {kosten.kostenLink && <a href={kosten.kostenLink} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-semibold text-himmel-700 underline dark:text-himmel-300"><Icon name="extern" className="h-4 w-4" /> Ausführliche Preiserklärung</a>}
+            <button type="button" onClick={() => setErklaerung(true)} className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-himmel-700 underline dark:text-himmel-300">
+              <Icon name="info" className="h-4 w-4" /> So setzen sich die Kosten zusammen
+            </button>
             <label className="flex items-start gap-3 text-sm">
               <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0" checked={kostenOk} onChange={(e) => setKostenOk(e.target.checked)} />
               <span>Ich habe verstanden, dass der Einsatz kostenpflichtig ist, und beauftrage ihn. *</span>
@@ -330,6 +335,19 @@ export function AnfrageFormular({ start, oeffentlich = false, behoerde = false, 
           </div>
         );
       })()}
+      {erklaerung && kosten && createPortal(
+        <div className="fixed inset-0 z-[2000] flex items-end justify-center bg-black/50 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Kosten eines Einsatzes" onClick={() => setErklaerung(false)}>
+          <div className="karte flex max-h-[92vh] w-full max-w-2xl flex-col rounded-b-none sm:rounded-b-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center gap-2 border-b border-himmel-100 p-4 dark:border-slate-700">
+              <h2 className="flex-1 text-lg font-bold">Kosten eines Einsatzes</h2>
+              <button type="button" onClick={() => setErklaerung(false)} className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-himmel-50 dark:hover:bg-slate-800" aria-label="Schließen"><Icon name="x" className="h-6 w-6" /></button>
+            </div>
+            <div className="overflow-y-auto p-4"><KostenErklaerung e={kosten} /></div>
+            <div className="border-t border-himmel-100 p-3 dark:border-slate-700"><Knopf className="w-full" onClick={() => setErklaerung(false)}>Zurück zur Meldung</Knopf></div>
+          </div>
+        </div>,
+        document.body,
+      )}
       {fehler && <Hinweis art="fehler">{fehler}</Hinweis>}
       <Knopf type="submit" laedt={laedt} className="w-full text-lg"><Icon name="notfall" className="h-5 w-5" /> {knopf}</Knopf>
     </form>

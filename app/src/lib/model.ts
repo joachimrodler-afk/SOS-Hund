@@ -204,6 +204,8 @@ export interface Einstellungen {
   kostenHelferMax?: number;
   kostenKmSchaetzung?: number;
   kostenLink?: string;
+  /** eigener Text des Admins auf der Seite „Kosten“ */
+  kostenText?: string;
   /** nur Admin: Angaben für die Rechnung */
   rechnungAbsender?: string;
   rechnungFuss?: string;

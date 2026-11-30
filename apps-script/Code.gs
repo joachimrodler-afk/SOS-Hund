@@ -1028,13 +1028,14 @@ var STANDARD_EINSTELLUNGEN = {
   kostenHelferMin: 2, kostenHelferMax: 4, // Prognose: Zahl der Helfer
   kostenKmSchaetzung: 30, // Prognose: einfache Strecke je Helfer in km
   kostenLink: '', // Link auf ein Dokument mit der ausführlichen Preiserklärung
+  kostenText: '', // eigener Text auf der Seite „Kosten“ (z. B. Zahlungsweise, Ermäßigungen)
   rechnungAbsender: '', // Name und Anschrift des Netzwerks (mehrzeilig)
   rechnungFuss: '', // Bankverbindung, Steuernummer, Zahlungsziel …
   rechnungMwst: 0, // Umsatzsteuer in %, 0 = ohne
 };
 var KOSTEN_ZAHLEN = ['kostenStunde', 'kostenKm', 'kostenPauschale', 'kostenStundenMin', 'kostenStundenMax', 'kostenHelferMin', 'kostenHelferMax', 'kostenKmSchaetzung', 'rechnungMwst'];
 var OEFFENTLICHE_EINSTELLUNGEN = ['netzwerkName', 'info', 'notfall', 'datenschutz', 'anonymMonate', 'meldenAktiv', 'kostenAktiv', 'kostenStunde', 'kostenKm',
-  'kostenPauschale', 'kostenStundenMin', 'kostenStundenMax', 'kostenHelferMin', 'kostenHelferMax', 'kostenKmSchaetzung', 'kostenLink'];
+  'kostenPauschale', 'kostenStundenMin', 'kostenStundenMax', 'kostenHelferMin', 'kostenHelferMax', 'kostenKmSchaetzung', 'kostenLink', 'kostenText', 'rechnungMwst'];
 
 function einstellungenLesen_() {
   var erg = JSON.parse(JSON.stringify(STANDARD_EINSTELLUNGEN));
@@ -1060,6 +1061,7 @@ function einstellungenSpeichern_(d) {
   }
   if (d.meldenAktiv !== undefined) d.meldenAktiv = d.meldenAktiv !== false;
   if (d.kostenAktiv !== undefined) d.kostenAktiv = d.kostenAktiv !== false;
+  if (d.kostenText !== undefined) d.kostenText = String(d.kostenText || '').slice(0, 4000);
   KOSTEN_ZAHLEN.forEach(function (k) { if (d[k] !== undefined) d[k] = Math.max(0, Math.round((Number(String(d[k]).replace(',', '.')) || 0) * 100) / 100); });
   if (d.kostenLink !== undefined && d.kostenLink && !/^https:\/\//.test(String(d.kostenLink))) throw fehler_('Der Link zur Preiserklärung muss mit https:// beginnen', 400);
   mitSperre_(function () {

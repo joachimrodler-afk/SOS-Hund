@@ -83,9 +83,10 @@ function Inhalt() {
           <Feld label="km einfach je Helfer"><input className="eingabe" inputMode="decimal" value={zahl(e.kostenKmSchaetzung)} onChange={(x) => setze({ kostenKmSchaetzung: x.target.value as unknown as number })} /></Feld>
         </div>
         <p className="rounded-xl bg-himmel-50 p-2 text-sm dark:bg-slate-800">Ergibt beim Melden: <b>{euro(prognose(e).von)} bis {euro(prognose(e).bis)}</b></p>
-        <Feld label="Link zur ausführlichen Preiserklärung" hilfe="z. B. ein PDF oder eine Webseite, beginnt mit https://">
-          <input className="eingabe" type="url" value={e.kostenLink ?? ''} onChange={(x) => setze({ kostenLink: x.target.value })} placeholder="https://…" />
+        <Feld label="Eigener Text auf der Seite „Kosten“" hilfe="Erscheint über den Sätzen und Beispielen, z. B. Zahlungsweise, Ermäßigungen, Hinweise für Behörden">
+          <textarea className="eingabe min-h-24 text-sm" value={e.kostenText ?? ''} onChange={(x) => setze({ kostenText: x.target.value })} maxLength={4000} />
         </Feld>
+        <a href="#/kosten" target="_blank" rel="noopener" className="inline-flex items-center gap-1 text-sm font-semibold underline">Seite „Kosten“ ansehen</a>
         <Feld label="Rechnung: Absender" hilfe="Name und Anschrift des Netzwerks, mehrzeilig">
           <textarea className="eingabe min-h-24 text-sm" value={e.rechnungAbsender ?? ''} onChange={(x) => setze({ rechnungAbsender: x.target.value })} placeholder={'SOS Hund e.V.\nMusterstraße 1\n85737 Ismaning'} />
         </Feld>

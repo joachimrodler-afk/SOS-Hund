@@ -22,3 +22,21 @@ export function prognose(e: Partial<Einstellungen>) {
 export function postenBetrag(p: { stunden: number; km: number; stauMin: number }, k: KostenSaetze) {
   return Math.round((p.stunden * k.stunde + (p.stauMin / 60) * k.stunde + p.km * k.km + k.pauschale) * 100) / 100;
 }
+
+export interface Beispiel { titel: string; helfer: number; stunden: number; kmEinfach: number; stauMin: number }
+export const BEISPIELE: Beispiel[] = [
+  { titel: 'Kleiner Einsatz', helfer: 2, stunden: 1, kmEinfach: 15, stauMin: 0 },
+  { titel: 'Typischer Einsatz', helfer: 3, stunden: 2, kmEinfach: 25, stauMin: 15 },
+  { titel: 'Aufwendiger Einsatz', helfer: 4, stunden: 2.5, kmEinfach: 30, stauMin: 20 },
+];
+
+/** Beispielrechnung mit denselben Regeln wie die Abrechnung */
+export function beispielRechnung(b: Beispiel, k: KostenSaetze) {
+  const zeit = b.helfer * b.stunden * k.stunde;
+  const stau = b.helfer * (b.stauMin / 60) * k.stunde;
+  const fahrt = b.helfer * 2 * b.kmEinfach * k.km;
+  const pauschale = b.helfer * k.pauschale;
+  const netto = Math.round((zeit + stau + fahrt + pauschale) * 100) / 100;
+  const mwst = Math.round(netto * k.mwst) / 100;
+  return { zeit, stau, fahrt, pauschale, netto, mwst, brutto: Math.round((netto + mwst) * 100) / 100 };
+}

@@ -40,6 +40,11 @@ export default function Info() {
         <Link to="/melden" className="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-sos-rot text-lg font-bold text-white shadow">
           <Icon name="pfote" /> Hund melden
         </Link>
+        {daten?.kostenAktiv !== false && (
+          <Link to="/kosten" className="karte flex min-h-12 items-center gap-2 p-3 font-semibold">
+            <Icon name="info" className="h-5 w-5 text-himmel-600" /> <span className="flex-1">Was kostet ein Einsatz?</span><Icon name="rechts" className="h-5 w-5 text-slate-400" />
+          </Link>
+        )}
         {laedt && !daten ? <Laden /> : daten && (
           <>
             <div className="karte md p-4" dangerouslySetInnerHTML={{ __html: markdown(daten.info) }} />
