@@ -129,6 +129,8 @@ var AKTIONEN = {
   standort_senden: { recht: 'helfer', fn: standortSenden_ },
   standort_beenden: { recht: 'helfer', fn: standortBeenden_ },
   standorte: { recht: 'angemeldet', fn: standorte_ },
+  fall_status: { recht: 'offen', fn: fallStatus_ },
+  status_link: { recht: 'angemeldet', fn: statusLink_ },
   anfrage_status: { recht: 'angemeldet', fn: anfrageStatus_ },
   anfrage_pruefen: { recht: 'leitung', fn: anfragePruefen_ },
   meldungen_verwerfen: { recht: 'leitung', fn: meldungenVerwerfen_ },
@@ -1285,6 +1287,7 @@ function anfrageDetail_(d, s) {
     return { id: m.id, name: m.vorname + ' ' + m.nachname, telefon: zelle_(m.telefon), rolle: m.id === a.uebernommenVon ? 'verantwortlich' : 'Helfer',
       einsatzRolle: (e.rollen || {})[m.id] || '', material: (e.material || {})[m.id] || [] };
   });
+  if (s.rolle === 'tierheim') delete o.details.statusToken;
   if (s.rolle === 'behoerde') return detailAnonym_(o, a, s);
   o.verlauf.forEach(function (v) { delete v.mitgliedId; });
   return o;
@@ -1309,6 +1312,7 @@ function anfrageSpeichern_(daten, dringlichkeit, quelle, status, s, fotos) {
   var nummer;
   // Fotos vor der Sperre hochladen (Drive ist langsam), Dateiname = interne ID
   daten.fotos = fotosSpeichern_(fotosPruefen_(fotos), id);
+  daten.statusToken = statusTokenNeu_();
   mitSperre_(function () {
     nummer = naechsteNummer_();
     zeileAnhaengen_('Anfragen', [id, nummer, region, status, dringlichkeit, quelle, txt_(jetzt_()), s ? s.mitgliedId : '',
@@ -1316,7 +1320,7 @@ function anfrageSpeichern_(daten, dringlichkeit, quelle, status, s, fotos) {
     verlauf_(id, s, quelle === 'oeffentlich' ? 'Meldung eingegangen' : 'Anfrage angelegt', status);
   });
   protokoll_(s, 'angelegt', id);
-  return { id: id, nummer: nummer, region: region };
+  return { id: id, nummer: nummer, region: region, statusToken: daten.statusToken };
 }
 
 function dringlichkeit_(v) { return DRINGLICHKEIT.indexOf(v) >= 0 ? v : 'normal'; }
@@ -1418,7 +1422,7 @@ function melden_(d) {
   var erg = anfrageSpeichern_(daten, dringlichkeit_(d.dringlichkeit), 'oeffentlich', 'ungeprueft', null, d.fotos);
   meldeAufgabeVerbrauchen_(d.aufgabe);
   meldungPushAnLeitung_(erg, daten);
-  return { nummer: erg.nummer };
+  return { nummer: erg.nummer, statusToken: erg.statusToken };
 }
 
 /**
@@ -1613,7 +1617,7 @@ function anfrageHelfen_(d, s) {
 //   material:    { mitgliedId: [{ name, anzahl }] } – jeder Helfer trägt sein Material ein
 //   kontakte:    [{ funktion, name, telefon }] – wichtige Ansprechpartner (Veterinäramt, Tierheim, Polizei …)
 //   besprechung: { punkt: true|false …, abbruch: 'Amsel', ziel: '…' }
-var ZUSATZ_DATEN = ['einsatz', 'transport', 'kosten'];
+var ZUSATZ_DATEN = ['einsatz', 'transport', 'kosten', 'statusToken'];
 var EINSATZ_ROLLEN = ['P1', 'P2', 'P3', 'P4', 'P5'];
 var AMPEL_BEREICHE = ['hund', 'mensch', 'umgebung', 'tueren'];
 var AMPEL_FARBEN = ['rot', 'gelb', 'gruen'];
@@ -1902,6 +1906,65 @@ function standorteAufraeumen_() {
       return !a || STANDORT_AKTIV.indexOf(a.status) < 0 || !imTeam_(a, r.mitgliedId) || !(new Date(zelle_(r.zeit)).getTime() > grenze);
     });
   });
+}
+
+// ---------------------------------------------------------------------
+// Stand der Bearbeitung für den Auftraggeber: persönlicher Link mit geheimem Schlüssel, ohne Konto.
+// Zeigt Status, Verlauf (ohne Namen und Notizen), Kostenschätzung und Rechnung – Helfer bleiben anonym.
+// ---------------------------------------------------------------------
+var STATUS_TEXT_AUFTRAGGEBER = {
+  ungeprueft: 'Meldung eingegangen – wird geprüft',
+  offen: 'Geprüft – Helfer in der Nähe sind informiert',
+  uebernommen: 'Ein Einsatz-Team hat den Fall übernommen',
+  vor_ort: 'Das Einsatz-Team ist vor Ort',
+  gesichert: 'Der Hund ist gesichert',
+  abgeschlossen: 'Einsatz abgeschlossen',
+  abgebrochen: 'Einsatz abgebrochen',
+  verworfen: 'Meldung geprüft – sie wird nicht weiterverfolgt',
+};
+
+function statusTokenNeu_() { return (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '').slice(0, 32); }
+
+function fallStatus_(d) {
+  var token = String(d.token || '');
+  if (!/^[0-9a-f]{32}$/.test(token)) throw fehler_('Dieser Link ist ungültig', 404);
+  var a = zeilen_('Anfragen').filter(function (x) { return String(x.json).indexOf(token) >= 0 && details_(x).statusToken === token; })[0];
+  if (!a) throw fehler_('Zu diesem Link gibt es keine Meldung (mehr)', 404);
+  var j = details_(a), ad = j.adresse || {};
+  var verlauf = zeilen_('Verlauf').filter(function (v) { return v.anfrageId === a.id && v.status; })
+    .sort(function (x, y) { return String(zelle_(x.zeit)).localeCompare(String(zelle_(y.zeit))); })
+    .map(function (v) { return { zeit: zelle_(v.zeit), status: v.status, text: STATUS_TEXT_AUFTRAGGEBER[v.status] || STATUS_NAME[v.status] || v.status }; })
+    .filter(function (v, i, l) { return i === 0 || v.status !== l[i - 1].status; });
+  var ab = j.kosten && j.kosten.abrechnung;
+  var rollen = (j.einsatz || {}).rollen || {};
+  var anonym = String(a.anonymisiert) === 'true';
+  return {
+    nummer: a.nummer, status: a.status, statusText: STATUS_TEXT_AUFTRAGGEBER[a.status] || STATUS_NAME[a.status], erstellt: zelle_(a.erstellt),
+    ende: STATUS_ENDE.indexOf(a.status) >= 0, anonymisiert: anonym,
+    beschreibung: anonym ? '' : String(j.beschreibung || '').slice(0, 300), ort: [ad.plz, ad.ort].filter(Boolean).join(' '),
+    verlauf: verlauf,
+    kosten: j.kosten ? { prognose: j.kosten.prognose || null, akzeptiert: !!j.kosten.akzeptiert } : null,
+    rechnung: ab ? {
+      nummer: ab.nummer, datum: ab.datum, netto: ab.netto, mwst: ab.mwst, brutto: ab.brutto, saetze: ab.saetze, notiz: ab.notiz,
+      absender: ab.absender, fuss: ab.fuss, netzwerk: ab.netzwerk,
+      empfaenger: anonym ? {} : { name: (j.auftraggeber || {}).name || '', organisation: (j.auftraggeber || {}).organisation || '' },
+      posten: ab.posten.map(function (p, i) { return { name: rollen[p.id] || 'Einsatzkraft ' + (i + 1), stunden: p.stunden, km: p.km, stauMin: p.stauMin, betrag: p.betrag }; }),
+    } : null,
+  };
+}
+
+/** Link für den Auftraggeber anzeigen (Team, Regionalleitung); ältere Fälle bekommen ihn hier nachträglich */
+function statusLink_(d, s) {
+  var a = anfrageHolen_(d.id);
+  if (!darfBearbeiten_(a, s) || s.rolle === 'tierheim') throw fehler_('Keine Berechtigung', 403);
+  var token = details_(a).statusToken;
+  if (!token) {
+    token = statusTokenNeu_();
+    mitSperre_(function () {
+      aktualisiereZeile_('Anfragen', 'id', a.id, function (r) { var j = details_(r); if (!j.statusToken) j.statusToken = token; else token = j.statusToken; r.json = JSON.stringify(j); return r; });
+    });
+  }
+  return { token: token };
 }
 
 /** Weitere Fotos nachreichen, z. B. eine Skizze oder ein Foto als Lageplan (Team und Regionalleitung) */

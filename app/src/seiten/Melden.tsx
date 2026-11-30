@@ -4,6 +4,9 @@ import { AnfrageFormular, LEERE_ANFRAGE, type FormularErgebnis } from '../compon
 import { Hinweis, Seite, useLaden } from '../components/ui';
 import { api } from '../lib/api';
 import { markdown } from '../lib/helfer';
+import { eigeneMeldungMerken } from '../lib/statuslink';
+import { StatusLinkBox } from '../components/StatusLink';
+import { Icon } from '../components/Icon';
 import { aufgabeStarten, type GeloesteAufgabe } from '../lib/aufgabe';
 import type { Einstellungen } from '../lib/model';
 import { useSitzung } from '../lib/sitzung';
@@ -12,6 +15,7 @@ import { useSitzung } from '../lib/sitzung';
 export default function Melden() {
   const s = useSitzung();
   const [nummer, setNummer] = useState('');
+  const [token, setToken] = useState('');
   const einst = useLaden(() => api<Einstellungen>('einstellungen'));
   // Sicherheitsprüfung startet beim Öffnen und läuft im Hintergrund
   const aufgabe = useRef<Promise<GeloesteAufgabe> | null>(null);
@@ -24,7 +28,8 @@ export default function Melden() {
     if (!aufgabe.current) aufgabe.current = aufgabeStarten();
     const geloest = await aufgabe.current;
     try {
-      const r = await api<{ nummer?: string }>('melden', { ...d, aufgabe: geloest });
+      const r = await api<{ nummer?: string; statusToken?: string }>('melden', { ...d, aufgabe: geloest });
+      if (r.statusToken) { setToken(r.statusToken); eigeneMeldungMerken({ token: r.statusToken, nummer: r.nummer ?? '', zeit: new Date().toISOString() }); }
       setNummer(r.nummer ?? ' ');
       window.scrollTo(0, 0);
     } catch (err) {
@@ -42,6 +47,14 @@ export default function Melden() {
             Ihre Meldung ist eingegangen{nummer ? <> (Nummer <b>{nummer}</b>)</> : ''}. Die Regionalleitung prüft sie und informiert die Helfer in der Nähe.
             Wir melden uns bei Ihnen unter der angegebenen Telefonnummer.
           </Hinweis>
+          {token && (
+            <div className="karte space-y-2 p-4">
+              <h2 className="flex items-center gap-2 font-bold"><Icon name="liste" className="h-5 w-5 text-himmel-600" /> Stand Ihrer Meldung</h2>
+              <p className="text-sm">Unter diesem persönlichen Link sehen Sie jederzeit, wie weit die Bearbeitung ist. Bitte speichern oder an sich selbst schicken – wer den Link hat, sieht den Stand.</p>
+              <StatusLinkBox token={token} nummer={nummer} />
+              <Link to={`/stand/${token}`} className="block text-center text-sm font-semibold text-himmel-700 underline dark:text-himmel-300">Stand jetzt ansehen</Link>
+            </div>
+          )}
           <Hinweis art="warnung">Bitte halten Sie Abstand zum Hund und versuchen Sie nicht, ihn selbst einzufangen. Bei Gefahr für Menschen: <a className="font-bold underline" href="tel:112">112</a>.</Hinweis>
           <Link to="/" className="block text-center font-semibold text-himmel-700 underline dark:text-himmel-300">Zur Startseite</Link>
         </div>

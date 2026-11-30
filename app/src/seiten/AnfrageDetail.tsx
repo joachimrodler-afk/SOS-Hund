@@ -15,6 +15,7 @@ import type { EinsatzRolle } from '../lib/einsatz';
 import { KostenAbschnitt } from '../components/Kosten';
 import { StandortKarte } from '../components/StandortKarte';
 import { standortAbgleichen } from '../lib/standort';
+import { StatusLinkBox } from '../components/StatusLink';
 
 const Karte = lazy(() => import('../components/Karte'));
 
@@ -255,6 +256,7 @@ function Inhalt({ id }: { id: string }) {
             </ul>
           </>
         )}
+        {a.rechte.bearbeiten && s.rolle !== 'behoerde' && s.rolle !== 'tierheim' && !a.anonymisiert && <LinkFuerAuftraggeber a={a} />}
       </section>
 
       {/* Verlauf */}
@@ -287,5 +289,32 @@ export default function AnfrageDetail() {
     <Seite titel="Anfrage">
       <NurAngemeldet><Inhalt id={id} /></NurAngemeldet>
     </Seite>
+  );
+}
+
+/** Persönlicher Link für den Auftraggeber: zeigt ihm den Stand ohne Konto (Helfer bleiben anonym) */
+function LinkFuerAuftraggeber({ a }: { a: Detail }) {
+  const [token, setToken] = useState((a.details as { statusToken?: string }).statusToken ?? '');
+  const [offen, setOffen] = useState(false);
+  const [laedt, setLaedt] = useState(false);
+  const [fehler, setFehler] = useState('');
+  async function zeigen() {
+    setOffen(true);
+    if (token) return;
+    setLaedt(true); setFehler('');
+    try { setToken((await api<{ token: string }>('status_link', { id: a.id })).token); } catch (e) { setFehler((e as Error).message); } finally { setLaedt(false); }
+  }
+  return (
+    <div className="mt-3 border-t border-himmel-100 pt-3 dark:border-slate-700">
+      {!offen ? (
+        <Knopf art="leise" className="w-full" onClick={zeigen}><Icon name="liste" className="h-5 w-5" /> Link „Stand der Meldung“ für den Auftraggeber</Knopf>
+      ) : (
+        <div className="space-y-2">
+          <p className="text-sm text-slate-500">Mit diesem Link sieht der Auftraggeber Status, Verlauf und Rechnung – ohne Namen der Helfer und ohne Notizen. Zum Beispiel per SMS oder Messenger schicken.</p>
+          {fehler && <Hinweis art="fehler">{fehler}</Hinweis>}
+          {laedt ? <Laden /> : token && <StatusLinkBox token={token} nummer={a.nummer} fuerAuftraggeber />}
+        </div>
+      )}
+    </div>
   );
 }

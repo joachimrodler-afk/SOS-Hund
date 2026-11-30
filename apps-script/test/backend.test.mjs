@@ -544,4 +544,28 @@ const mitChip = ok(aufruf('anfrage_anlegen', { ...anfrage, hund: { ...anfrage.hu
   assert.equal(intern.zeilen_('Standorte').filter((r) => r.anfrageId === sA.id).length, 0, 'beim Abschluss gelöscht');
 }
 
+// Stand der Bearbeitung für den Auftraggeber über den persönlichen Link
+{
+  const m = ok(melden({ ...anfrage, beschreibung: 'Status-Link-Test', datenschutz: true, auftraggeber: { name: 'Petra Privat', telefon: '0160 7770001', email: 'p@example.org' } }));
+  assert.match(m.statusToken, /^[0-9a-f]{32}$/);
+  nein(aufruf('fall_status', { token: 'x' }), 'ungültig');
+  nein(aufruf('fall_status', { token: '0'.repeat(32) }), 'unbekannt');
+  let st = ok(aufruf('fall_status', { token: m.statusToken }));
+  assert.equal(st.nummer, m.nummer); assert.equal(st.status, 'ungeprueft'); assert.equal(st.verlauf.length, 1);
+  const id = ok(aufruf('anfragen_liste', {}, rita.token)).find((x) => x.nummer === m.nummer).id;
+  ok(aufruf('anfrage_pruefen', { id, freigeben: true }, rita.token));
+  ok(aufruf('anfrage_uebernehmen', { id, rolle: 'P1', notiz: 'geheime Notiz' }, max.token));
+  ok(aufruf('anfrage_status', { id, status: 'gesichert' }, max.token));
+  ok(aufruf('kosten_abrechnen', { id, helfer: [{ id: max.mitgliedId, name: 'Max Muster', stunden: 1, km: 10 }] }, max.token));
+  st = ok(aufruf('fall_status', { token: m.statusToken }));
+  assert.deepEqual(st.verlauf.map((v) => v.status), ['ungeprueft', 'offen', 'uebernommen', 'gesichert']);
+  const text = JSON.stringify(st);
+  assert.ok(!text.includes('Max') && !text.includes('geheime Notiz'), 'keine Namen, keine Notizen');
+  assert.equal(st.rechnung.posten[0].name, 'P1'); assert.ok(st.rechnung.brutto > 0);
+  ok(aufruf('anfrage_bearbeiten', { ...anfrage, id }, rita.token));
+  assert.equal(ok(aufruf('fall_status', { token: m.statusToken })).nummer, m.nummer, 'Link bleibt nach Bearbeiten gültig');
+  assert.equal(ok(aufruf('status_link', { id }, max.token)).token, m.statusToken);
+  nein(aufruf('status_link', { id }, eva.token), 'fremde nicht');
+}
+
 console.log('Backend-Ablauftest: alles ok');

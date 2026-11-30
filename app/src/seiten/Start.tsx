@@ -10,6 +10,7 @@ import { ROLLEN_NAME, istHelfer, istLeitung, type AnfrageKurz, type StartDaten }
 import { useSitzung } from '../lib/sitzung';
 import { pushAuffrischen } from '../lib/push';
 import { TierheimPflege } from '../components/Tierheime';
+import { eigeneMeldungen } from '../lib/statuslink';
 
 function Kachel({ zu, zahl, text, rot }: { zu: string; zahl: number; text: string; rot?: boolean }) {
   return (
@@ -132,6 +133,16 @@ function Oeffentlich({ d }: { d: StartDaten | null }) {
                 <Link to="/einladung" className="karte flex min-h-12 items-center justify-center gap-2 p-2 font-semibold"><Icon name="einladung" className="h-5 w-5" /> Zugang mit Code</Link>
               </div>
               <p className="text-slate-500">Noch keinen Zugang? Die Regionalleitung legt ihn an. Im Notfall können Sie auch ohne Zugang <Link to="/melden" className="font-semibold underline">als Privatperson melden</Link>.</p>
+            </div>
+          )}
+          {eigeneMeldungen().length > 0 && (
+            <div className="space-y-1">
+              <p className="text-sm font-semibold">Ihre Meldungen auf diesem Gerät</p>
+              {eigeneMeldungen().map((m) => (
+                <Link key={m.token} to={`/stand/${m.token}`} className="karte flex min-h-12 items-center gap-2 p-3 text-sm font-semibold">
+                  <Icon name="liste" className="h-5 w-5 text-himmel-600" /><span className="flex-1">Stand der Meldung {m.nummer}</span><Icon name="rechts" className="h-5 w-5 text-slate-400" />
+                </Link>
+              ))}
             </div>
           )}
           <p className="rounded-xl bg-sonne-hell p-3 text-sm text-amber-950">
