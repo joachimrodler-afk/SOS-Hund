@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Feld, Hinweis, Knopf, Seite } from '../components/ui';
+import { RegionenWahl } from '../components/RegionenWahl';
 import { api } from '../lib/api';
-import { klassen } from '../lib/helfer';
 import { ROLLEN_NAME, type Rolle } from '../lib/model';
 import { useRegionen } from '../lib/regionen';
 
@@ -89,17 +89,7 @@ export default function Einladung() {
             {e.rolle === 'tierheim' && feld('organisation', 'Name des Tierheims *', { required: true, maxLength: 80, placeholder: 'z. B. Tierheim München-Riem' })}
             {e.rolle === 'mitglied' && (
               <Feld label="In welchen Regionen kannst du helfen?">
-                <div className="flex flex-wrap gap-2">
-                  {alle.map((r) => {
-                    const an = regionen.includes(r.id);
-                    return (
-                      <button type="button" key={r.id} aria-pressed={an} onClick={() => setRegionen(an ? regionen.filter((x) => x !== r.id) : [...regionen, r.id])}
-                        className={klassen('min-h-10 rounded-full px-3 text-sm font-semibold ring-1', an ? 'bg-himmel-700 text-white ring-himmel-700' : 'ring-himmel-300')}>
-                        {r.name}
-                      </button>
-                    );
-                  })}
-                </div>
+                <RegionenWahl alle={alle} wert={regionen} onChange={setRegionen} />
               </Feld>
             )}
             {e.rolle === 'mitglied' && feld('nachricht', 'Erfahrung / Ausstattung (optional)', { maxLength: 300, placeholder: 'z. B. Hundetrainerin, Transportbox vorhanden' })}

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { NurAngemeldet } from '../../components/Anmelden';
+import { RegionenWahl } from '../../components/RegionenWahl';
 import { TelLink } from '../../components/Anfrage';
 import { Icon } from '../../components/Icon';
 import { Fehler, Feld, Hinweis, Knopf, Laden, Seite, useLaden } from '../../components/ui';
@@ -78,16 +79,7 @@ function Eintrag({ m, neu, onPin, ziel = false }: { m: Mitglied; neu: () => void
                 </Feld>
               )}
               <Feld label="Regionen">
-                <div className="flex flex-wrap gap-2">
-                  {waehlbar.map((r) => {
-                    const an = m.regionen.includes(r.id);
-                    return (
-                      <button type="button" key={r.id} disabled={arbeitet} aria-pressed={an}
-                        onClick={() => aendern({ regionen: an ? m.regionen.filter((x) => x !== r.id) : [...m.regionen, r.id] })}
-                        className={klassen('min-h-9 rounded-full px-3 text-xs font-semibold ring-1', an ? 'bg-himmel-700 text-white ring-himmel-700' : 'bg-white ring-himmel-300 dark:bg-slate-900')}>{r.name}</button>
-                    );
-                  })}
-                </div>
+                <RegionenWahl alle={waehlbar} wert={m.regionen} gesperrt={arbeitet} klein onChange={(neu) => aendern({ regionen: neu })} />
               </Feld>
               {fehler && <Hinweis art="fehler">{fehler}</Hinweis>}
               <div className="flex flex-wrap gap-2">
@@ -131,13 +123,7 @@ function Anlegen({ fertig }: { fertig: (p: { name: string; pin: string; telefon:
         {(d.rolle === 'behoerde' || d.rolle === 'tierheim') && <Feld label={d.rolle === 'tierheim' ? 'Name des Tierheims' : 'Behörde'}><input className="eingabe" value={d.organisation} onChange={(e) => setD({ ...d, organisation: e.target.value })} /></Feld>}
       </div>
       <Feld label="Regionen">
-        <div className="flex flex-wrap gap-2">
-          {alle.map((r) => {
-            const an = d.regionen.includes(r.id);
-            return <button type="button" key={r.id} onClick={() => setD({ ...d, regionen: an ? d.regionen.filter((x) => x !== r.id) : [...d.regionen, r.id] })}
-              className={klassen('min-h-9 rounded-full px-3 text-xs font-semibold ring-1', an ? 'bg-himmel-700 text-white ring-himmel-700' : 'ring-himmel-300')}>{r.name}</button>;
-          })}
-        </div>
+        <RegionenWahl alle={alle} wert={d.regionen} klein onChange={(neu) => setD({ ...d, regionen: neu })} />
       </Feld>
       {fehler && <Hinweis art="fehler">{fehler}</Hinweis>}
       <div className="flex gap-2">

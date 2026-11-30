@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { LoginFormular } from '../components/Anmelden';
+import { RegionenWahl } from '../components/RegionenWahl';
 import { Icon } from '../components/Icon';
 import { Feld, Fehler, Hinweis, Knopf, Laden, Schalter, Seite, useLaden } from '../components/ui';
 import { istDemo } from '../config';
@@ -9,7 +10,7 @@ import { ROLLEN_NAME, istHelfer, istLeitung, type Mitglied, type PushEinstellung
 import { AusruestungAuswahl } from '../components/Ausruestung';
 import { EQUIPMENT_HANDOUT } from '../lib/einsatz';
 import { standortAutoAusschalten, standortAutoEinschalten, standortErlaubnis, useStandortAuto } from '../lib/standort';
-import { regionenNamen, useRegionen } from '../lib/regionen';
+import { useRegionen } from '../lib/regionen';
 import { erlaubnisHilfe, pushAuffrischen, pushAusschalten, pushEinschalten, pushEinstellungenSpeichern, pushErlaubnis, pushMoeglich, pushStatus, pushTesten, STANDARD_PUSH } from '../lib/push';
 import { useSitzung } from '../lib/sitzung';
 
@@ -213,19 +214,7 @@ function ProfilBereich() {
             <Schalter an={m.verfuegbar} onChange={(v) => setze({ verfuegbar: v })} label="Einsatzbereit" text="Aus = keine Push-Nachrichten zu neuen Anfragen" />
           </div>
           <Feld label={s.rolle === 'mitglied' ? 'Meine Regionen' : 'Meine Regionen (vergibt der Admin)'}>
-            {s.rolle === 'mitglied' ? (
-              <div className="flex flex-wrap gap-2">
-                {alle.map((r) => {
-                  const an = m.regionen.includes(r.id);
-                  return (
-                    <button type="button" key={r.id} aria-pressed={an} onClick={() => setze({ regionen: an ? m.regionen.filter((x) => x !== r.id) : [...m.regionen, r.id] })}
-                      className={klassen('min-h-10 rounded-full px-3 text-sm font-semibold ring-1', an ? 'bg-himmel-700 text-white ring-himmel-700' : 'ring-himmel-300')}>
-                      {r.name}
-                    </button>
-                  );
-                })}
-              </div>
-            ) : <p className="text-sm">{regionenNamen(m.regionen, alle) || '–'}</p>}
+            <RegionenWahl alle={alle} wert={m.regionen} gesperrt={s.rolle !== 'mitglied'} onChange={(neu) => setze({ regionen: neu })} />
           </Feld>
           <label className="flex min-h-10 items-center gap-2 text-sm">
             <input type="checkbox" className="h-5 w-5" checked={!!m.profil.fahrzeug} onChange={(e) => profil('fahrzeug', e.target.checked)} /> Fahrzeug für Hundetransport

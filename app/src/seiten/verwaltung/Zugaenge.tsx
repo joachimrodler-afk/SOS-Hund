@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { NurAngemeldet } from '../../components/Anmelden';
+import { RegionenWahl } from '../../components/RegionenWahl';
 import { Icon } from '../../components/Icon';
 import { Fehler, Feld, Hinweis, Knopf, Laden, Leer, Seite, useLaden } from '../../components/ui';
 import { api } from '../../lib/api';
@@ -147,15 +148,7 @@ function Einladungen() {
             </div>
           </Feld>
           <Feld label="Regionen" hilfe={rolle === 'mitglied' ? 'Vorauswahl – Mitglieder können ihre Regionen bei der Registrierung ändern' : undefined}>
-            <div className="flex flex-wrap gap-2">
-              {waehlbar.map((r) => {
-                const an = regionen.includes(r.id);
-                return (
-                  <button type="button" key={r.id} aria-pressed={an} onClick={() => setRegionen(an ? regionen.filter((x) => x !== r.id) : [...regionen, r.id])}
-                    className={klassen('min-h-10 rounded-full px-3 text-sm font-semibold ring-1', an ? 'bg-himmel-700 text-white ring-himmel-700' : 'ring-himmel-300')}>{r.name}</button>
-                );
-              })}
-            </div>
+            <RegionenWahl alle={waehlbar} wert={regionen} onChange={setRegionen} />
           </Feld>
           <div className="grid grid-cols-[1fr_7rem] gap-3">
             <Feld label="Notiz (für dich)"><input className="eingabe" value={notiz} maxLength={100} onChange={(e) => setNotiz(e.target.value)} placeholder="z. B. Name der Person" /></Feld>
