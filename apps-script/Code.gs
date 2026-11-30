@@ -1709,6 +1709,7 @@ function anfrageUebernehmen_(d, s) {
       r.uebernommenName = s.name;
       r.uebernommenAm = txt_(jetzt_());
       r.helfer = JSON.stringify(helferListe_(r).filter(function (h) { return h.id !== s.mitgliedId; }));
+      if (einsatzRolleGueltig_(d.rolle)) rollenReihenfolgePruefen_(r, s.mitgliedId, d.rolle);
       rolleSetzen_(r, s.mitgliedId, d.rolle);
       materialSetzen_(r, s.mitgliedId, d.material);
       r.geaendert = txt_(jetzt_());
@@ -1763,7 +1764,10 @@ function anfrageHelfen_(d, s) {
     }
     aktualisiereZeile_('Anfragen', 'id', a.id, function (r) {
       r.helfer = JSON.stringify(liste);
-      if (d.dabei !== false) { rolleSetzen_(r, s.mitgliedId, d.rolle); materialSetzen_(r, s.mitgliedId, d.material); }
+      if (d.dabei !== false) {
+        if (einsatzRolleGueltig_(d.rolle)) rollenReihenfolgePruefen_(r, s.mitgliedId, d.rolle);
+        rolleSetzen_(r, s.mitgliedId, d.rolle); materialSetzen_(r, s.mitgliedId, d.material);
+      }
       r.geaendert = txt_(jetzt_());
       return r;
     });
@@ -1808,6 +1812,23 @@ function ampelGesamt_(amp) {
 
 function einsatzRolleGueltig_(r) { return EINSATZ_ROLLEN.indexOf(r) >= 0; }
 
+/** Rollen werden der Reihe nach vergeben: P2 erst, wenn P1 vergeben ist, P3 erst nach P1 und P2 usw.
+ *  Gilt beim Übernehmen, Mithelfen und Rolle ändern. Zählt nur die Rollen der anderen im aktuellen Team. */
+function rollenFehlen_(r, mitgliedId, rolle) {
+  var k = EINSATZ_ROLLEN.indexOf(rolle);
+  if (k <= 0) return [];
+  var rollen = (details_(r).einsatz || {}).rollen || {};
+  var team = [r.uebernommenVon].concat(helferListe_(r).map(function (h) { return h.id; })).filter(function (id) { return id && id !== mitgliedId; });
+  var vergeben = team.map(function (id) { return rollen[id]; });
+  return EINSATZ_ROLLEN.slice(0, k).filter(function (x) { return vergeben.indexOf(x) < 0; });
+}
+function rollenReihenfolgePruefen_(r, mitgliedId, rolle) {
+  var fehlt = rollenFehlen_(r, mitgliedId, rolle);
+  if (!fehlt.length) return;
+  var liste = fehlt.length === 1 ? fehlt[0] : fehlt.slice(0, -1).join(', ') + ' und ' + fehlt[fehlt.length - 1];
+  throw fehler_('Zuerst ' + (fehlt.length === 1 ? 'muss ' : 'müssen ') + liste + ' vergeben werden – die Rollen werden der Reihe nach besetzt', 409);
+}
+
 /** Rolle P1–P5 eines Mitglieds in der Zeile setzen (r = Zeile der Anfrage) */
 function rolleSetzen_(r, mitgliedId, rolle) {
   if (!einsatzRolleGueltig_(rolle)) return;
@@ -1850,6 +1871,7 @@ function einsatzSpeichern_(d, s) {
       if (d.rolle !== undefined) {
         if (!team) throw fehler_('Eine Rolle wählen kann nur, wer im Einsatz-Team ist', 403);
         if (!einsatzRolleGueltig_(d.rolle)) throw fehler_('Unbekannte Rolle', 400);
+        rollenReihenfolgePruefen_(r, s.mitgliedId, d.rolle);
         e.rollen = e.rollen || {};
         e.rollen[s.mitgliedId] = d.rolle;
       }

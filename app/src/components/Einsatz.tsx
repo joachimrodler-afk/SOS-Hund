@@ -21,10 +21,33 @@ export function RolleMarke({ rolle, klein }: { rolle?: string; klein?: boolean }
 }
 
 /** Auswahl der Rolle P1–P5 beim Übernehmen oder Mithelfen */
-export function RolleWahl({ titel, text, belegt, onWahl, onAbbrechen }: {
+/** Rollen der anderen im Team (für die Reihenfolge P1 → P5) */
+export function andereRollen(a: AnfrageDetail, ichId: string): EinsatzRolle[] {
+  return a.team.filter((t) => t.id !== ichId && t.einsatzRolle).map((t) => t.einsatzRolle as EinsatzRolle);
+}
+
+/** Welche Rollen müssen vor dieser noch vergeben werden? (P2 erst nach P1, P3 erst nach P1 und P2 …) */
+export function fehlendeVorRolle(rolle: EinsatzRolle, vergeben: EinsatzRolle[]): EinsatzRolle[] {
+  const k = ROLLEN.findIndex((r) => r.id === rolle);
+  return ROLLEN.slice(0, Math.max(0, k)).map((r) => r.id).filter((id) => !vergeben.includes(id));
+}
+
+export function RolleWahl({ titel, text, belegt, vergeben, onWahl, onAbbrechen }: {
   titel: string; text: string; belegt: Partial<Record<EinsatzRolle, string[]>>;
+  /** Rollen der anderen im Team – bestimmt, welche Rolle als nächste frei ist */
+  vergeben: EinsatzRolle[];
   onWahl: (r: EinsatzRolle) => void; onAbbrechen: () => void;
 }) {
+  const [meldung, setMeldung] = useState('');
+  function waehlen(r: EinsatzRolle) {
+    const fehlt = fehlendeVorRolle(r, vergeben);
+    if (fehlt.length) {
+      const liste = fehlt.length === 1 ? fehlt[0] : `${fehlt.slice(0, -1).join(', ')} und ${fehlt[fehlt.length - 1]}`;
+      setMeldung(`${r} ist noch nicht möglich: Zuerst ${fehlt.length === 1 ? 'muss' : 'müssen'} ${liste} vergeben werden. Die Rollen werden der Reihe nach besetzt.`);
+      return;
+    }
+    onWahl(r);
+  }
   return createPortal(
     <div className="fixed inset-0 z-[2000] flex items-end justify-center bg-black/50 p-3 sm:items-center" role="dialog" aria-modal="true" aria-label={titel} onClick={onAbbrechen}>
       <div className="karte max-h-[90vh] w-full max-w-md space-y-3 overflow-y-auto p-4" onClick={(e) => e.stopPropagation()}>
@@ -32,8 +55,9 @@ export function RolleWahl({ titel, text, belegt, onWahl, onAbbrechen }: {
         <p className="text-sm text-slate-500">{text}</p>
         <div className="space-y-2">
           {ROLLEN.map((r) => (
-            <button key={r.id} type="button" onClick={() => onWahl(r.id)}
-              className="flex w-full items-start gap-3 rounded-xl p-3 text-left ring-1 ring-himmel-200 hover:bg-himmel-50 dark:ring-slate-600 dark:hover:bg-slate-800">
+            <button key={r.id} type="button" onClick={() => waehlen(r.id)} aria-disabled={fehlendeVorRolle(r.id, vergeben).length > 0}
+              className={klassen('flex w-full items-start gap-3 rounded-xl p-3 text-left ring-1 ring-himmel-200 hover:bg-himmel-50 dark:ring-slate-600 dark:hover:bg-slate-800',
+                fehlendeVorRolle(r.id, vergeben).length > 0 && 'opacity-50')}>
               <RolleMarke rolle={r.id} />
               <span className="flex-1">
                 <span className="block font-bold">{r.titel}</span>
@@ -43,6 +67,7 @@ export function RolleWahl({ titel, text, belegt, onWahl, onAbbrechen }: {
             </button>
           ))}
         </div>
+        {meldung && <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-900 ring-1 ring-amber-300 dark:bg-amber-900/40 dark:text-amber-100">{meldung}</p>}
         <Knopf art="leise" className="w-full" onClick={onAbbrechen}>Abbrechen</Knopf>
       </div>
     </div>,
@@ -280,7 +305,7 @@ export function EinsatzPlanung({ a, setA }: { a: AnfrageDetail; setA: (a: Anfrag
       </Abschnitt>
 
       {rolleOffen && (
-        <RolleWahl titel="Deine Rolle im Einsatz" text="Welche Aufgabe übernimmst du?" belegt={belegteRollen(a)} onAbbrechen={() => setRolleOffen(false)}
+        <RolleWahl titel="Deine Rolle im Einsatz" text="Welche Aufgabe übernimmst du?" belegt={belegteRollen(a)} vergeben={andereRollen(a, s.mitgliedId)} onAbbrechen={() => setRolleOffen(false)}
           onWahl={async (r) => { setRolleOffen(false); await speichern('rolle', { rolle: r }); }} />
       )}
     </section>

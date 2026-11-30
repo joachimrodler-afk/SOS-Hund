@@ -158,8 +158,10 @@ dürfen, jeder Abruf ins Zugriffsprotokoll, bei der Anonymisierung in den Papier
   die Ampel schon vor dem Übernehmen; das Team kann sie im Einsatz anpassen. Link zum Dokument
   „Ampelsystem und Planung“ (Einstellung `ampelLink`).
 - **Rollen:** Beim Übernehmen und beim Mithelfen wählt jeder seine Rolle: P1 am Hund, P2 Zureicher,
-  P3 Bindeglied (Kontakt zum Halter), P4 Behörden, P5 Reserve. Rolle im Fall änderbar, farbige Marke
-  beim Namen.
+  P3 Bindeglied (Kontakt zum Halter), P4 Behörden, P5 Reserve. Die Rollen werden **der Reihe nach**
+  besetzt: P2 erst, wenn P1 vergeben ist, P3 erst nach P1 und P2 usw. (im Backend geprüft; nicht
+  zulässige Rollen erscheinen blass, ein Tipp darauf zeigt „Zuerst muss … vergeben werden“). Rolle im
+  Fall änderbar, ohne dass eine Lücke entsteht; farbige Marke beim Namen.
 - **Equipment:** Nach der Rolle wählt der Helfer aus seiner eigenen Ausrüstung (Mein Konto), was er
   mitbringt, plus Freitext. Liste wie im Handout: Moxon, Cat Grabber, Polizeischild, Handschuhe,
   Sicherheitsschuhe, Vollschutzanzug, Helm, Kabelbinder, Abwehrspray, Maulkörbe, Schlingstange,

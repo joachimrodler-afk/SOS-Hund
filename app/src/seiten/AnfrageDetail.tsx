@@ -10,7 +10,7 @@ import { klassen, vorZeit } from '../lib/helfer';
 import { istLeitung, STATUS_NAME, type Adresse, type AnfrageDetail as Detail, type Auftraggeber, type Hund, type Status } from '../lib/model';
 import { useSitzung } from '../lib/sitzung';
 import { chipFormat, chipPruefen } from '../lib/chip';
-import { AmpelAnzeige, AmpelFelder, EinsatzPlanung, EquipmentWahl, RolleMarke, RolleWahl, ampelVollstaendig, belegteRollen, leereAmpel, type AmpelWerte } from '../components/Einsatz';
+import { AmpelAnzeige, AmpelFelder, EinsatzPlanung, EquipmentWahl, RolleMarke, RolleWahl, ampelVollstaendig, andereRollen, belegteRollen, leereAmpel, type AmpelWerte } from '../components/Einsatz';
 import type { EinsatzRolle } from '../lib/einsatz';
 import { KostenAbschnitt, KostenAngabeKarte } from '../components/Kosten';
 import { StandortKarte } from '../components/StandortKarte';
@@ -228,7 +228,7 @@ function Inhalt({ id }: { id: string }) {
       {rolleFuer && !rolleGewaehlt && (
         <RolleWahl titel={rolleFuer === 'uebernehmen' ? 'Ich übernehme – als …' : 'Ich helfe mit – als …'}
           text={rolleFuer === 'uebernehmen' ? 'Du übernimmst die Verantwortung für diese Anfrage. Welche Rolle hast du im Einsatz?' : 'Welche Rolle übernimmst du im Einsatz?'}
-          belegt={belegteRollen(a)} onAbbrechen={() => setRolleFuer(null)}
+          belegt={belegteRollen(a)} vergeben={andereRollen(a, s.mitgliedId)} onAbbrechen={() => setRolleFuer(null)}
           onWahl={(r: EinsatzRolle) => setRolleGewaehlt(r)} />
       )}
       {rolleFuer && rolleGewaehlt && (

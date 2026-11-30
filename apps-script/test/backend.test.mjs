@@ -503,7 +503,21 @@ const mitChip = behoerdeAnlegen({ ...anfrage, hund: { ...anfrage.hund, chip: '27
   nein(aufruf('anfrage_detail', { id: b1.id }, vet.token), 'andere Behörde sieht den Fall nicht');
   ok(aufruf('anfrage_uebernehmen', { id: b1.id, rolle: 'P1' }, max.token));
   const tom2 = neu('mitglied', [muc], 'Paul', 'Vier');
+  const zwei = neu('mitglied', [muc], 'Zora', 'Zwei'), drei = neu('mitglied', [muc], 'Dirk', 'Drei');
+  // Rollen der Reihe nach: P4 erst, wenn P1–P3 vergeben sind
+  const zuFrueh = nein(aufruf('anfrage_helfen', { id: b1.id, dabei: true, rolle: 'P4' }, tom2.token), 'P4 vor P2/P3');
+  assert.match(zuFrueh.fehler, /Zuerst müssen P2 und P3 vergeben werden/);
+  nein(aufruf('anfrage_helfen', { id: b1.id, dabei: true, rolle: 'P3' }, drei.token), 'P3 vor P2');
+  ok(aufruf('anfrage_helfen', { id: b1.id, dabei: true, rolle: 'P2' }, zwei.token));
+  ok(aufruf('anfrage_helfen', { id: b1.id, dabei: true, rolle: 'P3' }, drei.token));
   ok(aufruf('anfrage_helfen', { id: b1.id, dabei: true, rolle: 'P4' }, tom2.token));
+  ok(aufruf('anfrage_helfen', { id: b1.id, dabei: true, rolle: 'P5' }, rita.token));
+  // Rolle ändern: keine Lücke entstehen lassen
+  assert.match(nein(aufruf('einsatz_speichern', { id: b1.id, rolle: 'P5' }, max.token), 'P1 abgeben mit Lücke').fehler, /P1/);
+  assert.match(nein(aufruf('einsatz_speichern', { id: b1.id, rolle: 'P5' }, zwei.token), 'P2 abgeben mit Lücke').fehler, /P2/);
+  nein(aufruf('einsatz_speichern', { id: b1.id, rolle: 'P4' }, drei.token), 'P3 abgeben mit Lücke');
+  assert.equal(ok(aufruf('einsatz_speichern', { id: b1.id, rolle: 'P2' }, rita.token)).details.einsatz.rollen[rita.mitgliedId], 'P2', 'Wechsel ohne Lücke geht');
+  ok(aufruf('einsatz_speichern', { id: b1.id, rolle: 'P5' }, rita.token));
   const sicht = ok(aufruf('anfrage_detail', { id: b1.id }, vet2.token));
   assert.equal(sicht.details.auftraggeber.aktenzeichen, 'OA-7');
   assert.equal(sicht.uebernommenName, 'Einsatz-Team');
@@ -565,7 +579,7 @@ const mitChip = behoerdeAnlegen({ ...anfrage, hund: { ...anfrage.hund, chip: '27
   assert.ok(g && g.zugaenge.some((z) => z.id === d2.mitgliedId), 'gleiche Nummer erkannt');
   assert.ok(g.grund.includes('gleiche Telefonnummer'));
   const dA = behoerdeAnlegen({ ...anfrage, beschreibung: 'Dubletten-Test' }, vet.token);
-  ok(aufruf('anfrage_uebernehmen', { id: dA.id, rolle: 'P2' }, d2.token));
+  ok(aufruf('anfrage_uebernehmen', { id: dA.id, rolle: 'P1' }, d2.token));
   nein(aufruf('mitglieder_zusammenfuehren', { behalten: d1.mitgliedId, weg: d2.mitgliedId }, rita.token), 'nur Admin');
   const m = ok(aufruf('mitglieder_zusammenfuehren', { behalten: d1.mitgliedId, weg: d2.mitgliedId }, admin.token));
   assert.deepEqual(m.regionen.sort(), [muc, ebe].sort(), 'Regionen vereint');
@@ -573,7 +587,7 @@ const mitChip = behoerdeAnlegen({ ...anfrage, hund: { ...anfrage.hund, chip: '27
   nein(aufruf('ich', {}, d2.token), 'alter Zugang abgemeldet');
   const det = ok(aufruf('anfrage_detail', { id: dA.id }, d1.token));
   assert.equal(det.uebernommenVon, d1.mitgliedId, 'Einsatz übernommen');
-  assert.equal(det.details.einsatz.rollen[d1.mitgliedId], 'P2', 'Rolle übernommen');
+  assert.equal(det.details.einsatz.rollen[d1.mitgliedId], 'P1', 'Rolle übernommen');
   assert.equal(ok(aufruf('dubletten_liste', {}, admin.token)).some((x) => x.zugaenge.some((z) => z.id === d1.mitgliedId)), false);
 }
 
@@ -655,8 +669,8 @@ const mitChip = behoerdeAnlegen({ ...anfrage, hund: { ...anfrage.hund, chip: '27
   assert.deepEqual(ich.profil.ausruestung, [{ name: 'Moxon', anzahl: 2 }, { name: 'Wärmedecke', anzahl: 1 }]);
   assert.equal(ich.profil.fahrzeug, true);
   const eA = behoerdeAnlegen({ ...anfrage, beschreibung: 'Equipment-Test' }, vet.token);
-  ok(aufruf('anfrage_uebernehmen', { id: eA.id, rolle: 'P2', material: [{ name: 'Moxon', anzahl: 1 }, { name: 'Leine extra lang', anzahl: 1 }] }, eq.token));
-  ok(aufruf('anfrage_helfen', { id: eA.id, dabei: true, rolle: 'P1', material: [{ name: 'Helm', anzahl: 1 }, { name: 'Moxon', anzahl: 3 }] }, max.token));
+  ok(aufruf('anfrage_uebernehmen', { id: eA.id, rolle: 'P1', material: [{ name: 'Moxon', anzahl: 1 }, { name: 'Leine extra lang', anzahl: 1 }] }, eq.token));
+  ok(aufruf('anfrage_helfen', { id: eA.id, dabei: true, rolle: 'P2', material: [{ name: 'Helm', anzahl: 1 }, { name: 'Moxon', anzahl: 3 }] }, max.token));
   const det = ok(aufruf('anfrage_detail', { id: eA.id }, rita.token));
   assert.deepEqual(det.team.find((t) => t.id === eq.mitgliedId).material, [{ name: 'Moxon', anzahl: 1 }, { name: 'Leine extra lang', anzahl: 1 }]);
   assert.equal(det.team.find((t) => t.id === max.mitgliedId).material.length, 2);
