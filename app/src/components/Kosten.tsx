@@ -59,7 +59,7 @@ export function KostenAngabeKarte({ a, setA }: { a: AnfrageDetail; setA: (a: Anf
         <div className="space-y-2">
           <p className="text-sm text-slate-500">Der Einsatz ist beendet. Bitte trag für die Abrechnung ein, wie lange du im Einsatz warst und wie weit du gefahren bist.</p>
           <div className="grid grid-cols-3 gap-2">
-            <label className="text-xs"><span className="label">Stunden *</span><input className="eingabe" inputMode="decimal" value={w.stunden} onChange={(e) => setW({ ...w, stunden: e.target.value })} placeholder="2,5" /></label>
+            <label className="text-xs"><span className="label">Stunden *</span><input className={klassen('eingabe', !zuZahl(w.stunden) && 'ring-2 ring-sonne')} inputMode="decimal" value={w.stunden} onChange={(e) => setW({ ...w, stunden: e.target.value })} autoFocus={!vorhanden} /></label>
             <label className="text-xs"><span className="label">km hin + zurück</span><input className="eingabe" inputMode="decimal" value={w.km} onChange={(e) => setW({ ...w, km: e.target.value })} /></label>
             <label className="text-xs"><span className="label">Stau (Min.)</span><input className="eingabe" inputMode="numeric" value={w.stauMin} onChange={(e) => setW({ ...w, stauMin: e.target.value })} placeholder="0" /></label>
           </div>
@@ -68,6 +68,7 @@ export function KostenAngabeKarte({ a, setA }: { a: AnfrageDetail; setA: (a: Anf
             <Knopf art="sekundaer" className="shrink-0 px-3 text-sm" laedt={laedt === 'km'} onClick={km}><Icon name="route" className="h-4 w-4" /> km</Knopf>
           </div>
           <p className="text-xs text-slate-500">„km“ berechnet die Strecke Startort → Einsatzort{a.details.transport ? ' → Tierheim' : ''} → zurück über OpenStreetMap.</p>
+          {!zuZahl(w.stunden) && <p className="text-center text-sm font-semibold text-amber-700 dark:text-amber-300">Bitte zuerst die Stunden eintragen, z. B. 2,5.</p>}
           <Knopf className="w-full" laedt={laedt === 'speichern'} disabled={!zuZahl(w.stunden)} onClick={speichern}>Speichern</Knopf>
         </div>
       )}
