@@ -48,7 +48,7 @@ function Inhalt() {
     await neu();
   }
   const angebote = liste.filter((a) => a.status === 'angebot');
-  const rest = liste.filter((a) => a.status !== 'ungeprueft' && a.status !== 'angebot');
+  const rest = istLeitung(s) ? liste.filter((a) => a.status !== 'ungeprueft' && a.status !== 'angebot') : liste.filter((a) => a.status !== 'angebot');
 
   return (
     <div className="space-y-3">
@@ -89,7 +89,7 @@ function Inhalt() {
           {istLeitung(s) && pruefen.length > 0 && (
             <section className="space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="font-bold text-amber-800 dark:text-amber-300">Öffentliche Meldungen prüfen ({pruefen.length})</h2>
+                <h2 className="font-bold text-amber-800 dark:text-amber-300">Meldungen prüfen ({pruefen.length})</h2>
                 {pruefen.length > 1 && <button type="button" className="rounded-lg px-2 py-1 text-sm font-semibold text-sos-rot underline" onClick={() => void alleVerwerfen(pruefen.length)}>Alle verwerfen</button>}
               </div>
               {pruefen.map((a) => <AnfrageZeile key={a.id} a={a} />)}
@@ -97,7 +97,7 @@ function Inhalt() {
           )}
           {angebote.length > 0 && (
             <section className="space-y-2">
-              <h2 className="font-bold text-orange-800 dark:text-orange-300">Angebot offen – wartet auf den Melder ({angebote.length})</h2>
+              <h2 className="font-bold text-orange-800 dark:text-orange-300">{istLeitung(s) ? 'Angebot offen – wartet auf den Auftraggeber' : 'Angebot liegt vor – bitte bestätigen'} ({angebote.length})</h2>
               {angebote.map((a) => <AnfrageZeile key={a.id} a={a} />)}
             </section>
           )}

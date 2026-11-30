@@ -7,6 +7,8 @@ import { api } from '../lib/api';
 import type { AnfrageEingabe, Einstellungen, Mitglied } from '../lib/model';
 import { useSitzung } from '../lib/sitzung';
 import { istDemo } from '../config';
+import { StatusLinkBox } from '../components/StatusLink';
+import { eigeneMeldungMerken } from '../lib/statuslink';
 
 /** Nur Demo: Musterbeispiel einer Behördenbeauftragung aus dem PLZ-Bereich 85 (Auftraggeber bleibt das eigene Konto) */
 const BEISPIEL_BEHOERDE: Omit<AnfrageEingabe, 'auftraggeber'> & { auftraggeber: Partial<AnfrageEingabe['auftraggeber']> } = {
@@ -37,15 +39,24 @@ function Inhalt() {
   const ich = useLaden(() => api<Mitglied>('ich'), [s.token]);
   const einst = useLaden(() => api<Einstellungen>('einstellungen'));
   const [beispiel, setBeispiel] = useState(0);
-  const [ergebnis, setErgebnis] = useState<{ id: string; nummer: string; region: string; benachrichtigt: number } | null>(null);
+  const [ergebnis, setErgebnis] = useState<{ id: string; nummer: string; region: string; benachrichtigt: number; status?: string; statusToken?: string } | null>(null);
 
   if (ergebnis) {
     return (
       <div className="space-y-3">
         <Hinweis art="ok">
           Anfrage <b>{ergebnis.nummer}</b> ist angelegt.{' '}
-          {ergebnis.region ? `${ergebnis.benachrichtigt} Helfer in der Region wurden benachrichtigt.` : 'Die PLZ gehört zu keiner Region – die Admins wurden informiert und ordnen sie zu.'}
+          {!ergebnis.region ? 'Die PLZ gehört zu keiner Region – die Admins wurden informiert und ordnen sie zu.'
+            : ergebnis.status === 'ungeprueft' ? 'Die Regionalleitung prüft sie und setzt sich mit Ihnen in Verbindung. Danach erhalten Sie unter Ihrem Link (und per E-Mail) ein unverbindliches Angebot – sobald Sie es annehmen, werden die Helfer informiert.'
+            : `${ergebnis.benachrichtigt} Helfer in der Region wurden benachrichtigt.`}
         </Hinweis>
+        {ergebnis.statusToken && ergebnis.status === 'ungeprueft' && (
+          <div className="karte space-y-2 p-4">
+            <h2 className="font-bold">Stand und Angebot</h2>
+            <p className="text-sm">Unter diesem Link sehen Sie den Stand, nehmen das Angebot an und finden später die Rechnung. Er ist auch in der Anfrage zu finden.</p>
+            <StatusLinkBox token={ergebnis.statusToken} nummer={ergebnis.nummer} />
+          </div>
+        )}
         <Knopf className="w-full" onClick={() => nav(`/anfragen/${ergebnis.id}`, { replace: true })}>Zur Anfrage</Knopf>
         <Link to="/anfragen" className="block text-center font-semibold underline">Alle Anfragen</Link>
       </div>
@@ -70,11 +81,14 @@ function Inhalt() {
         </div>
       )}
       <p className="text-sm text-slate-600 dark:text-slate-300">
-        Die Anfrage wird über die PLZ einer Region zugeordnet. Alle einsatzbereiten Helfer dort bekommen sofort eine Push-Nachricht (ohne Adresse).
+        {s.rolle === 'behoerde'
+          ? 'Die Anfrage wird über die PLZ der Regionalleitung zugeteilt. Sie prüft sie, setzt sich mit Ihnen in Verbindung und schickt Ihnen ein unverbindliches Angebot. Erst nach Ihrer Annahme werden die Helfer informiert.'
+          : 'Die Anfrage wird über die PLZ einer Region zugeordnet. Alle einsatzbereiten Helfer dort bekommen sofort eine Push-Nachricht (ohne Adresse).'}
       </p>
       <AnfrageFormular key={beispiel} start={startWert} behoerde={s.rolle === 'behoerde'} kosten={s.rolle === 'behoerde' ? einst.daten ?? { kostenAktiv: true } : null} knopf="Anfrage senden" senden={async (d) => {
-        const r = await api<{ id: string; nummer: string; region: string; benachrichtigt: number }>('anfrage_anlegen', { ...d });
+        const r = await api<{ id: string; nummer: string; region: string; benachrichtigt: number; status?: string; statusToken?: string }>('anfrage_anlegen', { ...d });
         setErgebnis(r);
+        if (r.statusToken) eigeneMeldungMerken({ token: r.statusToken, nummer: r.nummer, zeit: new Date().toISOString() });
         window.scrollTo(0, 0);
       }} />
     </div>

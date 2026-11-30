@@ -1350,7 +1350,16 @@ function anfrageAnlegen_(d, s) {
   var daten = anfrageDaten_(d);
   if (s.rolle === 'behoerde' && !daten.auftraggeber.organisation) daten.auftraggeber.organisation = s.organisation;
   if (s.rolle === 'behoerde' || d.kostenAkzeptiert) daten.kosten = kostenBestaetigung_(d);
-  var erg = anfrageSpeichern_(daten, dringlichkeit_(d.dringlichkeit), s.rolle === 'behoerde' ? 'behoerde' : 'mitglied', 'offen', s, d.fotos);
+  // Behörden wie Privatpersonen: erst Prüfung durch die Regionalleitung, dann Angebot, das die Behörde annimmt
+  if (s.rolle === 'behoerde') {
+    var b = anfrageSpeichern_(daten, dringlichkeit_(d.dringlichkeit), 'behoerde', 'ungeprueft', s, d.fotos);
+    b.benachrichtigt = 0;
+    b.status = 'ungeprueft';
+    if (b.region) meldungPushAnLeitung_(b, daten);
+    else pushAnLeitung_([], 'Anfrage ohne Region', b.nummer + ': PLZ ' + daten.adresse.plz + ' gehört zu keiner Region.', '#/anfragen/' + b.id);
+    return b;
+  }
+  var erg = anfrageSpeichern_(daten, dringlichkeit_(d.dringlichkeit), 'mitglied', 'offen', s, d.fotos);
   erg.benachrichtigt = sosPush_(anfrageHolen_(erg.id), 'neu', s.mitgliedId);
   if (!erg.region) pushAnLeitung_([], 'Anfrage ohne Region', erg.nummer + ': PLZ ' + daten.adresse.plz + ' gehört zu keiner Region.', '#/anfragen/' + erg.id);
   return erg;
@@ -1455,6 +1464,7 @@ function meldungPushAnLeitung_(erg, daten) {
   if (cache.get(k)) return 0;
   cache.put(k, '1', 600);
   var offen = zeilen_('Anfragen').filter(function (a) { return a.status === 'ungeprueft' && a.region === erg.region; }).length;
+  daten = daten || {}; daten.adresse = daten.adresse || {};
   var text = erg.nummer + ' · ' + daten.adresse.ort + ': ' + daten.beschreibung + (offen > 1 ? ' (insgesamt ' + offen + ' ungeprüft)' : '');
   return pushAnLeitung_(erg.region ? [erg.region] : [], offen > 1 ? offen + ' Meldungen prüfen' : 'Neue Meldung prüfen', text, offen > 1 ? '#/anfragen' : '#/anfragen/' + erg.id);
 }
@@ -1538,7 +1548,7 @@ function anfragePruefen_(d, s) {
   if (freigeben && !ampelVollstaendig_(ampel)) throw fehler_('Bitte vor der Freigabe die Ampel für Hund, Mensch und Gelände einschätzen', 400);
   // Öffentliche Meldungen mit Kosten: erst ein Angebot, das der Melder annimmt – dann erst gehen die Helfer los
   var e = einstellungenLesen_();
-  var mitAngebot = freigeben && a.quelle === 'oeffentlich' && e.kostenAktiv !== false;
+  var mitAngebot = freigeben && (a.quelle === 'oeffentlich' || a.quelle === 'behoerde') && e.kostenAktiv !== false;
   var angebot = null;
   if (mitAngebot) {
     if (!KATEGORIEN[d.kategorie]) throw fehler_('Bitte die Kategorie (einfach, mittel oder schwer) wählen', 400);
@@ -1565,7 +1575,14 @@ function anfragePruefen_(d, s) {
   protokoll_(s, !freigeben ? 'verworfen' : mitAngebot ? 'Angebot erstellt' : 'freigegeben', a.id);
   var erg = { status: neuStatus };
   if (neuStatus === 'offen') erg.benachrichtigt = sosPush_(anfrageHolen_(a.id), 'neu', s.mitgliedId);
-  if (mitAngebot) erg.mail = angebotMail_(anfrageHolen_(a.id));
+  if (mitAngebot) {
+    var neuA = anfrageHolen_(a.id);
+    erg.mail = angebotMail_(neuA);
+    // Behörde hat ein Konto: zusätzlich Push mit dem Link zum Angebot
+    if (a.quelle === 'behoerde' && a.erstelltVon) {
+      pushSenden_('status', 'Angebot zu ' + a.nummer, 'Bitte prüfen und annehmen – erst dann werden die Helfer informiert.', '#/stand/' + details_(neuA).statusToken, '', [a.erstelltVon]);
+    }
+  }
   return erg;
 }
 

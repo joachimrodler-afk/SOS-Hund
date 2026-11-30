@@ -17,7 +17,7 @@ import { sicherSchreiben } from './api';
 import code from '../../../apps-script/Code.gs?raw';
 import { backendLaden, gasDienste, neueTabelle, sha256 } from './gasMock.js';
 
-const KEY = 'sos.demo.v16';
+const KEY = 'sos.demo.v17';
 const KEY_DATEIEN = 'sos.demo.dateien';
 
 export const DEMO_ZUGAENGE = [
@@ -60,7 +60,7 @@ function speichern() {
 }
 
 function laden() {
-  try { localStorage.removeItem('sos.demo.v1'); localStorage.removeItem('sos.demo.v2'); localStorage.removeItem('sos.demo.v3'); localStorage.removeItem('sos.demo.v4'); localStorage.removeItem('sos.demo.v5'); localStorage.removeItem('sos.demo.v6'); localStorage.removeItem('sos.demo.v7'); localStorage.removeItem('sos.demo.v8'); localStorage.removeItem('sos.demo.v9'); localStorage.removeItem('sos.demo.v10'); localStorage.removeItem('sos.demo.v11'); localStorage.removeItem('sos.demo.v12'); localStorage.removeItem('sos.demo.v13'); localStorage.removeItem('sos.demo.v14'); localStorage.removeItem('sos.demo.v15'); } catch { /* alte Demo-Daten */ }
+  try { localStorage.removeItem('sos.demo.v1'); localStorage.removeItem('sos.demo.v2'); localStorage.removeItem('sos.demo.v3'); localStorage.removeItem('sos.demo.v4'); localStorage.removeItem('sos.demo.v5'); localStorage.removeItem('sos.demo.v6'); localStorage.removeItem('sos.demo.v7'); localStorage.removeItem('sos.demo.v8'); localStorage.removeItem('sos.demo.v9'); localStorage.removeItem('sos.demo.v10'); localStorage.removeItem('sos.demo.v11'); localStorage.removeItem('sos.demo.v12'); localStorage.removeItem('sos.demo.v13'); localStorage.removeItem('sos.demo.v14'); localStorage.removeItem('sos.demo.v15'); localStorage.removeItem('sos.demo.v16'); } catch { /* alte Demo-Daten */ }
   let gespeichert: Zustand | null = null;
   try {
     gespeichert = JSON.parse(localStorage.getItem(KEY) || 'null');
@@ -204,7 +204,13 @@ function beispieldaten() {
     auftraggeber: { name: 'Vera Veterinär', organisation: '', telefon: '089 6221-0', email: 'veterinaeramt@example.org', erreichbar: 'Mo–Fr 8–16 Uhr' },
   }, vera)).id;
   // Gefahrenbeurteilung der Regionalleitung – Helfer sehen sie vor dem Übernehmen
-  ok(aufruf('einsatz_speichern', { id: a1, ampel: { hund: { farbe: 'rot', notiz: 'hat bereits gebissen' }, mensch: { farbe: 'gelb', notiz: 'Halter aufgebracht' }, umgebung: { farbe: 'gelb', notiz: 'Hinterhof, Hoftor nur von innen zu öffnen' } } }, rita));
+  // Behördenanfragen wie Privatmeldungen: Regionalleitung prüft (Ampel + Kategorie), Behörde nimmt das Angebot über ihren Link an
+  const behoerdeFreigeben = (id: string, kategorie: string, ampel: Record<string, { farbe: string; notiz?: string }>) => {
+    ok(aufruf('anfrage_pruefen', { id, freigeben: true, kategorie, ampel }, rita));
+    const token = ok<{ details: { statusToken: string } }>(aufruf('anfrage_detail', { id }, rita)).details.statusToken;
+    ok(aufruf('angebot_antwort', { token, annehmen: true }));
+  };
+  behoerdeFreigeben(a1, 'schwer', { hund: { farbe: 'rot', notiz: 'hat bereits gebissen' }, mensch: { farbe: 'gelb', notiz: 'Halter aufgebracht' }, umgebung: { farbe: 'gelb', notiz: 'Hinterhof, Hoftor nur von innen zu öffnen' } });
   vorMinuten(a1, 12);
   // 2) Öffentliche Meldung: akut, ungeprüft
   ok(aufruf('melden', {
@@ -264,6 +270,7 @@ function beispieldaten() {
     adresse: basis('85774', 'Unterföhring', 'Bahnhofstraße 5'),
     auftraggeber: { name: 'Vera Veterinär', organisation: '', telefon: '089 6221-0', email: '', erreichbar: '' },
   }, vera)).id;
+  behoerdeFreigeben(a4, 'mittel', { hund: { farbe: 'gruen', notiz: 'alt und ruhig' }, mensch: { farbe: 'gruen' }, umgebung: { farbe: 'gelb', notiz: 'vermüllte Wohnung' } });
   ok(aufruf('anfrage_uebernehmen', { id: a4, rolle: 'P1' }, mia));
   ok(aufruf('anfrage_helfen', { id: a4, dabei: true, rolle: 'P2' }, max));
   ok(aufruf('anfrage_status', { id: a4, status: 'gesichert', notiz: 'Beide Hunde ruhig gesichert' }, mia));

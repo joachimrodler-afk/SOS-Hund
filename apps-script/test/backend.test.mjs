@@ -142,12 +142,33 @@ const anfrage = {
   auftraggeber: { name: 'Vera Veterinär', telefon: '089 123', email: 'vet@example.org' },
 };
 nein(aufruf('anfrage_anlegen', { ...anfrage, adresse: { ...anfrage.adresse, plz: '857' } }, vet.token), 'PLZ prüfen');
+/** Behördenanfrage anlegen, prüfen (Rita) und das Angebot über den Link annehmen → Status offen */
+function behoerdeAnlegen(d, token = vet.token) {
+  const r = ok(aufruf('anfrage_anlegen', d, token));
+  ok(aufruf('anfrage_pruefen', { id: r.id, freigeben: true, kategorie: 'mittel', ampel: AMPEL_VOLL }, rita.token));
+  ok(aufruf('angebot_antwort', { token: r.statusToken, annehmen: true }));
+  return r;
+}
 pushes.length = 0;
 const a1 = ok(aufruf('anfrage_anlegen', anfrage, vet.token));
 assert.match(a1.nummer, /^SOS-\d{4}-0001$/);
 assert.equal(a1.region, muc);
-assert.equal(a1.benachrichtigt, 3, 'Helfer der Region: Rita, Max, Mia (Admins ohne Region und Behörden nicht)');
-assert.equal(pushAn('T-max').length, 1, 'Max bekommt Push');
+// Behörden wie Privatpersonen: ungeprüft → Angebot → Annahme über den Link
+assert.equal(a1.status, 'ungeprueft'); assert.equal(a1.benachrichtigt, 0);
+assert.equal(pushAn('T-max').length, 0, 'vor der Annahme kein Push an Helfer');
+assert.equal(pushAn('T-rita').length, 1, 'Regionalleitung soll prüfen');
+assert.equal(ok(aufruf('anfragen_liste', {}, max.token)).length, 0, 'Helfer sehen die ungeprüfte Behördenanfrage nicht');
+assert.equal(ok(aufruf('anfrage_detail', { id: a1.id }, vet.token)).status, 'ungeprueft', 'Behörde sieht ihre Anfrage');
+nein(aufruf('anfrage_pruefen', { id: a1.id, freigeben: true, ampel: AMPEL_VOLL }, rita.token), 'Kategorie Pflicht auch bei Behörden');
+mails.length = 0; pushes.length = 0;
+assert.equal(ok(aufruf('anfrage_pruefen', { id: a1.id, freigeben: true, kategorie: 'schwer', ampel: AMPEL_VOLL }, rita.token)).status, 'angebot');
+assert.equal(mails.filter((x) => x.to === 'vet@example.org' && /Angebot/.test(x.subject)).length, 1, 'Angebots-Mail an die Behörde');
+assert.ok(pushAn('T-vet').some((m) => /Angebot/.test(m.data.titel) && m.data.url.includes('#/stand/' + a1.statusToken)), 'Push mit Link an die Behörde');
+pushes.length = 0;
+const a1st = ok(aufruf('angebot_antwort', { token: a1.statusToken, annehmen: true }));
+assert.equal(a1st.status, 'offen');
+assert.equal(pushAn('T-max').length, 1, 'Max bekommt Push nach Annahme');
+assert.equal(pushAn('T-mia').length, 1);
 assert.equal(pushAn('T-eva').length, 0, 'Eva (andere Region) nicht');
 assert.ok(!JSON.stringify(pushAn('T-max')).includes('Musterweg'), 'keine Adresse im Push');
 
@@ -172,8 +193,7 @@ const zweiter = nein(aufruf('anfrage_uebernehmen', { id: a1.id }, mia.token), 'n
 assert.match(zweiter.fehler, /Max Muster/);
 assert.equal(zweiter.status, 409);
 assert.ok(pushAn('T-vet').some((m) => m.data.titel.startsWith('Übernommen')), 'Behörde erfährt Übernahme');
-assert.equal(mails.length, 1, 'Mail an Auftraggeber');
-assert.match(mails[0].subject, /übernommen/);
+assert.equal(mails.filter((x) => /übernommen/.test(x.subject)).length, 1, 'Mail an Auftraggeber');
 
 // Helfer
 const h = ok(aufruf('anfrage_helfen', { id: a1.id }, mia.token));
@@ -320,9 +340,9 @@ assert.ok(exp.length >= 1); // Behörden exportieren nur ihre eigenen Fälle
 nein(aufruf('export', {}, max.token), 'Mitglieder exportieren nicht');
 ok(aufruf('profil_speichern', { verfuegbar: false, telefon: '0170 9', profil: { fahrzeug: true, box: true } }, mia.token));
 pushes.length = 0;
-const ohneMia = ok(aufruf('anfrage_anlegen', anfrage, vet.token));
+const ohneMia = behoerdeAnlegen(anfrage, vet.token);
 assert.equal(pushAn('T-mia').length, 0, 'nicht verfügbar: kein Push');
-assert.ok(ohneMia.benachrichtigt >= 2);
+assert.ok(pushAn('T-max').length >= 1, 'verfügbare Helfer bekommen Push');
 ok(aufruf('profil_speichern', { regionen: [muc, ebe] }, max.token));
 assert.deepEqual(ok(aufruf('ich', {}, max.token)).regionen, [muc, ebe], 'Mitglied wählt Regionen selbst');
 ok(aufruf('profil_speichern', { regionen: [] }, rita.token));
@@ -421,13 +441,13 @@ nein(aufruf('protokoll', {}, rita.token), 'Protokoll nur Admins');
 
 // Hundefelder: Chipnummer, Impfstatus, Bezugsperson
 nein(aufruf('anfrage_anlegen', { ...anfrage, hund: { ...anfrage.hund, chip: '27609' } }, vet.token), 'Chipnummer 15 Ziffern');
-const mitChip = ok(aufruf('anfrage_anlegen', { ...anfrage, hund: { ...anfrage.hund, chip: '276 098 106 012 345', impfstatus: 'geimpft', bezugsperson: 'ja', bezugspersonInfo: 'Nachbarin' } }, vet.token));
+const mitChip = behoerdeAnlegen({ ...anfrage, hund: { ...anfrage.hund, chip: '276 098 106 012 345', impfstatus: 'geimpft', bezugsperson: 'ja', bezugspersonInfo: 'Nachbarin' } }, vet.token);
 { const det = ok(aufruf('anfrage_detail', { id: mitChip.id }, vet.token)).details.hund;
   if (det.chip !== '276098106012345' || det.impfstatus !== 'geimpft' || det.bezugspersonInfo !== 'Nachbarin') throw new Error('Hundefelder nicht gespeichert: ' + JSON.stringify(det)); }
 // Einsatzplanung: Rolle beim Übernehmen/Mithelfen, Material je Helfer, Ampel, Ansprechpartner, Besprechung
 {
   const tom = neu('mitglied', [muc], 'Tom', 'Team');
-  const e1 = ok(aufruf('anfrage_anlegen', { ...anfrage, beschreibung: 'Einsatz-Test' }, vet.token));
+  const e1 = behoerdeAnlegen({ ...anfrage, beschreibung: 'Einsatz-Test' }, vet.token);
   ok(aufruf('anfrage_uebernehmen', { id: e1.id, rolle: 'P1' }, max.token));
   ok(aufruf('anfrage_helfen', { id: e1.id, dabei: true, rolle: 'P2' }, tom.token));
   nein(aufruf('einsatz_speichern', { id: e1.id, rolle: 'P7' }, tom.token), 'unbekannte Rolle');
@@ -460,7 +480,7 @@ const mitChip = ok(aufruf('anfrage_anlegen', { ...anfrage, hund: { ...anfrage.hu
   ok(aufruf('tierheim_speichern', { id: th.mitgliedId, plaetze: 2 }, rita.token));
   assert.equal(ok(aufruf('start', {}, th.token)).tierheim.plaetze, 2);
   nein(aufruf('anfrage_anlegen', anfrage, th.token), 'Tierheim legt keine Anfragen an');
-  const tA = ok(aufruf('anfrage_anlegen', { ...anfrage, beschreibung: 'Transport-Test' }, vet.token));
+  const tA = behoerdeAnlegen({ ...anfrage, beschreibung: 'Transport-Test' }, vet.token);
   assert.equal(ok(aufruf('anfragen_liste', {}, th.token)).length, 0, 'Tierheim sieht nichts ohne Transport');
   ok(aufruf('anfrage_uebernehmen', { id: tA.id, rolle: 'P1' }, max.token));
   const wahl = ok(aufruf('tierheime_liste', { anfrageId: tA.id }, max.token));
@@ -478,7 +498,7 @@ const mitChip = ok(aufruf('anfrage_anlegen', { ...anfrage, hund: { ...anfrage.hu
 // Behörden: nur eigene Fälle, Aktenzeichen, Helfer anonym
 {
   const vet2 = neu('behoerde', [muc], 'Otto', 'Ordnung', { organisation: 'Ordnungsamt' });
-  const b1 = ok(aufruf('anfrage_anlegen', { ...anfrage, beschreibung: 'Behörden-Test', auftraggeber: { ...anfrage.auftraggeber, aktenzeichen: 'OA-7', ansprechpartner: 'PHK Meier' } }, vet2.token));
+  const b1 = behoerdeAnlegen({ ...anfrage, beschreibung: 'Behörden-Test', auftraggeber: { ...anfrage.auftraggeber, aktenzeichen: 'OA-7', ansprechpartner: 'PHK Meier' } }, vet2.token);
   assert.equal(ok(aufruf('anfragen_liste', { filter: 'alle' }, vet2.token)).every((x) => x.id === b1.id), true, 'nur eigene Fälle');
   nein(aufruf('anfrage_detail', { id: b1.id }, vet.token), 'andere Behörde sieht den Fall nicht');
   ok(aufruf('anfrage_uebernehmen', { id: b1.id, rolle: 'P1' }, max.token));
@@ -505,7 +525,7 @@ const mitChip = ok(aufruf('anfrage_anlegen', { ...anfrage, hund: { ...anfrage.hu
   assert.equal(st.einstellungen.kostenStunde, 85, 'Sätze öffentlich für die Prognose');
   ok(aufruf('einstellungen_speichern', { kostenPauschale: '5,50', rechnungMwst: 19, rechnungAbsender: 'SOS Hund e.V.' }, admin.token));
   nein(aufruf('einstellungen_speichern', { kostenLink: 'http://x' }, admin.token), 'nur https');
-  const k1 = ok(aufruf('anfrage_anlegen', { ...anfrage, beschreibung: 'Kosten-Test' }, vet.token));
+  const k1 = behoerdeAnlegen({ ...anfrage, beschreibung: 'Kosten-Test' }, vet.token);
   let det = ok(aufruf('anfrage_detail', { id: k1.id }, max.token));
   // Prognose: 2 × (1 × 85 + 2 × 30 × 0,40 + 5,50) = 229 bis 4 × (3 × 85 + 24 + 5,50) = 1138
   assert.deepEqual(det.details.kosten.prognose, { von: 229, bis: 1138 });
@@ -544,7 +564,7 @@ const mitChip = ok(aufruf('anfrage_anlegen', { ...anfrage, hund: { ...anfrage.hu
   const g = gruppen.find((x) => x.zugaenge.some((z) => z.id === d1.mitgliedId));
   assert.ok(g && g.zugaenge.some((z) => z.id === d2.mitgliedId), 'gleiche Nummer erkannt');
   assert.ok(g.grund.includes('gleiche Telefonnummer'));
-  const dA = ok(aufruf('anfrage_anlegen', { ...anfrage, beschreibung: 'Dubletten-Test' }, vet.token));
+  const dA = behoerdeAnlegen({ ...anfrage, beschreibung: 'Dubletten-Test' }, vet.token);
   ok(aufruf('anfrage_uebernehmen', { id: dA.id, rolle: 'P2' }, d2.token));
   nein(aufruf('mitglieder_zusammenfuehren', { behalten: d1.mitgliedId, weg: d2.mitgliedId }, rita.token), 'nur Admin');
   const m = ok(aufruf('mitglieder_zusammenfuehren', { behalten: d1.mitgliedId, weg: d2.mitgliedId }, admin.token));
@@ -559,7 +579,7 @@ const mitChip = ok(aufruf('anfrage_anlegen', { ...anfrage, hund: { ...anfrage.hu
 
 // Live-Standorte im Einsatz
 {
-  const sA = ok(aufruf('anfrage_anlegen', { ...anfrage, beschreibung: 'Standort-Test' }, vet.token));
+  const sA = behoerdeAnlegen({ ...anfrage, beschreibung: 'Standort-Test' }, vet.token);
   nein(aufruf('standort_senden', { id: sA.id, lat: 48.2, lon: 11.6 }, max.token), 'erst nach Übernahme');
   ok(aufruf('anfrage_uebernehmen', { id: sA.id, rolle: 'P1' }, max.token));
   nein(aufruf('standort_senden', { id: sA.id, lat: 'x', lon: 11.6 }, max.token), 'ungültig');
@@ -634,7 +654,7 @@ const mitChip = ok(aufruf('anfrage_anlegen', { ...anfrage, hund: { ...anfrage.hu
   const ich = ok(aufruf('ich', {}, eq.token));
   assert.deepEqual(ich.profil.ausruestung, [{ name: 'Moxon', anzahl: 2 }, { name: 'Wärmedecke', anzahl: 1 }]);
   assert.equal(ich.profil.fahrzeug, true);
-  const eA = ok(aufruf('anfrage_anlegen', { ...anfrage, beschreibung: 'Equipment-Test' }, vet.token));
+  const eA = behoerdeAnlegen({ ...anfrage, beschreibung: 'Equipment-Test' }, vet.token);
   ok(aufruf('anfrage_uebernehmen', { id: eA.id, rolle: 'P2', material: [{ name: 'Moxon', anzahl: 1 }, { name: 'Leine extra lang', anzahl: 1 }] }, eq.token));
   ok(aufruf('anfrage_helfen', { id: eA.id, dabei: true, rolle: 'P1', material: [{ name: 'Helm', anzahl: 1 }, { name: 'Moxon', anzahl: 3 }] }, max.token));
   const det = ok(aufruf('anfrage_detail', { id: eA.id }, rita.token));

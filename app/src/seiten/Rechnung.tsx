@@ -3,6 +3,7 @@ import { NurAngemeldet } from '../components/Anmelden';
 import { Icon } from '../components/Icon';
 import { Fehler, Laden, Seite, useLaden } from '../components/ui';
 import { api } from '../lib/api';
+import { useSitzung } from '../lib/sitzung';
 import { euro, zahlDe } from '../lib/kosten';
 import type { Adresse, AnfrageDetail, Auftraggeber } from '../lib/model';
 
@@ -10,6 +11,7 @@ const datum = (iso: string) => (iso ? new Date(String(iso).replace(/^'/, '')).to
 
 /** Rechnung zum Drucken oder als PDF speichern – geht an den Melder (Auftraggeber) */
 function Inhalt({ id }: { id: string }) {
+  const s = useSitzung();
   const { daten: a, fehler, neu } = useLaden(() => api<AnfrageDetail>('anfrage_detail', { id }), [id]);
   if (fehler) return <Fehler fehler={fehler} nochmal={neu} />;
   if (!a) return <Laden />;
@@ -25,7 +27,7 @@ function Inhalt({ id }: { id: string }) {
     <div className="space-y-4">
       <div className="nicht-drucken flex flex-wrap gap-2">
         <button onClick={() => window.print()} className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-himmel-700 px-4 font-semibold text-white"><Icon name="drucker" className="h-5 w-5" /> Drucken / als PDF speichern</button>
-        {ag.email && (
+        {ag.email && s?.rolle !== 'behoerde' && (
           <a href={`mailto:${ag.email}?subject=${encodeURIComponent(`Rechnung ${ab.nummer}`)}&body=${encodeURIComponent(mailText)}`}
             className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-white px-4 font-semibold text-himmel-800 ring-1 ring-himmel-300 dark:bg-slate-800 dark:text-himmel-100">
             <Icon name="sprechblase" className="h-5 w-5" /> E-Mail an {ag.name || 'Melder'}

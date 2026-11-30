@@ -114,6 +114,8 @@ export function AnfrageFormular({ start, oeffentlich = false, behoerde = false, 
   const [kostenOk, setKostenOk] = useState(false);
   const [erklaerung, setErklaerung] = useState(false);
   const mitKosten = !!kosten && kosten.kostenAktiv !== false;
+  /** öffentliche Meldungen und Behörden: erst Prüfung und unverbindliches Angebot, dann Auftrag */
+  const mitAngebot = oeffentlich || behoerde;
   const [website, setWebsite] = useState('');
   const [fehler, setFehler] = useState('');
   const [laedt, setLaedt] = useState(false);
@@ -157,7 +159,7 @@ export function AnfrageFormular({ start, oeffentlich = false, behoerde = false, 
     e.preventDefault();
     setFehler('');
     if (oeffentlich && !datenschutz) return setFehler('Bitte der Datenschutzerklärung zustimmen.');
-    if (mitKosten && !kostenOk) return setFehler(oeffentlich ? 'Bitte bestätigen, dass Sie die Informationen zu den Kosten gelesen haben.' : 'Bitte bestätigen, dass der Einsatz kostenpflichtig ist.');
+    if (mitKosten && !kostenOk) return setFehler(mitAngebot ? 'Bitte bestätigen, dass Sie die Informationen zu den Kosten gelesen haben.' : 'Bitte bestätigen, dass der Einsatz kostenpflichtig ist.');
     setLaedt(true);
     try {
       await senden({ ...d, datenschutz, website, ...(mitKosten ? { kostenAkzeptiert: kostenOk } : {}), ...(mitFotos ? { fotos: fotos.map((f) => ({ mime: f.mime, data: f.data })) } : {}) });
@@ -319,8 +321,8 @@ export function AnfrageFormular({ start, oeffentlich = false, behoerde = false, 
         const k = saetze(kosten);
         return (
           <div className="karte space-y-2 p-4 ring-2 ring-amber-300">
-            <p className="flex items-center gap-2 font-bold"><Icon name="info" className="h-5 w-5 text-amber-600" /> {oeffentlich ? 'So geht es weiter – und was es kostet' : 'Der Einsatz ist kostenpflichtig'}</p>
-            {oeffentlich && (
+            <p className="flex items-center gap-2 font-bold"><Icon name="info" className="h-5 w-5 text-amber-600" /> {mitAngebot ? 'So geht es weiter – und was es kostet' : 'Der Einsatz ist kostenpflichtig'}</p>
+            {mitAngebot && (
               <ol className="list-decimal space-y-1 pl-5 text-sm">
                 <li>Ihre Meldung wird der <b>Regionalleitung</b> Ihrer Region zugeteilt.</li>
                 <li>Die Regionalleitung setzt sich mit Ihnen in Verbindung und bespricht die Lage mit Ihnen.</li>
@@ -328,16 +330,16 @@ export function AnfrageFormular({ start, oeffentlich = false, behoerde = false, 
               </ol>
             )}
             <p className="text-sm">
-              {oeffentlich ? 'Ein Einsatz ist kostenpflichtig. Als grober Richtwert: ' : 'Geschätzt '} <b>{euro(p.von)} bis {euro(p.bis)}</b> – je nach Dauer und Zahl der Helfer.
+              {mitAngebot ? 'Ein Einsatz ist kostenpflichtig. Als grober Richtwert: ' : 'Geschätzt '} <b>{euro(p.von)} bis {euro(p.bis)}</b> – je nach Dauer und Zahl der Helfer.
               Berechnet werden {euro(k.stunde)} je Helfer und Stunde und die Fahrt jedes Helfers hin und zurück mit {euro(k.km)} je km{k.pauschale ? ` plus ${euro(k.pauschale)} Pauschale je Helfer` : ''}.
-              Wartezeit im Stau zählt als Arbeitszeit. {oeffentlich ? 'Abgerechnet wird nach Aufwand; die Rechnung geht an Sie als Auftraggeber.' : 'Die Rechnung geht an Sie als Auftraggeber.'}
+              Wartezeit im Stau zählt als Arbeitszeit. {mitAngebot ? 'Abgerechnet wird nach Aufwand; die Rechnung geht an Sie als Auftraggeber.' : 'Die Rechnung geht an Sie als Auftraggeber.'}
             </p>
             <button type="button" onClick={() => setErklaerung(true)} className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-himmel-700 underline dark:text-himmel-300">
               <Icon name="info" className="h-4 w-4" /> So setzen sich die Kosten zusammen
             </button>
             <label className="flex items-start gap-3 text-sm">
               <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0" checked={kostenOk} onChange={(e) => setKostenOk(e.target.checked)} />
-              <span>{oeffentlich
+              <span>{mitAngebot
                 ? 'Ich habe gelesen, dass ein Einsatz kostenpflichtig ist und ich vorher ein unverbindliches Angebot bekomme. *'
                 : 'Ich habe verstanden, dass der Einsatz kostenpflichtig ist, und beauftrage ihn. *'}</span>
             </label>

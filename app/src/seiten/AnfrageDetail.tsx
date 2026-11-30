@@ -91,7 +91,7 @@ function Inhalt({ id }: { id: string }) {
   if (laedt && !a) return <Laden />;
   if (!a) return null;
   const pruefAmpel = pruefAmpelNeu ?? leereAmpel(a.details.einsatz);
-  const mitAngebot = a.quelle === 'oeffentlich' && einst.daten?.kostenAktiv !== false;
+  const mitAngebot = (a.quelle === 'oeffentlich' || a.quelle === 'behoerde') && einst.daten?.kostenAktiv !== false;
   const kategorie = kategorieNeu ?? a.details.angebot?.kategorie ?? null;
   const zeigePruefen = a.rechte.leiten && (a.status === 'ungeprueft' || (a.status === 'angebot' && angebotAendern));
 
@@ -129,13 +129,14 @@ function Inhalt({ id }: { id: string }) {
 
       {/* Aktionen */}
       <div className="space-y-2">
+        {s.rolle === 'behoerde' && a.rechte.eigene && <BehoerdeAngebot a={a} />}
         {a.status === 'angebot' && a.rechte.leiten && !angebotAendern && <AngebotKarte a={a} arbeitet={arbeitet}
           muendlich={() => aktion('muendlich', 'angebot_muendlich', { notiz: prompt('Notiz zur Zusage (optional):') ?? '' }, 'Hat der Melder das Angebot am Telefon angenommen? Danach werden die Helfer benachrichtigt.')}
           aendern={() => setAngebotAendern(true)}
           verwerfen={() => aktion('verwerfen', 'anfrage_pruefen', { freigeben: false, notiz: prompt('Grund (optional):') ?? '' }, 'Meldung verwerfen? Das Angebot wird zurückgezogen.')} />}
         {zeigePruefen && (
           <div className="karte space-y-2 p-4 ring-2 ring-amber-300">
-            <p className="font-semibold">{a.status === 'angebot' ? 'Angebot ändern' : 'Öffentliche Meldung prüfen'}</p>
+            <p className="font-semibold">{a.status === 'angebot' ? 'Angebot ändern' : a.quelle === 'behoerde' ? 'Anfrage der Behörde prüfen' : 'Öffentliche Meldung prüfen'}</p>
             <p className="text-sm text-slate-500">{mitAngebot
               ? 'Bitte beim Melder anrufen, die Angaben prüfen und den Einsatz einstufen. Daraus wird ein Angebot, das der Melder über seinen Link annimmt – erst dann bekommen die Helfer eine Push-Nachricht.'
               : 'Bitte kurz beim Melder anrufen und prüfen, ob die Angaben stimmen. Erst nach der Freigabe bekommen die Helfer eine Push-Nachricht.'}</p>
@@ -356,6 +357,28 @@ export default function AnfrageDetail() {
   );
 }
 
+/** Sicht der Behörde: Prüfung, Angebot zum Annehmen (über den Link) und Rechnung */
+function BehoerdeAngebot({ a }: { a: Detail }) {
+  const token = (a.details as { statusToken?: string }).statusToken ?? '';
+  const an = a.details.angebot;
+  const ab = a.details.kosten?.abrechnung;
+  if (a.status === 'ungeprueft') return <Hinweis>Die Regionalleitung prüft Ihre Anfrage und setzt sich mit Ihnen in Verbindung. Danach erhalten Sie ein unverbindliches Angebot.</Hinweis>;
+  if (a.status === 'angebot') return (
+    <div className="karte space-y-3 p-4 ring-2 ring-orange-300">
+      <p className="font-semibold">Angebot liegt vor</p>
+      {an && <p className="rounded-xl bg-orange-50 p-3 text-sm dark:bg-slate-800">Kategorie <b>{an.kategorie}</b>: voraussichtlich <b>{euro(an.von)} bis {euro(an.bis)}</b></p>}
+      <p className="text-sm">Bitte prüfen und annehmen – erst dann werden die Helfer informiert.</p>
+      {token && <Link to={`/stand/${token}`} className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-sos-rot px-4 font-semibold text-white"><Icon name="haken" className="h-5 w-5" /> Angebot ansehen und annehmen</Link>}
+    </div>
+  );
+  return (
+    <div className="flex flex-wrap gap-2">
+      {ab && <Link to={`/anfragen/${a.id}/rechnung`} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-himmel-700 px-3 font-semibold text-white"><Icon name="drucker" className="h-5 w-5" /> Rechnung {ab.nummer}</Link>}
+      {token && <Link to={`/stand/${token}`} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-white px-3 font-semibold text-himmel-800 ring-1 ring-himmel-300 dark:bg-slate-800 dark:text-himmel-100"><Icon name="liste" className="h-5 w-5" /> Stand und Angebot</Link>}
+    </div>
+  );
+}
+
 /** Offenes Angebot: wartet auf die Annahme durch den Melder (Regionalleitung) */
 function AngebotKarte({ a, arbeitet, muendlich, aendern, verwerfen }: { a: Detail; arbeitet: string; muendlich: () => void; aendern: () => void; verwerfen: () => void }) {
   const an = a.details.angebot;
@@ -365,7 +388,7 @@ function AngebotKarte({ a, arbeitet, muendlich, aendern, verwerfen }: { a: Detai
     <div className="karte space-y-3 p-4 ring-2 ring-orange-300">
       <div>
         <p className="font-semibold">Angebot wartet auf Annahme</p>
-        <p className="text-sm text-slate-500">Erst wenn der Melder das Angebot annimmt, bekommen die Helfer eine Push-Nachricht.</p>
+        <p className="text-sm text-slate-500">Erst wenn {a.quelle === 'behoerde' ? 'die Behörde' : 'der Melder'} das Angebot annimmt, bekommen die Helfer eine Push-Nachricht.</p>
       </div>
       {an && (
         <p className="rounded-xl bg-orange-50 p-3 text-sm dark:bg-slate-800">
