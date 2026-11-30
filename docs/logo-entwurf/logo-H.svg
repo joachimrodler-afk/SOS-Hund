@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" width="300" height="300">
+<path d="M150 236 C 60 176 30 132 30 92 C 30 56 58 32 90 32 C 116 32 136 46 150 68 C 164 46 184 32 210 32 C 242 32 270 56 270 92 C 270 132 240 176 150 236 Z" fill="#C8102E"/>
+<g transform="translate(150 112) scale(1.9)" fill="#fff"><ellipse cx="0" cy="12" rx="17" ry="14"/><ellipse cx="-20" cy="-6" rx="6" ry="8" transform="rotate(-20 -20 -6)"/><ellipse cx="-7.5" cy="-19" rx="6.5" ry="8.5" transform="rotate(-6 -7.5 -19)"/><ellipse cx="7.5" cy="-19" rx="6.5" ry="8.5" transform="rotate(6 7.5 -19)"/><ellipse cx="20" cy="-6" rx="6" ry="8" transform="rotate(20 20 -6)"/></g>
+<text x="150" y="288" text-anchor="middle" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="54" fill="#173A73" textLength="200" lengthAdjust="spacingAndGlyphs">SOS HUND</text>
+</svg>

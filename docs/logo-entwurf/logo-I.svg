@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" width="300" height="300">
+<circle cx="150" cy="140" r="126" fill="#173A73"/>
+<path transform="translate(52 22) scale(1.1)" fill="#fff" d="M62 170 C58 140 60 118 72 100 C80 88 92 82 104 80 L112 62 C114 54 120 48 128 46 L132 34 L140 46 C146 46 152 48 156 52 L170 56 C176 58 178 64 174 68 L160 74 C154 78 148 80 142 80 C140 92 138 104 136 116 C134 130 136 146 140 160 L146 164 C150 166 150 172 144 172 L126 172 C122 172 120 168 121 164 L122 146 C116 150 108 152 100 152 L98 164 C102 166 102 172 96 172 L64 172 C62 172 62 171 62 170 Z M62 160 C48 158 40 148 42 136 C44 130 50 132 50 138 C50 146 56 152 64 152 Z"/>
+<path d="M18 200 L282 200 L270 226 L282 252 L18 252 L30 226 Z" fill="#C8102E"/>
+<text x="150" y="238" text-anchor="middle" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="36" fill="#fff" textLength="190" lengthAdjust="spacingAndGlyphs">SOS HUND</text>
+</svg>
