@@ -55,19 +55,26 @@ Die Oberfläche ist komplett deutsch, für das Handy gebaut und ohne App-Store i
 ## Rollen
 | Rolle | Rechte |
 |---|---|
-| **Öffentlich** (ohne Anmeldung) | Infoseite, Notruf 112/110 mit einem Tipp, Verhaltenstipps, Datenschutz und Impressum. **Hund melden** über ein Formular, Status zuerst „ungeprüft“, erst nach Freigabe durch die Regionalleitung geht der Push raus. Sieht keine Anfragen und keine personenbezogenen Daten. |
-| **Mitglied (Helfer)** | Regionen wählen, Push einstellen, „Ich bin einsatzbereit“ an/aus, Profil (Telefon, Ausstattung wie Fahrzeug, Transportbox, Fanggeräte), Anfragen der eigenen Regionen sehen, übernehmen, mithelfen, Status pflegen. |
-| **Behörde (Veterinäramt)** | Eigener Zugang per Einladung, an Region gebunden. Anfragen stellen (gehen ohne Prüfung sofort raus, Auftraggeber ist vorausgefüllt), eigene Anfragen und alle im Zuständigkeitsbereich verfolgen, zurückziehen, Export als CSV und Druck/PDF. Bekommt Push bei Übernahme und Statuswechsel, optional E-Mail. |
-| **Regionalleiter** | Helfer mit Zusatzaufgaben für die eigenen Regionen: öffentliche Meldungen prüfen, freigeben oder verwerfen, Anfragen bearbeiten und neu zuordnen, Übernahme aufheben, Mitglieder und Behörden einladen, freigeben, neuen PIN erzeugen, deaktivieren, Mitteilung (Push) an die eigenen Regionen, **Admin kontaktieren** (siehe unten). |
+| **Öffentlich** (ohne Anmeldung) | Infoseite, Notruf 112/110 mit einem Tipp, Verhaltenstipps, Datenschutz und Impressum, Seite **Kosten eines Einsatzes**. **Hund melden** über ein Formular, Status zuerst „ungeprüft“, erst nach Freigabe durch die Regionalleitung geht der Push raus. Sieht keine Anfragen und keine personenbezogenen Daten, nur über den persönlichen Link **Stand Ihrer Meldung** den eigenen Fall (siehe unten). |
+| **Mitglied (Helfer)** | Regionen wählen, Push einstellen, „Ich bin einsatzbereit“ an/aus, Profil (Telefon, Fahrzeug, **Meine Ausrüstung** mit Anzahl, Standortfreigabe bei Einsätzen), Anfragen der eigenen Regionen sehen, übernehmen, mithelfen (mit Rolle P1–P5 und Equipment), Status pflegen, nach dem Einsatz Zeit und km eintragen. |
+| **Behörde (Veterinäramt)** | Eigener Zugang per Einladung, an Region gebunden. Anfragen stellen (gehen ohne Prüfung sofort raus, Auftraggeber ist vorausgefüllt, dazu Aktenzeichen und Ansprechpartner vor Ort), **nur die eigenen Anfragen** verfolgen, zurückziehen, Export als CSV und Druck/PDF. Helfer bleiben anonym: nur Rollen P1–P5 und die Telefonnummer von P4, keine Namen. Bekommt Push bei Übernahme und Statuswechsel, optional E-Mail. |
+| **Tierheim** | Eigener Zugang per Einladung, an Region gebunden. Pflegt Anschrift, Telefon und **freie Plätze** selbst, bekommt Push, wenn es als Transportziel eines Falls gewählt wird. Legt keine Anfragen an und sieht keine fremden Fälle. |
+| **Regionalleiter** | Helfer mit Zusatzaufgaben für die eigenen Regionen: öffentliche Meldungen prüfen (mit **Ampel**, Pflicht vor der Freigabe), freigeben oder verwerfen, Anfragen bearbeiten und neu zuordnen, Übernahme aufheben, Mitglieder, Behörden und Tierheime einladen, freigeben, neuen PIN erzeugen, deaktivieren, doppelte Zugänge zusammenführen, Mitteilung (Push) an die eigenen Regionen, **Abrechnung** nach dem Einsatz, **Admin kontaktieren** (siehe unten). |
 | **Admin** | Alles: Regionen und PLZ, alle Zugänge und Rollen, Einladungen aller Rollen, Einstellungen, Mitteilungen an alle oder an Regionen, Export, Zugriffsprotokoll, **Deutschlandkarte** und **Nachrichten** (siehe unten). Ein Super-Admin kann von anderen Admins nicht geändert werden. |
 
 ## Anfrage (Formular für Melden, Behörde und Mitglieder)
+Die **Startseite** hat zwei große Einstiege: „Ich bin Privatperson“ (zum öffentlichen Melden) und „Ich bin
+eine Behörde“ (zur Anmeldung bzw. zum Behördenformular). Darunter „Ihre Meldungen“ mit den auf dem Gerät
+gemerkten Status-Links.
+
 Gleiches Formular in vier Abschnitten:
 1. **Was ist passiert?** Dringlichkeit (normal / dringend / akut), Kurzbeschreibung in einem Satz (steht
    im Push), Freitext zum Vorfall (Beißvorfall, entlaufen, aggressiv, Halter verstorben oder im
    Krankenhaus …).
-2. **Welcher Hund?** Rasse/Typ, Größe, Farbe, Alter (ca.), Geschlecht, Merkmale, Name, Anzahl.
-   Darunter **Fotos**: Knöpfe „Foto machen“ (öffnet die Kamera) und „Foto hochladen“ (Galerie,
+2. **Welcher Hund?** Rasse/Typ, Größe, Farbe, Alter (ca.), Geschlecht, Merkmale, Name, Anzahl,
+   **Chipnummer** (freiwillig, 15 Ziffern; die ersten drei Ziffern zeigen Land nach ISO 3166 oder
+   Hersteller, z. B. 276 = Deutschland, 981 = Datamars), **Impfstatus**, **Bezugsperson**, die den Hund
+   führen kann (Name, Telefon). Darunter **Fotos**: Knöpfe „Foto machen“ (öffnet die Kamera) und „Foto hochladen“ (Galerie,
    Mehrfachauswahl), bis zu 5 Fotos, Vorschaubilder mit ✕ zum Entfernen. Fotos im Browser verkleinern
    (max. 1600 px, JPEG).
 3. **Wo ist der Hund? (Adresse Hundehalter)** Name, Telefon und E-Mail des Hundehalters (falls bekannt),
@@ -76,10 +83,13 @@ Gleiches Formular in vier Abschnitten:
 4. **Ihre Kontaktdaten** (Auftraggeber). Direkt unter der Überschrift der Haken **„Ich bin selbst der
    Hundehalter“**: Er überträgt Name, Telefon, E-Mail, Straße, PLZ und Ort aus Abschnitt 3 und sperrt
    diese Felder. Dann Name, Organisation/Behörde, Telefon, E-Mail, Straße und Hausnummer, PLZ, Ort,
-   Erreichbarkeit.
+   Erreichbarkeit. Behörden zusätzlich Aktenzeichen und Ansprechpartner vor Ort.
 
-Danach Datenschutz-Zustimmung (öffentlich) und Absenden. Die App zeigt die Anfragenummer
-(z. B. SOS-2026-0005) und wie viele Helfer benachrichtigt wurden. Beim Bearbeiten keine Fotos ändern.
+Danach (wenn Kosten eingeschaltet) der Hinweis **„Der Einsatz ist kostenpflichtig“** mit geschätzter
+Spanne aus den Einstellungen und Pflicht-Häkchen, dazu ein Fenster „So setzen sich die Kosten zusammen“
+(Sätze, Rechenweg, drei Beispiele; das Formular bleibt dabei erhalten). Dann Datenschutz-Zustimmung
+(öffentlich) und Absenden. Die App zeigt die Anfragenummer (z. B. SOS-2026-0005), wie viele Helfer
+benachrichtigt wurden und den persönlichen Link **Stand Ihrer Meldung**. Beim Bearbeiten keine Fotos ändern.
 
 **Fotos speichern:** in einem nicht öffentlichen Drive-Ordner „SOS Hund – Fotos“ (bei mir unter
 Projects/SOS-Hund). Zugriff über die Drive-API (erweiterter Dienst „Drive“, v3) mit dem Scope
@@ -113,15 +123,63 @@ dürfen, jeder Abruf ins Zugriffsprotokoll, bei der Anonymisierung in den Papier
   zum Antippen, Verlauf, Drucken.
 - **Anfragen-Liste:** Laufend / Erledigt / Alle, „Nur meine“, Umschalten auf Karte (OpenStreetMap,
   Leaflet), farbige Marken (ungeprüft, offen, DRINGEND/AKUT, übernommen, vor Ort, gesichert,
-  Nachbarregion, meine), Anzahl der Fotos.
+  Nachbarregion, meine), Anzahl der Fotos, Gesamtpunkt der Ampel.
+
+## Ampel und Einsatzplanung (nach dem Handout „Ampelsystem und Planung“)
+- **Ampel:** Die Regionalleitung schätzt beim Prüfen **Hund, Mensch und Gelände** je mit rot (hohe
+  Gefahr), gelb (Vorsicht) oder grün (geringe Gefahr) ein, jeweils mit kurzer Begründung. Ohne
+  vollständige Ampel keine Freigabe (im Backend geprüft). Gesamtpunkt = schlechteste Farbe. Helfer sehen
+  die Ampel schon vor dem Übernehmen; das Team kann sie im Einsatz anpassen. Link zum Dokument
+  „Ampelsystem und Planung“ (Einstellung `ampelLink`).
+- **Rollen:** Beim Übernehmen und beim Mithelfen wählt jeder seine Rolle: P1 am Hund, P2 Zureicher,
+  P3 Bindeglied (Kontakt zum Halter), P4 Behörden, P5 Reserve. Rolle im Fall änderbar, farbige Marke
+  beim Namen.
+- **Equipment:** Nach der Rolle wählt der Helfer aus seiner eigenen Ausrüstung (Mein Konto), was er
+  mitbringt, plus Freitext. Liste wie im Handout: Moxon, Cat Grabber, Polizeischild, Handschuhe,
+  Sicherheitsschuhe, Vollschutzanzug, Helm, Kabelbinder, Abwehrspray, Maulkörbe, Schlingstange,
+  Funkgeräte. Im Fall die Gesamtliste **„Equipment im Einsatz“** mit Anzahl und wer es mitbringt.
+- **Transportziel:** aufnahmefähiges Tierheim aus der Liste wählen, das Tierheim bekommt einen Push.
+
+## Live-Standorte („Wer ist wo?“)
+- Im Fall der Schalter **„Standort teilen“**; in Mein Konto kann man den Standort bei Einsätzen dauerhaft
+  freigeben (wird dann bei jedem eigenen Fall automatisch geteilt, im Fall einzeln abschaltbar).
+- Karte mit Einsatzort und dem **letzten** Standort jedes Teammitglieds, sichtbar für Team,
+  Regionalleitung und Admins. Gespeichert im Blatt `Standorte`, nur der letzte Punkt je Person,
+  gelöscht bei Abschluss, Abbruch oder Zurückgeben, spätestens nach 12 Stunden.
+
+## Kosten und Abrechnung
+- Einsätze sind kostenpflichtig, die Rechnung geht an den Melder (Auftraggeber). Sätze in den
+  Einstellungen: € je Helfer und Stunde (Standard 85), € je km hin und zurück (0,40), Fahrtpauschale,
+  Spannen für die Prognose (Dauer, Helferzahl, km), Link zu einer Preiserklärung, eigener Text, USt.
+- Eigene Seite **Kosten eines Einsatzes** mit Sätzen, Rechenweg und drei Beispielen, auf der Infoseite
+  verlinkt.
+- Nach **Abschluss oder Abbruch** bekommt jeder Helfer einen Push „Zeit und km eintragen“ und einen
+  Hinweis auf der Startseite und im Fall. Er trägt Stunden, km hin und zurück (von Hand, keine
+  automatische Berechnung) und Stauzeit ein.
+- Den Kostenbereich sieht nur die **Regionalleitung**, und erst nach dem Ende des Einsatzes. Sie
+  erstellt die Abrechnung, vorbefüllt mit den Angaben der Helfer, und daraus die **Rechnung** an den
+  Melder (Absender, Bankverbindung, USt. aus den Einstellungen) zum Drucken oder als PDF.
+
+## Stand Ihrer Meldung (Status-Link für den Auftraggeber)
+- Jede Anfrage bekommt einen geheimen Link `…/#/stand/<token>`. Er zeigt Status, Fortschritt, Verlauf,
+  Kosten und Rechnung, aber **keine Helfernamen** und keine Telefonnummern.
+- Wird nach dem Melden angezeigt und auf dem Gerät gemerkt; das Team kann ihn im Fall an den
+  Auftraggeber weitergeben. Keine Benachrichtigung über den Link.
 
 ## Verwaltung
 - **Meldungen prüfen**, **Einladungen & Registrierungen**, **Zugänge** (Suche, Rollen-Filter, Profil
   aufklappen mit Telefon, Rolle, Regionen, Neuer PIN, Deaktivieren, Löschen), **Regionen**,
-  **Mitteilung senden**, **Export**, **Einstellungen**, **Zugriffsprotokoll**, **Mein Konto**.
+  **Tierheime** (Übersicht „Aufnahmefähige Tierheime“ mit freien Plätzen), **Mitteilung senden**,
+  **Export**, **Einstellungen**, **Zugriffsprotokoll**, **Mein Konto**.
   Zähler (rote Zahl) für Ungeprüftes, Registrierungen und ungelesene Nachrichten.
+- **Zugänge:** Sortierung nach Nachname oder Vorname umschaltbar (wird gemerkt). **Doppelte Zugänge**
+  erkennen (gleiche Telefonnummer oder E-Mail; gleicher Name nur, wenn eine Nummer fehlt) und
+  zusammenführen (Regionen, Kontaktdaten, Einsätze, Verlauf).
+- **Regionenauswahl** (Mein Konto, Registrierung, Einladungen, Zugänge): gewählte Regionen oben, die
+  volle Liste mit Suche erst nach dem Aufklappen.
 - **Einstellungen:** Name des Netzwerks, Info-Seite (Markdown), Notfall-Kontakte, Datenschutzhinweis,
-  Eskalation an/aus und Minuten, Anonymisierung nach Monaten, E-Mail an Auftraggeber bei Übernahme.
+  Eskalation an/aus und Minuten, Anonymisierung nach Monaten, E-Mail an Auftraggeber bei Übernahme,
+  Link zum Ampelsystem, **Kosten & Rechnung** (siehe oben).
 - In der Regionen-Liste die Namen der Regionalleiter anzeigen.
 
 ### Deutschlandkarte (nur Admin)
@@ -151,7 +209,8 @@ dürfen, jeder Abruf ins Zugriffsprotokoll, bei der Anonymisierung in den Papier
 
 ## Datenschutz (DSGVO)
 - Adressen, Namen, Telefonnummern und Fotos sehen nur Helfer der zuständigen Region, die zuständige
-  Behörde und Admins. Push-Texte enthalten sie nie.
+  Behörde und Admins. Push-Texte enthalten sie nie. Behörden und Auftraggeber sehen keine Helfernamen.
+- Live-Standorte nur während des Einsatzes, nur der letzte Punkt, danach gelöscht.
 - Zugriffsprotokoll: wer welche Anfrage geöffnet, geändert oder exportiert hat.
 - Nach einstellbarer Frist (Standard 12 Monate) werden abgeschlossene Anfragen anonymisiert: Namen,
   Adressen, Telefonnummern, Notizen und Fotos weg; Hund, PLZ, Ort und Datum bleiben für die Statistik.
@@ -161,12 +220,17 @@ dürfen, jeder Abruf ins Zugriffsprotokoll, bei der Anonymisierung in den Papier
 `Mitglieder`, `Sitzungen`, `Einstellungen`, `Regionen` (id, name, plz, nachbarn, aktiv),
 `Einladungen`, `Registrierungen`, `Anfragen` (id, nummer, region, status, dringlichkeit, quelle,
 erstellt, erstelltVon, uebernommenVon/-Name/-Am, helfer, eskaliertAn/-Am, geaendert, abgeschlossenAm,
-anonymisiert, json), `Verlauf`, `Protokoll`, `PushAbos`, `Nachrichten`.
+anonymisiert, json), `Verlauf`, `Protokoll`, `PushAbos`, `Nachrichten`, `Standorte` (schluessel,
+anfrageId, mitgliedId, name, lat, lon, genau, zeit). Ampel, Rollen, Equipment, Transportziel, Kosten
+und Status-Token stehen im `json` der Anfrage; Ausrüstung und Tierheim-Angaben im `profil` des Mitglieds.
 
 ## Demo
 - Eigener Link zum Verschicken (`…/demo/`), gelbes Band „Demo-Modus – Beispieldaten, nur auf diesem
   Gerät gespeichert“, Schnell-Anmeldung je Rolle: Demo Admin, Rita Regional (Regionalleiterin),
-  Max Muster und Mia Helfer (Mitglieder), Vera Veterinär (Behörde), Erik Ebersberger (Nachbarregion).
+  Max Muster (Mitglied), Vera Veterinär (Behörde), Tina Tierheim (Tierheim).
+- Jede Beispielperson nur einmal, mit eigenem Namen und eigener Telefonnummer; einige Helfer sind in
+  mehreren Regionen. Drei Beispiel-Tierheime mit freien Plätzen, Beispielfälle mit Ampel, Rollen und
+  Equipment.
 - Beispieldaten: Regionen LK München, LK Freising, LK Ebersberg mit Nachbarschaft, dazu **20
   Regionalleiter mit eigener Region in ganz Deutschland** (Hamburg bis Regensburg) für die Karte;
   Anfragen in verschiedenen Zuständen, eine ungeprüfte öffentliche Meldung, eine offene Registrierung,
