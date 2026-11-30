@@ -208,6 +208,8 @@ export interface Einstellungen {
   kostenLink?: string;
   /** eigener Text des Admins auf der Seite „Kosten“ */
   kostenText?: string;
+  /** Link zum Dokument „Ampelsystem und Planung“ */
+  ampelLink?: string;
   /** nur Admin: Angaben für die Rechnung */
   rechnungAbsender?: string;
   rechnungFuss?: string;

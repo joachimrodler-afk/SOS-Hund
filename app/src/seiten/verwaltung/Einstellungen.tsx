@@ -60,6 +60,12 @@ function Inhalt() {
         <p className="text-xs text-slate-500">Immer aktiv: unsichtbare Rechenaufgabe gegen Bots, PLZ muss zu einer Region gehören, höchstens 3 Meldungen je Telefonnummer in 6 Stunden, gleiche Meldungen werden abgewiesen, Push an die Regionalleitung höchstens alle 10 Minuten.</p>
       </div>
       <div className="karte space-y-3 p-4">
+        <h2 className="font-bold">Ampelsystem</h2>
+        <Feld label="Link zum Dokument „Ampelsystem und Planung“" hilfe="Erscheint bei der Ampel (Prüfen, Fall, Einsatzplanung). Das Dokument muss für Regionalleiter und Helfer freigegeben sein, z. B. in Google Drive „Jeder mit dem Link: Betrachter“.">
+          <input className="eingabe" type="url" value={e.ampelLink ?? ''} onChange={(x) => setze({ ampelLink: x.target.value })} placeholder="https://…" />
+        </Feld>
+      </div>
+      <div className="karte space-y-3 p-4">
         <h2 className="font-bold">Kosten & Rechnung</h2>
         <div className="-mx-4 border-y border-himmel-100 dark:border-slate-700">
           <Schalter an={e.kostenAktiv !== false} onChange={(v) => setze({ kostenAktiv: v })} label="Einsätze sind kostenpflichtig"

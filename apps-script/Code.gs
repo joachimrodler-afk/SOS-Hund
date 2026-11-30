@@ -1031,13 +1031,15 @@ var STANDARD_EINSTELLUNGEN = {
   kostenKmSchaetzung: 30, // Prognose: einfache Strecke je Helfer in km
   kostenLink: '', // Link auf ein Dokument mit der ausführlichen Preiserklärung
   kostenText: '', // eigener Text auf der Seite „Kosten“ (z. B. Zahlungsweise, Ermäßigungen)
+  // Dokument zum Ampelsystem (Handout „Ampelsystem und Planung“) – bei der Ampel verlinkt
+  ampelLink: 'https://drive.google.com/file/d/12VClscnUJ6gJ7mF7SBnq2FoaGoStn0_7/view',
   rechnungAbsender: '', // Name und Anschrift des Netzwerks (mehrzeilig)
   rechnungFuss: '', // Bankverbindung, Steuernummer, Zahlungsziel …
   rechnungMwst: 0, // Umsatzsteuer in %, 0 = ohne
 };
 var KOSTEN_ZAHLEN = ['kostenStunde', 'kostenKm', 'kostenPauschale', 'kostenStundenMin', 'kostenStundenMax', 'kostenHelferMin', 'kostenHelferMax', 'kostenKmSchaetzung', 'rechnungMwst'];
 var OEFFENTLICHE_EINSTELLUNGEN = ['netzwerkName', 'info', 'notfall', 'datenschutz', 'anonymMonate', 'meldenAktiv', 'kostenAktiv', 'kostenStunde', 'kostenKm',
-  'kostenPauschale', 'kostenStundenMin', 'kostenStundenMax', 'kostenHelferMin', 'kostenHelferMax', 'kostenKmSchaetzung', 'kostenLink', 'kostenText', 'rechnungMwst'];
+  'kostenPauschale', 'kostenStundenMin', 'kostenStundenMax', 'kostenHelferMin', 'kostenHelferMax', 'kostenKmSchaetzung', 'kostenLink', 'kostenText', 'rechnungMwst', 'ampelLink'];
 
 function einstellungenLesen_() {
   var erg = JSON.parse(JSON.stringify(STANDARD_EINSTELLUNGEN));
@@ -1064,6 +1066,7 @@ function einstellungenSpeichern_(d) {
   if (d.meldenAktiv !== undefined) d.meldenAktiv = d.meldenAktiv !== false;
   if (d.kostenAktiv !== undefined) d.kostenAktiv = d.kostenAktiv !== false;
   if (d.kostenText !== undefined) d.kostenText = String(d.kostenText || '').slice(0, 4000);
+  if (d.ampelLink !== undefined) { d.ampelLink = String(d.ampelLink || '').trim(); if (d.ampelLink && !/^https:\/\//.test(d.ampelLink)) throw fehler_('Der Link zum Ampel-Dokument muss mit https:// beginnen', 400); }
   KOSTEN_ZAHLEN.forEach(function (k) { if (d[k] !== undefined) d[k] = Math.max(0, Math.round((Number(String(d[k]).replace(',', '.')) || 0) * 100) / 100); });
   if (d.kostenLink !== undefined && d.kostenLink && !/^https:\/\//.test(String(d.kostenLink))) throw fehler_('Der Link zur Preiserklärung muss mit https:// beginnen', 400);
   mitSperre_(function () {

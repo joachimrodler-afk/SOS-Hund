@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { api } from '../lib/api';
 import {
@@ -6,7 +6,7 @@ import {
   type AmpelBereich, type AmpelFarbe, type Einsatz, type EinsatzRolle, type MaterialPosten,
 } from '../lib/einsatz';
 import { klassen } from '../lib/helfer';
-import type { AnfrageDetail } from '../lib/model';
+import type { AnfrageDetail, Einstellungen } from '../lib/model';
 import { useSitzung } from '../lib/sitzung';
 import { TelLink } from './Anfrage';
 import { Icon } from './Icon';
@@ -95,7 +95,26 @@ export function AmpelFelder({ werte, darf, laedt, aendern }: { werte: AmpelWerte
         })}
       </div>
       {darf && <p className="text-xs text-slate-500">Antippen wechselt: grün (geringe Gefahr) → gelb (Vorsicht) → rot (hohe Gefahr) → offen.</p>}
+      <AmpelDokument />
     </div>
+  );
+}
+
+/** Link zum Handout „Ampelsystem und Planung“ (in den Einstellungen änderbar) */
+let ampelLinkLaden: Promise<string> | null = null;
+function AmpelDokument() {
+  const [link, setLink] = useState('');
+  useEffect(() => {
+    ampelLinkLaden ??= api<Einstellungen>('einstellungen').then((e) => e.ampelLink ?? '').catch(() => { ampelLinkLaden = null; return ''; });
+    let aus = false;
+    void ampelLinkLaden.then((l) => !aus && setLink(l));
+    return () => { aus = true; };
+  }, []);
+  if (!link) return null;
+  return (
+    <a href={link} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-himmel-700 underline dark:text-himmel-300">
+      <Icon name="extern" className="h-4 w-4" /> Dokument „Ampelsystem und Planung“ öffnen
+    </a>
   );
 }
 
