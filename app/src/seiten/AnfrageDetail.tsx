@@ -127,7 +127,7 @@ function Inhalt({ id }: { id: string }) {
               <Knopf art="gefahr" laedt={arbeitet === 'verwerfen'} onClick={() => aktion('verwerfen', 'anfrage_pruefen', { freigeben: false, notiz: prompt('Grund (optional):') ?? '' })}>Verwerfen</Knopf>
               <Knopf laedt={arbeitet === 'freigeben'} disabled={!a.region || !ampelVollstaendig(pruefAmpel)} onClick={() => aktion('freigeben', 'anfrage_pruefen', { freigeben: true, ampel: pruefAmpel })}><Icon name="haken" className="h-5 w-5" /> Freigeben</Knopf>
             </div>
-            {!ampelVollstaendig(pruefAmpel) && <p className="text-center text-xs text-slate-500">Freigeben geht, sobald alle vier Felder eingeschätzt sind.</p>}
+            {!ampelVollstaendig(pruefAmpel) && <p className="text-center text-xs text-slate-500">Freigeben geht, sobald alle drei Felder eingeschätzt sind.</p>}
             {a.quelle === 'oeffentlich' && (
               <Knopf art="leise" className="w-full" laedt={arbeitet === 'sperren'}
                 onClick={() => aktion('sperren', 'meldungen_verwerfen', { ids: [a.id], sperren: true, notiz: 'Missbrauch' }, 'Meldung verwerfen und die Telefonnummer des Melders sperren? Weitere Meldungen von dieser Nummer werden dann still verworfen.')}>

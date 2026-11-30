@@ -1519,7 +1519,7 @@ function anfragePruefen_(d, s) {
   if (freigeben && !a.region) throw fehler_('Bitte zuerst eine Region zuordnen', 400);
   // Gefahrenbeurteilung (Ampel) ist Pflicht vor der Freigabe – neu mitgeschickt oder schon gespeichert
   var ampel = d.ampel !== undefined ? ampelPruefen_(d.ampel) : ((details_(a).einsatz || {}).ampel || null);
-  if (freigeben && !ampelVollstaendig_(ampel)) throw fehler_('Bitte vor der Freigabe die Ampel für Hund, Mensch, Umgebung und Türen einschätzen', 400);
+  if (freigeben && !ampelVollstaendig_(ampel)) throw fehler_('Bitte vor der Freigabe die Ampel für Hund, Mensch und Gelände einschätzen', 400);
   mitSperre_(function () {
     aktualisiereZeile_('Anfragen', 'id', a.id, function (r) {
       if (ampel && d.ampel !== undefined) { var j = details_(r); j.einsatz = j.einsatz || {}; j.einsatz.ampel = ampel; r.json = JSON.stringify(j); }
@@ -1620,14 +1620,14 @@ function anfrageHelfen_(d, s) {
 // Einsatzplanung (nach Handout „Ampelsystem und Planung“)
 // ---------------------------------------------------------------------
 // Gespeichert im JSON der Anfrage unter „einsatz“:
-//   ampel:       { hund|mensch|umgebung|tueren: { farbe: rot|gelb|gruen, notiz } }
+//   ampel:       { hund|mensch|umgebung: { farbe: rot|gelb|gruen, notiz } }  (umgebung = „Gelände“ laut Handout)
 //   rollen:      { mitgliedId: P1…P5 }  – jeder Helfer wählt seine Rolle beim Übernehmen/Mithelfen
 //   material:    { mitgliedId: [{ name, anzahl }] } – jeder Helfer trägt sein Material ein
 //   kontakte:    [{ funktion, name, telefon }] – wichtige Ansprechpartner (Veterinäramt, Tierheim, Polizei …)
 //   besprechung: { punkt: true|false …, abbruch: 'Amsel', ziel: '…' }
 var ZUSATZ_DATEN = ['einsatz', 'transport', 'kosten', 'statusToken'];
 var EINSATZ_ROLLEN = ['P1', 'P2', 'P3', 'P4', 'P5'];
-var AMPEL_BEREICHE = ['hund', 'mensch', 'umgebung', 'tueren'];
+var AMPEL_BEREICHE = ['hund', 'mensch', 'umgebung']; // Hund, Mensch, Gelände – wie im Handout
 var AMPEL_FARBEN = ['rot', 'gelb', 'gruen'];
 var BESPRECHUNG_PUNKTE = ['rollen', 'halter', 'hund', 'gelaende', 'abbruch', 'behoerden', 'ziel'];
 

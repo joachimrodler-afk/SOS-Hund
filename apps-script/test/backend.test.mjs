@@ -131,7 +131,7 @@ for (const [s, t] of [[admin, 'T-admin'], [rita, 'T-rita'], [max, 'T-max'], [mia
 }
 
 // ---------------------------------------------------------------- Anfrage einer Behörde
-const AMPEL_VOLL = { hund: { farbe: 'gelb' }, mensch: { farbe: 'gruen' }, umgebung: { farbe: 'gruen' }, tueren: { farbe: 'gruen' } };
+const AMPEL_VOLL = { hund: { farbe: 'gelb' }, mensch: { farbe: 'gruen' }, umgebung: { farbe: 'gruen' } };
 const anfrage = {
   kostenAkzeptiert: true,
   dringlichkeit: 'dringend',
@@ -211,7 +211,7 @@ assert.equal(ok(aufruf('anfragen_liste', {}, max.token)).length, 0, 'Mitglieder 
 nein(aufruf('anfrage_pruefen', { id: meldung.id, freigeben: true }, max.token), 'nur Leitung');
 pushes.length = 0;
 nein(aufruf('anfrage_pruefen', { id: meldung.id, freigeben: true }, rita.token), 'Ampel Pflicht');
-nein(aufruf('anfrage_pruefen', { id: meldung.id, freigeben: true, ampel: { ...AMPEL_VOLL, tueren: { farbe: '' } } }, rita.token), 'Ampel unvollständig');
+nein(aufruf('anfrage_pruefen', { id: meldung.id, freigeben: true, ampel: { ...AMPEL_VOLL, umgebung: { farbe: '' } } }, rita.token), 'Ampel unvollständig');
 const gepr = ok(aufruf('anfrage_pruefen', { id: meldung.id, freigeben: true, ampel: { ...AMPEL_VOLL, hund: { farbe: 'rot', notiz: 'beißt' } } }, rita.token));
 { const k = ok(aufruf('anfragen_liste', {}, max.token)).find((x) => x.id === meldung.id);
   assert.equal(k.ampel, 'rot', 'Gesamtampel für Helfer in der Liste');

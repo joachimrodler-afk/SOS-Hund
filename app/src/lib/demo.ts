@@ -17,7 +17,7 @@ import { sicherSchreiben } from './api';
 import code from '../../../apps-script/Code.gs?raw';
 import { backendLaden, gasDienste, neueTabelle, sha256 } from './gasMock.js';
 
-const KEY = 'sos.demo.v12';
+const KEY = 'sos.demo.v13';
 const KEY_DATEIEN = 'sos.demo.dateien';
 
 export const DEMO_ZUGAENGE = [
@@ -60,7 +60,7 @@ function speichern() {
 }
 
 function laden() {
-  try { localStorage.removeItem('sos.demo.v1'); localStorage.removeItem('sos.demo.v2'); localStorage.removeItem('sos.demo.v3'); localStorage.removeItem('sos.demo.v4'); localStorage.removeItem('sos.demo.v5'); localStorage.removeItem('sos.demo.v6'); localStorage.removeItem('sos.demo.v7'); localStorage.removeItem('sos.demo.v8'); localStorage.removeItem('sos.demo.v9'); localStorage.removeItem('sos.demo.v10'); localStorage.removeItem('sos.demo.v11'); } catch { /* alte Demo-Daten */ }
+  try { localStorage.removeItem('sos.demo.v1'); localStorage.removeItem('sos.demo.v2'); localStorage.removeItem('sos.demo.v3'); localStorage.removeItem('sos.demo.v4'); localStorage.removeItem('sos.demo.v5'); localStorage.removeItem('sos.demo.v6'); localStorage.removeItem('sos.demo.v7'); localStorage.removeItem('sos.demo.v8'); localStorage.removeItem('sos.demo.v9'); localStorage.removeItem('sos.demo.v10'); localStorage.removeItem('sos.demo.v11'); localStorage.removeItem('sos.demo.v12'); } catch { /* alte Demo-Daten */ }
   let gespeichert: Zustand | null = null;
   try {
     gespeichert = JSON.parse(localStorage.getItem(KEY) || 'null');
@@ -197,7 +197,7 @@ function beispieldaten() {
     auftraggeber: { name: 'Vera Veterinär', organisation: '', telefon: '089 6221-0', email: 'veterinaeramt@example.org', erreichbar: 'Mo–Fr 8–16 Uhr' },
   }, vera)).id;
   // Gefahrenbeurteilung der Regionalleitung – Helfer sehen sie vor dem Übernehmen
-  ok(aufruf('einsatz_speichern', { id: a1, ampel: { hund: { farbe: 'rot', notiz: 'hat bereits gebissen' }, mensch: { farbe: 'gelb', notiz: 'Halter aufgebracht' }, umgebung: { farbe: 'gruen', notiz: '' }, tueren: { farbe: 'gelb', notiz: 'Hoftor nur von innen zu öffnen' } } }, rita));
+  ok(aufruf('einsatz_speichern', { id: a1, ampel: { hund: { farbe: 'rot', notiz: 'hat bereits gebissen' }, mensch: { farbe: 'gelb', notiz: 'Halter aufgebracht' }, umgebung: { farbe: 'gelb', notiz: 'Hinterhof, Hoftor nur von innen zu öffnen' } } }, rita));
   vorMinuten(a1, 12);
   // 2) Öffentliche Meldung: akut, ungeprüft
   ok(aufruf('melden', {
@@ -224,7 +224,7 @@ function beispieldaten() {
   // Einsatzplanung wie im Handout: Ampel und Material je Helfer
   ok(aufruf('einsatz_speichern', { id: a3,
     ampel: { hund: { farbe: 'gelb', notiz: 'sehr ängstlich, flüchtet, beißt nur in die Enge getrieben' }, mensch: { farbe: 'gruen', notiz: '' },
-      umgebung: { farbe: 'rot', notiz: 'Staatsstraße 300 m entfernt' }, tueren: { farbe: 'gruen', notiz: 'offenes Feld, kein Zugang nötig' } },
+      umgebung: { farbe: 'rot', notiz: 'Staatsstraße 300 m entfernt' } },
     material: [{ name: 'Lebendfalle', anzahl: 1 }, { name: 'Moxon', anzahl: 2 }, { name: 'Handschuhe', anzahl: 1 }, { name: 'Funkgerät', anzahl: 1 }],
   }, max));
   ok(aufruf('einsatz_speichern', { id: a3, material: [{ name: 'Sicherheitsschuhe', anzahl: 1 }, { name: 'Moxon', anzahl: 2 }, { name: 'Fangstange', anzahl: 1 }, { name: 'Funkgerät', anzahl: 1 }] }, mia));

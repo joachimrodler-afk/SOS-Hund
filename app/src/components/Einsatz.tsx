@@ -63,12 +63,12 @@ export const leereAmpel = (e?: Einsatz): AmpelWerte =>
   Object.fromEntries(AMPEL.map((b) => [b.id, e?.ampel?.[b.id] ?? { farbe: '' as AmpelFarbe, notiz: '' }])) as AmpelWerte;
 export const ampelVollstaendig = (w: AmpelWerte) => AMPEL.every((b) => !!w[b.id]?.farbe);
 
-/** Die vier Felder der Gefahrenbeurteilung (Hund, Mensch, Umgebung, Türen) – antippen wechselt die Farbe */
+/** Die drei Felder der Gefahrenbeurteilung (Hund, Mensch, Gelände) – antippen wechselt die Farbe */
 export function AmpelFelder({ werte, darf, laedt, aendern }: { werte: AmpelWerte; darf: boolean; laedt?: boolean; aendern: (neu: AmpelWerte) => Promise<unknown> | void }) {
   const [notizFuer, setNotizFuer] = useState<AmpelBereich | null>(null);
   return (
     <div className="space-y-2">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="grid grid-cols-3 gap-2">
         {AMPEL.map((x) => {
           const w = werte[x.id];
           return (

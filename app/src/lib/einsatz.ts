@@ -2,7 +2,8 @@
 
 export type EinsatzRolle = 'P1' | 'P2' | 'P3' | 'P4' | 'P5';
 export type AmpelFarbe = '' | 'rot' | 'gelb' | 'gruen';
-export type AmpelBereich = 'hund' | 'mensch' | 'umgebung' | 'tueren';
+/** umgebung = „Gelände“ laut Handout */
+export type AmpelBereich = 'hund' | 'mensch' | 'umgebung';
 
 export interface MaterialPosten { name: string; anzahl: number }
 export interface Ansprechpartner { funktion: string; name: string; telefon: string }
@@ -39,8 +40,7 @@ export const MATERIAL_ALLE = ['Sicherheitsschuhe', 'Vollschutzhose', 'Vollschutz
 export const AMPEL: { id: AmpelBereich; titel: string }[] = [
   { id: 'hund', titel: 'Hund' },
   { id: 'mensch', titel: 'Mensch' },
-  { id: 'umgebung', titel: 'Umgebung' },
-  { id: 'tueren', titel: 'Türen / Zugänge' },
+  { id: 'umgebung', titel: 'Gelände' },
 ];
 export const AMPEL_NAME: Record<Exclude<AmpelFarbe, ''>, string> = { rot: 'hohe Gefahr', gelb: 'Vorsicht', gruen: 'geringe Gefahr' };
 export const AMPEL_KLASSE: Record<AmpelFarbe, string> = {
