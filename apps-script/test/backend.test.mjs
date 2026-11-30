@@ -452,7 +452,8 @@ const mitChip = behoerdeAnlegen({ ...anfrage, hund: { ...anfrage.hund, chip: '27
   ok(aufruf('anfrage_helfen', { id: e1.id, dabei: true, rolle: 'P2' }, tom.token));
   nein(aufruf('einsatz_speichern', { id: e1.id, rolle: 'P7' }, tom.token), 'unbekannte Rolle');
   ok(aufruf('einsatz_speichern', { id: e1.id, material: [{ name: 'Moxon', anzahl: 2 }, { name: '', anzahl: 1 }] }, tom.token));
-  ok(aufruf('einsatz_speichern', { id: e1.id, ampel: { hund: { farbe: 'rot', notiz: 'beißt' }, mensch: { farbe: 'lila' } } }, max.token));
+  assert.match(nein(aufruf('einsatz_speichern', { id: e1.id, ampel: { hund: { farbe: 'gruen' } } }, max.token), 'Helfer ändern die Ampel nicht').fehler, /Regionalleitung/);
+  ok(aufruf('einsatz_speichern', { id: e1.id, ampel: { hund: { farbe: 'rot', notiz: 'beißt' }, mensch: { farbe: 'lila' } } }, rita.token));
   ok(aufruf('einsatz_speichern', { id: e1.id, kontakte: [{ funktion: 'Polizei', name: 'Hr. Foley', telefon: '110' }, {}] }, max.token));
   let det = ok(aufruf('einsatz_speichern', { id: e1.id, besprechung: { rollen: true, abbruchwort: 'Amsel', fremd: true } }, max.token));
   const ein = det.details.einsatz;

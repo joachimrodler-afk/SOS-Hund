@@ -1880,7 +1880,10 @@ function einsatzSpeichern_(d, s) {
         e.material = e.material || {};
         e.material[s.mitgliedId] = materialListe_(d.material);
       }
-      if (d.ampel !== undefined) e.ampel = ampelPruefen_(d.ampel);
+      if (d.ampel !== undefined) {
+        if (!leitetRegion_(s, a.region)) throw fehler_('Die Gefahrenbeurteilung kann nur die Regionalleitung ändern', 403);
+        e.ampel = ampelPruefen_(d.ampel);
+      }
       if (d.kontakte !== undefined) {
         e.kontakte = (Array.isArray(d.kontakte) ? d.kontakte : []).slice(0, 12).map(function (k) {
           return { funktion: txtFeld_(k && k.funktion, 40), name: txtFeld_(k && k.name, 80), telefon: txtFeld_(k && k.telefon, 40) };

@@ -155,7 +155,7 @@ dürfen, jeder Abruf ins Zugriffsprotokoll, bei der Anonymisierung in den Papier
 - **Ampel:** Die Regionalleitung schätzt beim Prüfen **Hund, Mensch und Gelände** je mit rot (hohe
   Gefahr), gelb (Vorsicht) oder grün (geringe Gefahr) ein, jeweils mit kurzer Begründung. Ohne
   vollständige Ampel keine Freigabe (im Backend geprüft). Gesamtpunkt = schlechteste Farbe. Helfer sehen
-  die Ampel schon vor dem Übernehmen; das Team kann sie im Einsatz anpassen. Link zum Dokument
+  die Ampel schon vor dem Übernehmen. Ändern kann sie nur die Regionalleitung (im Backend geprüft). Link zum Dokument
   „Ampelsystem und Planung“ (Einstellung `ampelLink`).
 - **Rollen:** Beim Übernehmen und beim Mithelfen wählt jeder seine Rolle: P1 am Hund, P2 Zureicher,
   P3 Bindeglied (Kontakt zum Halter), P4 Behörden, P5 Reserve. Die Rollen werden **der Reihe nach**

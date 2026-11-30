@@ -249,7 +249,8 @@ export function EinsatzPlanung({ a, setA }: { a: AnfrageDetail; setA: (a: Anfrag
       {fehler && <Hinweis art="fehler">{fehler}</Hinweis>}
 
       <Abschnitt titel="Gefahrenbeurteilung (Ampel)">
-        <AmpelFelder werte={alleAmpel()} darf={darf} laedt={arbeitet === 'ampel'} aendern={(neu) => speichern('ampel', { ampel: neu })} />
+        {!a.rechte.leiten && <p className="text-xs text-slate-500">Eingeschätzt von der Regionalleitung – ändern kann sie nur die Regionalleitung.</p>}
+        <AmpelFelder werte={alleAmpel()} darf={darf && !!a.rechte.leiten} laedt={arbeitet === 'ampel'} aendern={(neu) => speichern('ampel', { ampel: neu })} />
       </Abschnitt>
 
       <Abschnitt titel="Rollen und Material" aktion={imTeam && darf && (
