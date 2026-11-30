@@ -2,26 +2,13 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
 import { euro, postenBetrag, zahlDe } from '../lib/kosten';
-import type { Adresse, AnfrageDetail, KostenPosten, KostenSaetze } from '../lib/model';
-import { ortSuchen, strassenKm, type Punkt } from '../lib/route';
+import type { AnfrageDetail, KostenPosten, KostenSaetze } from '../lib/model';
 import { Icon } from './Icon';
 import { Hinweis, Knopf } from './ui';
 import { klassen } from '../lib/helfer';
 import { useSitzung } from '../lib/sitzung';
 
 type Zeile = { id: string; name: string; stunden: string; km: string; stauMin: string; start: string };
-
-/** km hin und zurück: Start → Einsatzort (→ Tierheim) → Start, über OpenStreetMap */
-async function kmFuer(a: AnfrageDetail, startText: string) {
-  const ad: Partial<Adresse> = a.details.adresse ?? {};
-  const start = await ortSuchen(startText);
-  const einsatz: Punkt = ad.lat && ad.lon ? { lat: ad.lat, lon: ad.lon } : await ortSuchen([ad.strasse, `${ad.plz ?? ''} ${ad.ort ?? ''}`].filter(Boolean).join(', '));
-  const tr = a.details.transport;
-  const punkte = [start, einsatz];
-  if (tr && (tr.ort || tr.plz)) punkte.push(await ortSuchen([tr.strasse, `${tr.plz} ${tr.ort}`].filter(Boolean).join(', ')));
-  punkte.push(start);
-  return strassenKm(punkte);
-}
 
 /** Nach Abschluss: jeder Helfer trägt seine Einsatzzeit, km und Stauzeit selbst ein */
 export function KostenAngabeKarte({ a, setA }: { a: AnfrageDetail; setA: (a: AnfrageDetail) => void }) {
@@ -34,11 +21,6 @@ export function KostenAngabeKarte({ a, setA }: { a: AnfrageDetail; setA: (a: Anf
   const [fehler, setFehler] = useState('');
   if (!a.rechte.kostenAngabe) return null;
 
-  async function km() {
-    if (!w.start.trim()) { setFehler('Bitte zuerst deinen Startort eintragen, z. B. PLZ und Ort.'); return; }
-    setLaedt('km'); setFehler('');
-    try { setW({ ...w, km: zahlDe(await kmFuer(a, w.start)) }); } catch (e) { setFehler('Entfernung nicht berechnet: ' + (e as Error).message + ' – bitte die km von Hand eintragen.'); } finally { setLaedt(''); }
-  }
   async function speichern() {
     setLaedt('speichern'); setFehler('');
     try { setA(await api<AnfrageDetail>('kosten_angabe', { id: a.id, stunden: zuZahl(w.stunden), km: zuZahl(w.km), stauMin: zuZahl(w.stauMin), start: w.start })); setEdit(false); }
@@ -63,11 +45,6 @@ export function KostenAngabeKarte({ a, setA }: { a: AnfrageDetail; setA: (a: Anf
             <label className="text-xs"><span className="label">km hin + zurück</span><input className="eingabe" inputMode="decimal" value={w.km} onChange={(e) => setW({ ...w, km: e.target.value })} /></label>
             <label className="text-xs"><span className="label">Stau (Min.)</span><input className="eingabe" inputMode="numeric" value={w.stauMin} onChange={(e) => setW({ ...w, stauMin: e.target.value })} placeholder="0" /></label>
           </div>
-          <div className="flex gap-2">
-            <input className="eingabe text-sm" value={w.start} onChange={(e) => setW({ ...w, start: e.target.value })} placeholder="Dein Startort, z. B. 85737 Ismaning" aria-label="Startort" />
-            <Knopf art="sekundaer" className="shrink-0 px-3 text-sm" laedt={laedt === 'km'} onClick={km}><Icon name="route" className="h-4 w-4" /> km</Knopf>
-          </div>
-          <p className="text-xs text-slate-500">„km“ berechnet die Strecke Startort → Einsatzort{a.details.transport ? ' → Tierheim' : ''} → zurück über OpenStreetMap.</p>
           {!zuZahl(w.stunden) && <p className="text-center text-sm font-semibold text-amber-700 dark:text-amber-300">Bitte zuerst die Stunden eintragen, z. B. 2,5.</p>}
           <Knopf className="w-full" laedt={laedt === 'speichern'} disabled={!zuZahl(w.stunden)} onClick={speichern}>Speichern</Knopf>
         </div>
@@ -100,16 +77,6 @@ export function KostenAbschnitt({ a, setA }: { a: AnfrageDetail; setA: (a: Anfra
     for (const p of vorhanden) if (!p.id || !a.team.some((t) => t.id === p.id)) zeilen.push({ id: p.id, name: p.name, stunden: zahlDe(p.stunden), km: zahlDe(p.km), stauMin: String(p.stauMin), start: p.start });
     setEdit(zeilen.length ? zeilen : [{ id: '', name: '', stunden: '', km: '', stauMin: '', start: '' }]);
     setNotiz(ab?.notiz ?? '');
-  }
-
-  async function kmBerechnen(i: number) {
-    const z = edit![i];
-    if (!z.start.trim()) { setFehler('Bitte zuerst den Startort eintragen (z. B. PLZ und Ort des Helfers).'); return; }
-    setLaedt('km' + i); setFehler('');
-    try {
-      const km = await kmFuer(a, z.start);
-      setEdit(edit!.map((x, j) => (j === i ? { ...x, km: zahlDe(km) } : x)));
-    } catch (e) { setFehler('Entfernung nicht berechnet: ' + (e as Error).message + ' – bitte die km von Hand eintragen.'); } finally { setLaedt(''); }
   }
 
   async function speichern() {
@@ -153,7 +120,7 @@ export function KostenAbschnitt({ a, setA }: { a: AnfrageDetail; setA: (a: Anfra
       )}
       {edit ? (
         <div className="space-y-3">
-          <p className="text-sm text-slate-500">Je Helfer: Einsatzzeit, gefahrene km (hin und zurück) und Wartezeit im Stau. Die km kann die App über OpenStreetMap berechnen.</p>
+          <p className="text-sm text-slate-500">Je Helfer: Einsatzzeit, gefahrene km (hin und zurück) und Wartezeit im Stau.</p>
           {edit.map((z, i) => {
             const setz = (x: Partial<Zeile>) => setEdit(edit.map((y, j) => (j === i ? { ...y, ...x } : y)));
             return (
@@ -163,13 +130,9 @@ export function KostenAbschnitt({ a, setA }: { a: AnfrageDetail; setA: (a: Anfra
                   <button type="button" className="flex h-12 w-10 shrink-0 items-center justify-center text-slate-500" onClick={() => setEdit(edit.filter((_, j) => j !== i))} aria-label="Zeile entfernen"><Icon name="x" className="h-5 w-5" /></button>
                 </div>
                 <div className="grid grid-cols-3 gap-2">
-                  <label className="text-xs"><span className="label">Stunden</span><input className="eingabe" inputMode="decimal" value={z.stunden} onChange={(e) => setz({ stunden: e.target.value })} placeholder="2,5" /></label>
+                  <label className="text-xs"><span className="label">Stunden</span><input className="eingabe" inputMode="decimal" value={z.stunden} onChange={(e) => setz({ stunden: e.target.value })} /></label>
                   <label className="text-xs"><span className="label">km hin + zurück</span><input className="eingabe" inputMode="decimal" value={z.km} onChange={(e) => setz({ km: e.target.value })} /></label>
                   <label className="text-xs"><span className="label">Stau (Min.)</span><input className="eingabe" inputMode="numeric" value={z.stauMin} onChange={(e) => setz({ stauMin: e.target.value })} placeholder="0" /></label>
-                </div>
-                <div className="flex gap-2">
-                  <input className="eingabe text-sm" value={z.start} onChange={(e) => setz({ start: e.target.value })} placeholder="Startort, z. B. 85737 Ismaning" aria-label="Startort" />
-                  <Knopf art="sekundaer" className="shrink-0 px-3 text-sm" laedt={laedt === 'km' + i} onClick={() => kmBerechnen(i)}><Icon name="route" className="h-4 w-4" /> km</Knopf>
                 </div>
                 <p className="text-right text-sm font-semibold">{euro(postenBetrag({ stunden: zuZahl(z.stunden), km: zuZahl(z.km), stauMin: zuZahl(z.stauMin) }, saetze))}</p>
               </div>
