@@ -1,10 +1,9 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { api } from '../lib/api';
-import { verkleinern } from '../lib/bilder';
 import {
-  AMPEL, AMPEL_KLASSE, AMPEL_NAME, BESPRECHUNG, KONTAKT_FUNKTIONEN, MATERIAL_ALLE, ROLLEN, VOR_ORT, gesamtAmpel, packliste, rolleInfo,
-  type AmpelBereich, type AmpelFarbe, type Ansprechpartner, type Besprechung, type Einsatz, type EinsatzRolle, type MaterialPosten,
+  AMPEL, AMPEL_KLASSE, AMPEL_NAME, MATERIAL_ALLE, ROLLEN, gesamtAmpel, packliste, rolleInfo,
+  type AmpelBereich, type AmpelFarbe, type Einsatz, type EinsatzRolle, type MaterialPosten,
 } from '../lib/einsatz';
 import { klassen } from '../lib/helfer';
 import type { AnfrageDetail } from '../lib/model';
@@ -159,7 +158,7 @@ function MaterialEditor({ start, rolle, speichern, abbrechen }: { start: Materia
 
 /**
  * Einsatzplanung im Fall: Gefahrenbeurteilung (Ampel), Rollen P1–P5 mit Material, Packliste,
- * Ansprechpartner, Lageplan und Einsatzbesprechung – aufgebaut wie die Planungstafel im Handout.
+ * Transportziel – aufgebaut wie die Planungstafel im Handout.
  */
 export function EinsatzPlanung({ a, setA }: { a: AnfrageDetail; setA: (a: AnfrageDetail) => void }) {
   const s = useSitzung()!;
@@ -171,8 +170,6 @@ export function EinsatzPlanung({ a, setA }: { a: AnfrageDetail; setA: (a: Anfrag
   const [arbeitet, setArbeitet] = useState('');
   const [rolleOffen, setRolleOffen] = useState(false);
   const [materialOffen, setMaterialOffen] = useState(false);
-  const [kontakte, setKontakte] = useState<Ansprechpartner[] | null>(null);
-  const datei = useRef<HTMLInputElement>(null);
 
   async function speichern(name: string, daten: Record<string, unknown>, aufruf = 'einsatz_speichern') {
     setArbeitet(name); setFehler('');
@@ -182,17 +179,6 @@ export function EinsatzPlanung({ a, setA }: { a: AnfrageDetail; setA: (a: Anfrag
   const alleAmpel = () => leereAmpel(e);
   const ges = gesamtAmpel(e);
   const pack = packliste(e);
-  const b: Besprechung = e.besprechung ?? {};
-  const besprechung = (neu: Partial<Besprechung>) => speichern('besprechung', { besprechung: { ...b, ...neu } });
-
-  async function lageplan(liste: FileList | null) {
-    if (!liste?.length) return;
-    setArbeitet('foto'); setFehler('');
-    try {
-      const f = await verkleinern(liste[0]);
-      setA(await api<AnfrageDetail>('anfrage_fotos_dazu', { id: a.id, fotos: [{ mime: f.mime, data: f.data }] }));
-    } catch (err) { setFehler((err as Error).message); } finally { setArbeitet(''); if (datei.current) datei.current.value = ''; }
-  }
 
   return (
     <section className="karte space-y-4 p-4">
@@ -245,73 +231,8 @@ export function EinsatzPlanung({ a, setA }: { a: AnfrageDetail; setA: (a: Anfrag
         </Abschnitt>
       )}
 
-      <Abschnitt titel="Wichtige Ansprechpartner" aktion={darf && !kontakte && (
-        <Knopf art="leise" className="min-h-9 px-2 text-sm" onClick={() => setKontakte(e.kontakte?.length ? e.kontakte : [{ funktion: 'Veterinäramt', name: '', telefon: '' }])}>Bearbeiten</Knopf>
-      )}>
-        {kontakte ? (
-          <div className="space-y-2">
-            {kontakte.map((k, i) => {
-              const setzeK = (neu: Partial<Ansprechpartner>) => setKontakte(kontakte.map((x, j) => (j === i ? { ...x, ...neu } : x)));
-              return (
-                <div key={i} className="grid grid-cols-[1fr_1fr_auto] gap-1 sm:grid-cols-[10rem_1fr_9rem_auto]">
-                  <select className="eingabe col-span-3 sm:col-span-1" value={k.funktion} onChange={(ev) => setzeK({ funktion: ev.target.value })} aria-label="Funktion">
-                    {[...new Set([...KONTAKT_FUNKTIONEN, k.funktion])].filter(Boolean).map((f) => <option key={f}>{f}</option>)}
-                  </select>
-                  <input className="eingabe" value={k.name} onChange={(ev) => setzeK({ name: ev.target.value })} placeholder="Name" maxLength={80} aria-label="Name" />
-                  <input className="eingabe" type="tel" value={k.telefon} onChange={(ev) => setzeK({ telefon: ev.target.value })} placeholder="Telefon" maxLength={40} aria-label="Telefon" />
-                  <button type="button" className="flex h-12 w-10 items-center justify-center text-slate-500" onClick={() => setKontakte(kontakte.filter((_, j) => j !== i))} aria-label="Ansprechpartner entfernen"><Icon name="x" className="h-5 w-5" /></button>
-                </div>
-              );
-            })}
-            <Knopf art="leise" className="w-full" onClick={() => setKontakte([...kontakte, { funktion: 'Polizei', name: '', telefon: '' }])}><Icon name="plus" className="h-5 w-5" /> Ansprechpartner hinzufügen</Knopf>
-            <div className="grid grid-cols-2 gap-2">
-              <Knopf art="leise" onClick={() => setKontakte(null)}>Abbrechen</Knopf>
-              <Knopf laedt={arbeitet === 'kontakte'} onClick={async () => { if (await speichern('kontakte', { kontakte })) setKontakte(null); }}>Speichern</Knopf>
-            </div>
-          </div>
-        ) : e.kontakte?.length ? (
-          <ul className="space-y-1 text-sm">
-            {e.kontakte.map((k, i) => <li key={i} className="flex flex-wrap items-center gap-2"><span className="w-28 text-slate-500">{k.funktion}</span><b>{k.name}</b>{k.telefon && <TelLink nummer={k.telefon} />}</li>)}
-          </ul>
-        ) : <p className="text-sm text-slate-500">Noch keine Ansprechpartner eingetragen.</p>}
-      </Abschnitt>
-
       <Abschnitt titel="Transportziel (Tierheim)">
         <TransportZiel a={a} setA={setA} />
-      </Abschnitt>
-
-      <Abschnitt titel="Lageplan" aktion={darf && (
-        <Knopf art="leise" className="min-h-9 px-2 text-sm" laedt={arbeitet === 'foto'} onClick={() => datei.current?.click()}><Icon name="kamera" className="h-4 w-4" /> Foto / Skizze</Knopf>
-      )}>
-        <p className="text-sm text-slate-500">Eine Skizze oder ein Foto vom Gelände mit Ein- und Ausgängen. Es erscheint oben bei den Fotos.</p>
-        <input ref={datei} type="file" accept="image/*" className="hidden" onChange={(ev) => void lageplan(ev.target.files)} />
-      </Abschnitt>
-
-      <Abschnitt titel="Einsatzbesprechung">
-        <ul className="space-y-1">
-          {BESPRECHUNG.map((p) => (
-            <li key={p.id}>
-              <label className="flex min-h-10 items-center gap-3 text-sm">
-                <input type="checkbox" className="h-5 w-5" checked={!!b[p.id]} disabled={!darf || arbeitet === 'besprechung'} onChange={(ev) => void besprechung({ [p.id]: ev.target.checked })} />
-                <span className={klassen(b[p.id] && 'text-slate-500 line-through')}>{p.text}</span>
-              </label>
-            </li>
-          ))}
-        </ul>
-        <div className="grid gap-2 sm:grid-cols-2">
-          <label className="text-sm"><span className="label">Abbruchwort</span>
-            <input className="eingabe" defaultValue={b.abbruchwort ?? ''} disabled={!darf} maxLength={40} placeholder="z. B. Amsel"
-              onBlur={(ev) => ev.target.value !== (b.abbruchwort ?? '') && void besprechung({ abbruchwort: ev.target.value })} />
-          </label>
-          <label className="text-sm"><span className="label">Ziel für den Hund</span>
-            <input className="eingabe" defaultValue={b.zielText ?? ''} disabled={!darf} maxLength={200} placeholder="z. B. Tierheim Musterstadt"
-              onBlur={(ev) => ev.target.value !== (b.zielText ?? '') && void besprechung({ zielText: ev.target.value })} />
-          </label>
-        </div>
-        <details className="text-sm">
-          <summary className="cursor-pointer font-semibold text-himmel-700 dark:text-himmel-300">Vor Ort beachten</summary>
-          <ul className="mt-1 list-disc space-y-0.5 pl-5 text-slate-600 dark:text-slate-300">{VOR_ORT.map((t) => <li key={t}>{t}</li>)}</ul>
-        </details>
       </Abschnitt>
 
       {rolleOffen && (

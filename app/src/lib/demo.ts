@@ -221,12 +221,10 @@ function beispieldaten() {
   }, rita)).id;
   ok(aufruf('anfrage_uebernehmen', { id: a3, notiz: 'Falle ist im Auto', rolle: 'P1' }, max));
   ok(aufruf('anfrage_helfen', { id: a3, rolle: 'P2' }, mia));
-  // Einsatzplanung wie im Handout: Ampel, Material je Helfer, Ansprechpartner, Besprechung
+  // Einsatzplanung wie im Handout: Ampel und Material je Helfer
   ok(aufruf('einsatz_speichern', { id: a3,
     ampel: { hund: { farbe: 'gelb', notiz: 'sehr ängstlich, flüchtet, beißt nur in die Enge getrieben' }, mensch: { farbe: 'gruen', notiz: '' },
       umgebung: { farbe: 'rot', notiz: 'Staatsstraße 300 m entfernt' }, tueren: { farbe: 'gruen', notiz: 'offenes Feld, kein Zugang nötig' } },
-    kontakte: [{ funktion: 'Tierheim', name: 'Fr. Hundefreund', telefon: '089 5443332' }, { funktion: 'Polizei', name: 'PI Unterschleißheim', telefon: '089 3100910' }],
-    besprechung: { rollen: true, hund: true, gelaende: true, abbruch: true, abbruchwort: 'Amsel', zielText: 'zurück zum Tierschutzverein Nord' },
     material: [{ name: 'Lebendfalle', anzahl: 1 }, { name: 'Moxon', anzahl: 2 }, { name: 'Handschuhe', anzahl: 1 }, { name: 'Funkgerät', anzahl: 1 }],
   }, max));
   ok(aufruf('einsatz_speichern', { id: a3, material: [{ name: 'Sicherheitsschuhe', anzahl: 1 }, { name: 'Moxon', anzahl: 2 }, { name: 'Fangstange', anzahl: 1 }, { name: 'Funkgerät', anzahl: 1 }] }, mia));
