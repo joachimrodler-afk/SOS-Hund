@@ -38,8 +38,9 @@ describe('Demo-Modus (echtes Backend im Browser)', () => {
     const ritaListe = await aufruf<{ status: string }[]>('anfragen_liste', { filter: 'alle' }, rita);
     const maxListe = await aufruf<{ status: string }[]>('anfragen_liste', { filter: 'alle' }, max);
     expect(ritaListe.some((a) => a.status === 'ungeprueft')).toBe(true);
-    expect(maxListe.some((a) => a.status === 'ungeprueft')).toBe(false);
-    expect(maxListe.length).toBe(ritaListe.length - 1);
+    expect(ritaListe.some((a) => a.status === 'angebot')).toBe(true);
+    expect(maxListe.some((a) => a.status === 'ungeprueft' || a.status === 'angebot')).toBe(false);
+    expect(maxListe.length).toBe(ritaListe.length - 2);
     expect(await aufruf<unknown[]>('registrierungen_liste', {}, rita)).toHaveLength(1);
   });
 

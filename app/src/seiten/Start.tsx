@@ -35,7 +35,7 @@ function Angemeldet({ d, neu }: { d: StartDaten; neu: () => void }) {
     neu();
   }
 
-  const offene = (liste.daten ?? []).filter((a) => s.rolle === 'tierheim' || a.status === 'offen' || a.status === 'ungeprueft');
+  const offene = (liste.daten ?? []).filter((a) => s.rolle === 'tierheim' || a.status === 'offen' || a.status === 'ungeprueft' || a.status === 'angebot');
   const meine = (liste.daten ?? []).filter((a) => a.meine && a.status !== 'offen');
   return (
     <div className="space-y-4">
@@ -52,6 +52,14 @@ function Angemeldet({ d, neu }: { d: StartDaten; neu: () => void }) {
         <Kachel zu="/anfragen" zahl={d.meine ?? 0} text={s.rolle === 'behoerde' ? 'meine laufenden' : 'meine Einsätze'} />
         {istLeitung(s) && <Kachel zu="/anfragen" zahl={d.ungeprueft ?? 0} text="zu prüfen" rot />}
       </div>}
+
+      {istLeitung(s) && (d.angebote ?? 0) > 0 && (
+        <Link to="/anfragen" className="karte flex items-center gap-3 p-4 ring-2 ring-orange-300">
+          <Icon name="uhr" className="h-6 w-6 text-orange-600" />
+          <span className="flex-1 font-semibold">{d.angebote} Angebot{d.angebote === 1 ? '' : 'e'} warten auf die Annahme durch den Melder</span>
+          <Icon name="rechts" className="h-5 w-5 text-slate-400" />
+        </Link>
+      )}
 
       {istLeitung(s) && (d.registrierungen ?? 0) > 0 && (
         <Link to="/verwaltung/zugaenge" className="karte flex items-center gap-3 p-4 ring-2 ring-sonne">

@@ -1,4 +1,4 @@
-import type { Einstellungen, KostenSaetze } from './model';
+import type { Einstellungen, Kategorie, KostenSaetze } from './model';
 
 export const euro = (x: number) => x.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
 export const zahlDe = (x: number) => x.toLocaleString('de-DE', { maximumFractionDigits: 2 });
@@ -17,6 +17,20 @@ export function prognose(e: Partial<Einstellungen>) {
     von: Math.round((n(e.kostenHelferMin) || 1) * ((n(e.kostenStundenMin) || 1) * k.stunde + fahrt)),
     bis: Math.round((n(e.kostenHelferMax) || 1) * ((n(e.kostenStundenMax) || 1) * k.stunde + fahrt)),
   };
+}
+
+export const KATEGORIEN: { id: Kategorie; titel: string; text: string }[] = [
+  { id: 'einfach', titel: 'einfach', text: 'kurzer Einsatz, wenige Helfer, ruhiger Hund' },
+  { id: 'mittel', titel: 'mittel', text: 'übliche Sicherung, mehrere Helfer' },
+  { id: 'schwer', titel: 'schwer', text: 'gefährlicher Hund, schwieriges Gelände, lange Dauer' },
+];
+const KAT_SCHLUESSEL: Record<Kategorie, 'Einfach' | 'Mittel' | 'Schwer'> = { einfach: 'Einfach', mittel: 'Mittel', schwer: 'Schwer' };
+
+/** Preisrahmen einer Kategorie wie im Backend */
+export function kategorieRahmen(e: Partial<Einstellungen>, k: Kategorie) {
+  const s = KAT_SCHLUESSEL[k];
+  const von = n(e[`kat${s}Von`]), bis = n(e[`kat${s}Bis`]);
+  return bis < von ? { von: bis, bis: von } : { von, bis };
 }
 
 export function postenBetrag(p: { stunden: number; km: number; stauMin: number }, k: KostenSaetze) {

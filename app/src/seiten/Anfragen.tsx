@@ -47,7 +47,8 @@ function Inhalt() {
     }
     await neu();
   }
-  const rest = liste.filter((a) => a.status !== 'ungeprueft');
+  const angebote = liste.filter((a) => a.status === 'angebot');
+  const rest = liste.filter((a) => a.status !== 'ungeprueft' && a.status !== 'angebot');
 
   return (
     <div className="space-y-3">
@@ -94,8 +95,14 @@ function Inhalt() {
               {pruefen.map((a) => <AnfrageZeile key={a.id} a={a} />)}
             </section>
           )}
+          {angebote.length > 0 && (
+            <section className="space-y-2">
+              <h2 className="font-bold text-orange-800 dark:text-orange-300">Angebot offen – wartet auf den Melder ({angebote.length})</h2>
+              {angebote.map((a) => <AnfrageZeile key={a.id} a={a} />)}
+            </section>
+          )}
           <section className="space-y-2">
-            {istLeitung(s) && pruefen.length > 0 && <h2 className="font-bold">Anfragen</h2>}
+            {istLeitung(s) && (pruefen.length > 0 || angebote.length > 0) && <h2 className="font-bold">Anfragen</h2>}
             {rest.map((a) => <AnfrageZeile key={a.id} a={a} />)}
           </section>
         </>

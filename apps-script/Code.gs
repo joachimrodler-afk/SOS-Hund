@@ -29,9 +29,9 @@ var HASH_RUNDEN = 300;
 
 var ROLLEN = ['mitglied', 'regionalleiter', 'admin', 'behoerde', 'tierheim'];
 var ROLLEN_NAME = { mitglied: 'Mitglied', regionalleiter: 'Regionalleiter', admin: 'Admin', behoerde: 'Behörde', tierheim: 'Tierheim' };
-var STATUS = ['ungeprueft', 'offen', 'uebernommen', 'vor_ort', 'gesichert', 'abgeschlossen', 'abgebrochen', 'verworfen'];
+var STATUS = ['ungeprueft', 'angebot', 'offen', 'uebernommen', 'vor_ort', 'gesichert', 'abgeschlossen', 'abgebrochen', 'verworfen'];
 var STATUS_NAME = {
-  ungeprueft: 'ungeprüft', offen: 'offen', uebernommen: 'übernommen', vor_ort: 'vor Ort', gesichert: 'gesichert',
+  ungeprueft: 'ungeprüft', angebot: 'Angebot offen', offen: 'offen', uebernommen: 'übernommen', vor_ort: 'vor Ort', gesichert: 'gesichert',
   abgeschlossen: 'abgeschlossen', abgebrochen: 'abgebrochen', verworfen: 'verworfen',
 };
 var STATUS_ENDE = ['abgeschlossen', 'abgebrochen', 'verworfen'];
@@ -131,6 +131,8 @@ var AKTIONEN = {
   standort_beenden: { recht: 'helfer', fn: standortBeenden_ },
   standorte: { recht: 'angemeldet', fn: standorte_ },
   fall_status: { recht: 'offen', fn: fallStatus_ },
+  angebot_antwort: { recht: 'offen', fn: angebotAntwort_ },
+  angebot_muendlich: { recht: 'leitung', fn: angebotMuendlich_ },
   status_link: { recht: 'angemeldet', fn: statusLink_ },
   anfrage_status: { recht: 'angemeldet', fn: anfrageStatus_ },
   anfrage_pruefen: { recht: 'leitung', fn: anfragePruefen_ },
@@ -386,7 +388,7 @@ function darfSehen_(a, s) {
   if (s.rolle === 'tierheim') return (details_(a).transport || {}).tierheimId === s.mitgliedId;
   if (s.rolle === 'behoerde') return a.erstelltVon === s.mitgliedId; // Behörden sehen nur ihre eigenen Fälle
   if (s.rolle === 'regionalleiter' && inRegion) return true;
-  if (a.status === 'ungeprueft' || a.status === 'verworfen') return false;
+  if (a.status === 'ungeprueft' || a.status === 'angebot' || a.status === 'verworfen') return false;
   return schnitt_(regionen.filter(Boolean), s.regionen);
 }
 
@@ -1032,6 +1034,8 @@ var STANDARD_EINSTELLUNGEN = {
   kostenHelferMin: 2, kostenHelferMax: 4, // Prognose: Zahl der Helfer
   kostenKmSchaetzung: 30, // Prognose: einfache Strecke je Helfer in km
   kostenLink: '', // Link auf ein Dokument mit der ausführlichen Preiserklärung
+  // Angebot nach der Prüfung: Kategorie der Regionalleitung → Preisrahmen von–bis (in €)
+  katEinfachVon: 150, katEinfachBis: 300, katMittelVon: 300, katMittelBis: 600, katSchwerVon: 600, katSchwerBis: 1200,
   kostenText: '', // eigener Text auf der Seite „Kosten“ (z. B. Zahlungsweise, Ermäßigungen)
   // Dokument zum Ampelsystem (Handout „Ampelsystem und Planung“) – bei der Ampel verlinkt
   ampelLink: 'https://drive.google.com/file/d/12VClscnUJ6gJ7mF7SBnq2FoaGoStn0_7/view',
@@ -1039,9 +1043,11 @@ var STANDARD_EINSTELLUNGEN = {
   rechnungFuss: '', // Bankverbindung, Steuernummer, Zahlungsziel …
   rechnungMwst: 0, // Umsatzsteuer in %, 0 = ohne
 };
-var KOSTEN_ZAHLEN = ['kostenStunde', 'kostenKm', 'kostenPauschale', 'kostenStundenMin', 'kostenStundenMax', 'kostenHelferMin', 'kostenHelferMax', 'kostenKmSchaetzung', 'rechnungMwst'];
+var KOSTEN_ZAHLEN = ['kostenStunde', 'kostenKm', 'kostenPauschale', 'kostenStundenMin', 'kostenStundenMax', 'kostenHelferMin', 'kostenHelferMax', 'kostenKmSchaetzung', 'rechnungMwst',
+  'katEinfachVon', 'katEinfachBis', 'katMittelVon', 'katMittelBis', 'katSchwerVon', 'katSchwerBis'];
 var OEFFENTLICHE_EINSTELLUNGEN = ['netzwerkName', 'info', 'notfall', 'datenschutz', 'anonymMonate', 'meldenAktiv', 'kostenAktiv', 'kostenStunde', 'kostenKm',
-  'kostenPauschale', 'kostenStundenMin', 'kostenStundenMax', 'kostenHelferMin', 'kostenHelferMax', 'kostenKmSchaetzung', 'kostenLink', 'kostenText', 'rechnungMwst', 'ampelLink'];
+  'kostenPauschale', 'kostenStundenMin', 'kostenStundenMax', 'kostenHelferMin', 'kostenHelferMax', 'kostenKmSchaetzung', 'kostenLink', 'kostenText', 'rechnungMwst', 'ampelLink',
+  'katEinfachVon', 'katEinfachBis', 'katMittelVon', 'katMittelBis', 'katSchwerVon', 'katSchwerBis'];
 
 function einstellungenLesen_() {
   var erg = JSON.parse(JSON.stringify(STANDARD_EINSTELLUNGEN));
@@ -1103,6 +1109,7 @@ function start_(d, s) {
   }).length;
   if (istLeitung_(s)) {
     o.ungeprueft = anfragen.filter(function (a) { return a.status === 'ungeprueft'; }).length;
+    o.angebote = anfragen.filter(function (a) { return a.status === 'angebot'; }).length;
     o.registrierungen = registrierungenListe_(d, s).length;
     o.nachrichten = nachrichtenUngelesen_(s);
   }
@@ -1261,7 +1268,7 @@ function anfragenListe_(d, s) {
     })
     .map(function (a) { return anfrageKurz_(a, s); })
     .sort(function (a, b) {
-      var rang = function (x) { return x.status === 'ungeprueft' ? 0 : x.status === 'offen' ? (x.dringlichkeit === 'akut' ? 1 : x.dringlichkeit === 'dringend' ? 2 : 3) : 4; };
+      var rang = function (x) { return x.status === 'ungeprueft' ? 0 : x.status === 'angebot' ? 0.5 : x.status === 'offen' ? (x.dringlichkeit === 'akut' ? 1 : x.dringlichkeit === 'dringend' ? 2 : 3) : 4; };
       return rang(a) - rang(b) || b.erstellt.localeCompare(a.erstellt);
     });
 }
@@ -1287,7 +1294,7 @@ function anfrageDetail_(d, s) {
     uebernehmen: istHelfer_(s) && a.status === 'offen',
     helfen: istHelfer_(s) && ['uebernommen', 'vor_ort'].indexOf(a.status) >= 0 && a.uebernommenVon !== s.mitgliedId,
     zurueckgeben: (a.uebernommenVon === s.mitgliedId || leitetRegion_(s, a.region)) && ['uebernommen', 'vor_ort'].indexOf(a.status) >= 0,
-    aendern: leitetRegion_(s, a.region) || (a.erstelltVon === s.mitgliedId && ['ungeprueft', 'offen'].indexOf(a.status) >= 0),
+    aendern: leitetRegion_(s, a.region) || (a.erstelltVon === s.mitgliedId && ['ungeprueft', 'angebot', 'offen'].indexOf(a.status) >= 0),
     eigene: a.erstelltVon === s.mitgliedId,
     imTeam: imTeam_(a, s.mitgliedId),
     abrechnen: leitetRegion_(s, a.region) && KOSTEN_ANGABE_STATUS.indexOf(a.status) >= 0,
@@ -1523,27 +1530,152 @@ function anfrageBearbeiten_(d, s) {
 function anfragePruefen_(d, s) {
   var a = anfrageHolen_(d.id);
   if (!leitetRegion_(s, a.region)) throw fehler_('Nur die Leitung der Region kann Meldungen prüfen', 403);
-  if (a.status !== 'ungeprueft') throw fehler_('Die Meldung wurde bereits geprüft', 409);
+  if (a.status !== 'ungeprueft' && a.status !== 'angebot') throw fehler_('Die Meldung wurde bereits geprüft', 409);
   var freigeben = !!d.freigeben;
   if (freigeben && !a.region) throw fehler_('Bitte zuerst eine Region zuordnen', 400);
   // Gefahrenbeurteilung (Ampel) ist Pflicht vor der Freigabe – neu mitgeschickt oder schon gespeichert
   var ampel = d.ampel !== undefined ? ampelPruefen_(d.ampel) : ((details_(a).einsatz || {}).ampel || null);
   if (freigeben && !ampelVollstaendig_(ampel)) throw fehler_('Bitte vor der Freigabe die Ampel für Hund, Mensch und Gelände einschätzen', 400);
+  // Öffentliche Meldungen mit Kosten: erst ein Angebot, das der Melder annimmt – dann erst gehen die Helfer los
+  var e = einstellungenLesen_();
+  var mitAngebot = freigeben && a.quelle === 'oeffentlich' && e.kostenAktiv !== false;
+  var angebot = null;
+  if (mitAngebot) {
+    if (!KATEGORIEN[d.kategorie]) throw fehler_('Bitte die Kategorie (einfach, mittel oder schwer) wählen', 400);
+    angebot = angebotErstellen_(d.kategorie, e, s);
+  }
+  var neuStatus = !freigeben ? 'verworfen' : mitAngebot ? 'angebot' : 'offen';
+  var vorher = a.status;
   mitSperre_(function () {
     aktualisiereZeile_('Anfragen', 'id', a.id, function (r) {
-      if (ampel && d.ampel !== undefined) { var j = details_(r); j.einsatz = j.einsatz || {}; j.einsatz.ampel = ampel; r.json = JSON.stringify(j); }
-      r.status = freigeben ? 'offen' : 'verworfen';
+      var j = details_(r);
+      if (ampel && d.ampel !== undefined) { j.einsatz = j.einsatz || {}; j.einsatz.ampel = ampel; }
+      if (angebot) { j.angebot = angebot; if (!j.statusToken) j.statusToken = statusTokenNeu_(); }
+      r.json = JSON.stringify(j);
+      r.status = neuStatus;
       if (!freigeben) r.abgeschlossenAm = txt_(jetzt_());
-      if (freigeben) r.erstellt = txt_(jetzt_()); // Eskalationszeit ab Freigabe
+      if (neuStatus === 'offen') r.erstellt = txt_(jetzt_()); // Eskalationszeit ab Freigabe
       r.geaendert = txt_(jetzt_());
       return r;
     });
-    verlauf_(a.id, s, freigeben ? 'Meldung geprüft und freigegeben' : 'Meldung verworfen', freigeben ? 'offen' : 'verworfen', d.notiz);
+    verlauf_(a.id, s, !freigeben ? 'Meldung verworfen' : mitAngebot
+      ? (vorher === 'angebot' ? 'Angebot geändert' : 'Meldung geprüft, Angebot erstellt') + ' – Kategorie ' + KATEGORIEN[d.kategorie] + ', ' + angebot.von + '–' + angebot.bis + ' €'
+      : 'Meldung geprüft und freigegeben', neuStatus, d.notiz);
   });
-  protokoll_(s, freigeben ? 'freigegeben' : 'verworfen', a.id);
-  var erg = { status: freigeben ? 'offen' : 'verworfen' };
-  if (freigeben) erg.benachrichtigt = sosPush_(anfrageHolen_(a.id), 'neu', s.mitgliedId);
+  protokoll_(s, !freigeben ? 'verworfen' : mitAngebot ? 'Angebot erstellt' : 'freigegeben', a.id);
+  var erg = { status: neuStatus };
+  if (neuStatus === 'offen') erg.benachrichtigt = sosPush_(anfrageHolen_(a.id), 'neu', s.mitgliedId);
+  if (mitAngebot) erg.mail = angebotMail_(anfrageHolen_(a.id));
   return erg;
+}
+
+// ---------------------------------------------------------------------
+// Angebot: Die Regionalleitung stuft die öffentliche Meldung ein (einfach / mittel / schwer), daraus wird
+// ein Preisrahmen. Der Melder nimmt das Angebot über seinen Status-Link an (oder lehnt es ab); die
+// Regionalleitung kann eine telefonische Zusage eintragen. Erst nach der Annahme bekommen die Helfer Push.
+// ---------------------------------------------------------------------
+var KATEGORIEN = { einfach: 'einfach', mittel: 'mittel', schwer: 'schwer' };
+var KATEGORIE_SCHLUESSEL = { einfach: 'Einfach', mittel: 'Mittel', schwer: 'Schwer' };
+
+function angebotErstellen_(kategorie, e, s) {
+  var k = KATEGORIE_SCHLUESSEL[kategorie];
+  var von = Number(e['kat' + k + 'Von']) || 0, bis = Number(e['kat' + k + 'Bis']) || 0;
+  if (bis < von) { var t = von; von = bis; bis = t; }
+  return { kategorie: kategorie, von: von, bis: bis, saetze: kostenSaetze_(e), erstellt: jetzt_(), vonName: s.name };
+}
+
+/** E-Mail mit dem Link zum Angebot, falls der Melder eine Adresse angegeben hat. Gibt true zurück, wenn verschickt. */
+function angebotMail_(a) {
+  try {
+    var j = details_(a), mail = (j.auftraggeber || {}).email, an = j.angebot;
+    if (!an || !mail || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) return false;
+    var e = einstellungenLesen_(), name = e.netzwerkName;
+    var link = (prop_('APP_URL') || '') + '#/stand/' + j.statusToken;
+    var sa = an.saetze || {};
+    MailApp.sendEmail({
+      to: mail,
+      subject: name + ': Angebot zu Ihrer Meldung ' + a.nummer + ' – bitte bestätigen',
+      body: 'Guten Tag ' + ((j.auftraggeber || {}).name || '') + ',\n\nwir haben Ihre Meldung ' + a.nummer + ' (' + (j.beschreibung || '') + ') geprüft.\n\n'
+        + 'Einstufung: ' + KATEGORIEN[an.kategorie] + '\nVoraussichtliche Kosten: ' + an.von + ' bis ' + an.bis + ' €\n'
+        + 'Abgerechnet wird nach Aufwand: ' + sa.stunde + ' € je Helfer und Stunde, ' + sa.km + ' € je km (Fahrt hin und zurück)'
+        + (sa.pauschale ? ', ' + sa.pauschale + ' € Fahrtpauschale je Helfer' : '') + (sa.mwst ? ', zzgl. ' + sa.mwst + ' % USt.' : '') + '.\n\n'
+        + 'Bitte nehmen Sie das Angebot hier an – erst dann machen sich unsere Helfer auf den Weg:\n' + link + '\n\n'
+        + 'Viele Grüße\n' + name + '\n\n(Diese Nachricht wurde automatisch erstellt.)',
+    });
+    return true;
+  } catch (err) { console.warn('Angebots-Mail fehlgeschlagen: ' + err); return false; }
+}
+
+function anfrageZuToken_(token) {
+  token = String(token || '');
+  if (!/^[0-9a-f]{32}$/.test(token)) throw fehler_('Dieser Link ist ungültig', 404);
+  var a = zeilen_('Anfragen').filter(function (x) { return String(x.json).indexOf(token) >= 0 && details_(x).statusToken === token; })[0];
+  if (!a) throw fehler_('Zu diesem Link gibt es keine Meldung (mehr)', 404);
+  return a;
+}
+
+/** Angebot angenommen: Fall freigeben und die Helfer benachrichtigen */
+function angebotAnnehmen_(a, s, wie, notiz) {
+  var ok = mitSperre_(function () {
+    var r0 = anfrageHolen_(a.id);
+    if (r0.status !== 'angebot') return false;
+    aktualisiereZeile_('Anfragen', 'id', a.id, function (r) {
+      var j = details_(r);
+      j.angebot = j.angebot || {};
+      j.angebot.angenommen = jetzt_();
+      j.angebot.wie = wie;
+      if (s) j.angebot.eingetragenVon = s.name;
+      r.json = JSON.stringify(j);
+      r.status = 'offen';
+      r.erstellt = txt_(jetzt_()); // Eskalationszeit ab Annahme
+      r.geaendert = txt_(jetzt_());
+      return r;
+    });
+    verlauf_(a.id, s || { mitgliedId: '', name: 'Auftraggeber' }, wie === 'muendlich' ? 'Angebot mündlich angenommen (telefonische Zusage eingetragen)' : 'Angebot vom Auftraggeber angenommen', 'offen', notiz);
+    return true;
+  });
+  if (!ok) throw fehler_('Das Angebot ist nicht mehr offen', 409);
+  protokoll_(s, 'Angebot angenommen', a.id);
+  var neu = anfrageHolen_(a.id);
+  var n = sosPush_(neu, 'neu', s ? s.mitgliedId : '');
+  if (wie !== 'muendlich') pushAnLeitung_(neu.region ? [neu.region] : [], 'Angebot angenommen', neu.nummer + ': Die Helfer sind informiert.', '#/anfragen/' + neu.id);
+  return n;
+}
+
+/** Melder nimmt das Angebot über seinen Status-Link an oder lehnt es ab */
+function angebotAntwort_(d) {
+  var a = anfrageZuToken_(d.token);
+  if (a.status !== 'angebot') throw fehler_('Zu dieser Meldung ist kein Angebot offen', 409);
+  if (d.annehmen === true) {
+    angebotAnnehmen_(a, null, 'link');
+  } else if (d.annehmen === false) {
+    var ok = mitSperre_(function () {
+      if (anfrageHolen_(a.id).status !== 'angebot') return false;
+      aktualisiereZeile_('Anfragen', 'id', a.id, function (r) {
+        var j = details_(r); j.angebot = j.angebot || {}; j.angebot.abgelehnt = jetzt_(); r.json = JSON.stringify(j);
+        r.status = 'abgebrochen'; r.abgeschlossenAm = txt_(jetzt_()); r.geaendert = txt_(jetzt_()); return r;
+      });
+      verlauf_(a.id, { mitgliedId: '', name: 'Auftraggeber' }, 'Angebot abgelehnt – Fall abgebrochen', 'abgebrochen', txtFeld_(d.grund, 300));
+      return true;
+    });
+    if (!ok) throw fehler_('Das Angebot ist nicht mehr offen', 409);
+    protokoll_(null, 'Angebot abgelehnt', a.id);
+    pushAnLeitung_(a.region ? [a.region] : [], 'Angebot abgelehnt', a.nummer + ': Der Auftraggeber hat das Angebot abgelehnt, der Fall ist abgebrochen.', '#/anfragen/' + a.id);
+  } else {
+    throw fehler_('Bitte annehmen oder ablehnen', 400);
+  }
+  return fallStatus_({ token: d.token });
+}
+
+/** Regionalleitung trägt eine telefonische Zusage des Melders ein */
+function angebotMuendlich_(d, s) {
+  var a = anfrageHolen_(d.id);
+  if (!leitetRegion_(s, a.region)) throw fehler_('Nur die Leitung der Region kann das eintragen', 403);
+  if (a.status !== 'angebot') throw fehler_('Zu dieser Meldung ist kein Angebot offen', 409);
+  var n = angebotAnnehmen_(a, s, 'muendlich', d.notiz);
+  var o = anfrageDetail_({ id: a.id }, s);
+  o.benachrichtigt = n;
+  return o;
 }
 
 /** „Ich übernehme“ – mit Sperre, damit nie zwei Personen gleichzeitig übernehmen */
@@ -1979,7 +2111,8 @@ function standorteAufraeumen_() {
 // ---------------------------------------------------------------------
 var STATUS_TEXT_AUFTRAGGEBER = {
   ungeprueft: 'Meldung eingegangen – wird geprüft',
-  offen: 'Geprüft – Helfer in der Nähe sind informiert',
+  angebot: 'Geprüft – bitte bestätigen Sie das Angebot',
+  offen: 'Freigegeben – Helfer in der Nähe sind informiert',
   uebernommen: 'Ein Einsatz-Team hat den Fall übernommen',
   vor_ort: 'Das Einsatz-Team ist vor Ort',
   gesichert: 'Der Hund ist gesichert',
@@ -1991,10 +2124,7 @@ var STATUS_TEXT_AUFTRAGGEBER = {
 function statusTokenNeu_() { return (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '').slice(0, 32); }
 
 function fallStatus_(d) {
-  var token = String(d.token || '');
-  if (!/^[0-9a-f]{32}$/.test(token)) throw fehler_('Dieser Link ist ungültig', 404);
-  var a = zeilen_('Anfragen').filter(function (x) { return String(x.json).indexOf(token) >= 0 && details_(x).statusToken === token; })[0];
-  if (!a) throw fehler_('Zu diesem Link gibt es keine Meldung (mehr)', 404);
+  var a = anfrageZuToken_(d.token);
   var j = details_(a), ad = j.adresse || {};
   var verlauf = zeilen_('Verlauf').filter(function (v) { return v.anfrageId === a.id && v.status; })
     .sort(function (x, y) { return String(zelle_(x.zeit)).localeCompare(String(zelle_(y.zeit))); })
@@ -2004,10 +2134,14 @@ function fallStatus_(d) {
   var rollen = (j.einsatz || {}).rollen || {};
   var anonym = String(a.anonymisiert) === 'true';
   return {
-    nummer: a.nummer, status: a.status, statusText: STATUS_TEXT_AUFTRAGGEBER[a.status] || STATUS_NAME[a.status], erstellt: zelle_(a.erstellt),
+    nummer: a.nummer, status: a.status, statusText: (j.angebot && j.angebot.abgelehnt && a.status === 'abgebrochen') ? 'Angebot abgelehnt – es findet kein Einsatz statt' : (STATUS_TEXT_AUFTRAGGEBER[a.status] || STATUS_NAME[a.status]), erstellt: zelle_(a.erstellt),
     ende: STATUS_ENDE.indexOf(a.status) >= 0, anonymisiert: anonym,
     beschreibung: anonym ? '' : String(j.beschreibung || '').slice(0, 300), ort: [ad.plz, ad.ort].filter(Boolean).join(' '),
     verlauf: verlauf,
+    angebot: j.angebot ? {
+      kategorie: j.angebot.kategorie, von: j.angebot.von, bis: j.angebot.bis, saetze: j.angebot.saetze, erstellt: j.angebot.erstellt,
+      angenommen: j.angebot.angenommen || '', wie: j.angebot.wie || '', abgelehnt: j.angebot.abgelehnt || '', offen: a.status === 'angebot',
+    } : null,
     kosten: j.kosten ? { prognose: j.kosten.prognose || null, akzeptiert: !!j.kosten.akzeptiert } : null,
     rechnung: ab ? {
       nummer: ab.nummer, datum: ab.datum, netto: ab.netto, mwst: ab.mwst, brutto: ab.brutto, saetze: ab.saetze, notiz: ab.notiz,

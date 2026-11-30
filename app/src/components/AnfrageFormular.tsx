@@ -324,6 +324,7 @@ export function AnfrageFormular({ start, oeffentlich = false, behoerde = false, 
               Geschätzt <b>{euro(p.von)} bis {euro(p.bis)}</b> – je nach Dauer und Zahl der Helfer.
               Berechnet werden {euro(k.stunde)} je Helfer und Stunde und die Fahrt jedes Helfers hin und zurück mit {euro(k.km)} je km{k.pauschale ? ` plus ${euro(k.pauschale)} Pauschale je Helfer` : ''}.
               Wartezeit im Stau zählt als Arbeitszeit. Die Rechnung geht an Sie als Melder.
+              {oeffentlich && <> Nach der Prüfung ruft Sie unsere Regionalleitung an und Sie erhalten ein <b>Angebot</b>. Erst wenn Sie es annehmen, machen sich die Helfer auf den Weg.</>}
             </p>
             <button type="button" onClick={() => setErklaerung(true)} className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-himmel-700 underline dark:text-himmel-300">
               <Icon name="info" className="h-4 w-4" /> So setzen sich die Kosten zusammen

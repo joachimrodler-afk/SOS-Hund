@@ -1,17 +1,18 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { Fehler, Hinweis, Knopf, Laden, Seite, useLaden } from '../components/ui';
 import { api } from '../lib/api';
 import { klassen } from '../lib/helfer';
 import { euro, zahlDe } from '../lib/kosten';
-import type { KostenSaetze, Status } from '../lib/model';
+import type { Angebot, KostenSaetze, Status } from '../lib/model';
 import { eigeneMeldungMerken } from '../lib/statuslink';
 
 interface FallStandDaten {
   nummer: string; status: Status; statusText: string; erstellt: string; ende: boolean; anonymisiert: boolean;
   beschreibung: string; ort: string;
   verlauf: { zeit: string; status: Status; text: string }[];
+  angebot: (Angebot & { offen: boolean }) | null;
   kosten: { prognose: { von: number; bis: number } | null; akzeptiert: boolean } | null;
   rechnung: {
     nummer: string; datum: string; netto: number; mwst: number; brutto: number; saetze: KostenSaetze; notiz: string;
@@ -22,8 +23,9 @@ interface FallStandDaten {
 
 const SCHRITTE: { status: Status[]; text: string }[] = [
   { status: ['ungeprueft'], text: 'Gemeldet' },
-  { status: ['offen'], text: 'Geprüft' },
-  { status: ['uebernommen'], text: 'Übernommen' },
+  { status: ['angebot'], text: 'Angebot' },
+  { status: ['offen'], text: 'Bestä\u00adtigt' },
+  { status: ['uebernommen'], text: 'Über\u00adnommen' },
   { status: ['vor_ort'], text: 'Vor Ort' },
   { status: ['gesichert'], text: 'Gesichert' },
   { status: ['abgeschlossen', 'abgebrochen'], text: 'Erledigt' },
@@ -36,7 +38,7 @@ const zeit = (iso: string) => {
 /** Öffentliche Seite für den Auftraggeber: Stand der Bearbeitung über den persönlichen Link, ohne Konto */
 export default function FallStand() {
   const { token = '' } = useParams();
-  const { daten: f, fehler, laedt, neu } = useLaden(() => api<FallStandDaten>('fall_status', { token }), [token]);
+  const { daten: f, setDaten, fehler, laedt, neu } = useLaden(() => api<FallStandDaten>('fall_status', { token }), [token]);
 
   // auf diesem Gerät merken, damit die Meldung auf der Startseite wiederzufinden ist
   useEffect(() => { if (f) eigeneMeldungMerken({ token, nummer: f.nummer, zeit: f.erstellt }); }, [f, token]);
@@ -46,6 +48,16 @@ export default function FallStand() {
     const t = window.setInterval(() => void neu(), 60000);
     return () => window.clearInterval(t);
   }, [f, neu]);
+
+  const [antwortet, setAntwortet] = useState('');
+  const [antwortFehler, setAntwortFehler] = useState('');
+  async function antworten(annehmen: boolean) {
+    if (!annehmen && !confirm('Angebot wirklich ablehnen? Dann findet kein Einsatz statt.')) return;
+    setAntwortet(annehmen ? 'ja' : 'nein'); setAntwortFehler('');
+    try {
+      setDaten(await api<FallStandDaten>('angebot_antwort', { token, annehmen, grund: annehmen ? '' : (prompt('Möchten Sie uns einen Grund nennen? (optional)') ?? '') }));
+    } catch (e) { setAntwortFehler((e as Error).message); void neu(); } finally { setAntwortet(''); }
+  }
 
   if (fehler) return <Seite titel="Stand Ihrer Meldung"><Fehler fehler={fehler} nochmal={neu} /></Seite>;
   if (!f) return <Seite titel="Stand Ihrer Meldung"><Laden /></Seite>;
@@ -68,7 +80,7 @@ export default function FallStand() {
             {f.statusText}
           </p>
           {f.status !== 'verworfen' && (
-            <ol className="grid grid-cols-6 gap-1" aria-label="Fortschritt">
+            <ol className="grid grid-cols-7 gap-1" aria-label="Fortschritt">
               {SCHRITTE.map((s, i) => (
                 <li key={s.text} className="flex flex-col items-center gap-1 text-center">
                   <span className={klassen('flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold', erreicht(i) ? 'bg-green-600 text-white' : 'bg-slate-200 text-slate-500 dark:bg-slate-700')}>
@@ -79,9 +91,37 @@ export default function FallStand() {
               ))}
             </ol>
           )}
-          {!f.ende && <p className="text-xs text-slate-500">Die Seite aktualisiert sich jede Minute. Die Helfer melden sich telefonisch bei Ihnen.</p>}
+          {!f.ende && f.status !== 'angebot' && <p className="text-xs text-slate-500">Die Seite aktualisiert sich jede Minute. Die Helfer melden sich telefonisch bei Ihnen.</p>}
           <Knopf art="leise" className="w-full" laedt={laedt} onClick={() => void neu()}><Icon name="aktualisieren" className="h-5 w-5" /> Aktualisieren</Knopf>
         </section>
+
+        {f.angebot && (f.angebot.offen ? (
+          <section className="karte space-y-3 p-4 ring-2 ring-orange-300">
+            <h2 className="text-lg font-bold">Unser Angebot</h2>
+            <p className="text-sm">Wir haben Ihre Meldung geprüft und den Einsatz als <b>{f.angebot.kategorie}</b> eingestuft.</p>
+            <p className="rounded-xl bg-orange-50 p-3 text-center dark:bg-slate-800">
+              <span className="block text-sm">Voraussichtliche Kosten</span>
+              <b className="text-xl">{euro(f.angebot.von)} bis {euro(f.angebot.bis)}</b>
+            </p>
+            <p className="text-sm">
+              Abgerechnet wird nach dem tatsächlichen Aufwand: {euro(f.angebot.saetze.stunde)} je Helfer und Stunde und die Fahrt jedes Helfers hin und zurück mit {euro(f.angebot.saetze.km)} je km
+              {f.angebot.saetze.pauschale ? `, dazu ${euro(f.angebot.saetze.pauschale)} Fahrtpauschale je Helfer` : ''}{f.angebot.saetze.mwst ? `, zzgl. ${zahlDe(f.angebot.saetze.mwst)} % USt.` : ''}. Wartezeit im Stau zählt als Arbeitszeit.
+              {' '}<Link to="/kosten" className="font-semibold text-himmel-700 underline dark:text-himmel-300">So setzen sich die Kosten zusammen</Link>
+            </p>
+            <p className="text-sm font-semibold">Erst wenn Sie das Angebot annehmen, machen sich unsere Helfer auf den Weg.</p>
+            {antwortFehler && <Hinweis art="fehler">{antwortFehler}</Hinweis>}
+            <Knopf className="min-h-14 w-full text-lg" laedt={antwortet === 'ja'} disabled={!!antwortet} onClick={() => void antworten(true)}><Icon name="haken" /> Angebot annehmen</Knopf>
+            <Knopf art="leise" className="w-full" laedt={antwortet === 'nein'} disabled={!!antwortet} onClick={() => void antworten(false)}>Ablehnen</Knopf>
+          </section>
+        ) : (f.angebot.angenommen || f.angebot.abgelehnt) && (
+          <section className="karte space-y-1 p-4 text-sm">
+            <h2 className="font-bold">Angebot</h2>
+            <p>Kategorie <b>{f.angebot.kategorie}</b>, voraussichtlich {euro(f.angebot.von)} bis {euro(f.angebot.bis)}.</p>
+            <p className="text-slate-500">{f.angebot.angenommen
+              ? `Angenommen ${zeit(f.angebot.angenommen)}${f.angebot.wie === 'muendlich' ? ' (telefonisch)' : ''}`
+              : `Abgelehnt ${zeit(f.angebot.abgelehnt ?? '')}`}</p>
+          </section>
+        ))}
 
         <section className="karte space-y-2 p-4">
           <h2 className="font-bold">Verlauf</h2>
@@ -94,7 +134,7 @@ export default function FallStand() {
           </ul>
         </section>
 
-        {f.kosten?.prognose && !r && (
+        {f.kosten?.prognose && !r && !f.angebot && (
           <section className="karte space-y-1 p-4 text-sm">
             <h2 className="font-bold">Kosten</h2>
             <p>Geschätzt {euro(f.kosten.prognose.von)} bis {euro(f.kosten.prognose.bis)}. Die Rechnung erscheint hier nach dem Einsatz.</p>

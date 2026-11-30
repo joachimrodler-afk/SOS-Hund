@@ -17,7 +17,7 @@ import { sicherSchreiben } from './api';
 import code from '../../../apps-script/Code.gs?raw';
 import { backendLaden, gasDienste, neueTabelle, sha256 } from './gasMock.js';
 
-const KEY = 'sos.demo.v15';
+const KEY = 'sos.demo.v16';
 const KEY_DATEIEN = 'sos.demo.dateien';
 
 export const DEMO_ZUGAENGE = [
@@ -60,7 +60,7 @@ function speichern() {
 }
 
 function laden() {
-  try { localStorage.removeItem('sos.demo.v1'); localStorage.removeItem('sos.demo.v2'); localStorage.removeItem('sos.demo.v3'); localStorage.removeItem('sos.demo.v4'); localStorage.removeItem('sos.demo.v5'); localStorage.removeItem('sos.demo.v6'); localStorage.removeItem('sos.demo.v7'); localStorage.removeItem('sos.demo.v8'); localStorage.removeItem('sos.demo.v9'); localStorage.removeItem('sos.demo.v10'); localStorage.removeItem('sos.demo.v11'); localStorage.removeItem('sos.demo.v12'); localStorage.removeItem('sos.demo.v13'); localStorage.removeItem('sos.demo.v14'); } catch { /* alte Demo-Daten */ }
+  try { localStorage.removeItem('sos.demo.v1'); localStorage.removeItem('sos.demo.v2'); localStorage.removeItem('sos.demo.v3'); localStorage.removeItem('sos.demo.v4'); localStorage.removeItem('sos.demo.v5'); localStorage.removeItem('sos.demo.v6'); localStorage.removeItem('sos.demo.v7'); localStorage.removeItem('sos.demo.v8'); localStorage.removeItem('sos.demo.v9'); localStorage.removeItem('sos.demo.v10'); localStorage.removeItem('sos.demo.v11'); localStorage.removeItem('sos.demo.v12'); localStorage.removeItem('sos.demo.v13'); localStorage.removeItem('sos.demo.v14'); localStorage.removeItem('sos.demo.v15'); } catch { /* alte Demo-Daten */ }
   let gespeichert: Zustand | null = null;
   try {
     gespeichert = JSON.parse(localStorage.getItem(KEY) || 'null');
@@ -216,6 +216,19 @@ function beispieldaten() {
     adresse: basis('85748', 'Garching', 'Höhe Ortsausgang Richtung Ismaning'),
     auftraggeber: { name: 'Peter Passant', organisation: '', telefon: '0151 2345678', email: '', erreichbar: 'jederzeit' },
   }));
+  // 2b) Öffentliche Meldung: geprüft, Angebot wartet auf die Annahme durch die Melderin
+  const mA = ok<{ nummer: string }>(aufruf('melden', {
+    kostenAkzeptiert: true,
+    dringlichkeit: 'dringend', datenschutz: true, aufgabe: aufgabe(aufruf),
+    beschreibung: 'Hund des verstorbenen Nachbarn bellt seit gestern in der Wohnung',
+    vorfall: 'Der Nachbar ist ins Krankenhaus gekommen und dort verstorben. Der Hund ist allein, die Hausverwaltung hat einen Schlüssel.',
+    hund: { rasse: 'Labrador', groesse: 'groß', farbe: 'blond', alter: 'ca. 8 Jahre', geschlecht: 'Rüde', merkmale: '', name: 'Balu', anzahl: 1 },
+    adresse: basis('85737', 'Ismaning', 'Schlüssel bei der Hausverwaltung'),
+    auftraggeber: { name: 'Anna Anwohnerin', organisation: '', telefon: '0176 5554433', email: 'anna@example.org', erreichbar: 'ab 16 Uhr' },
+  }));
+  const aA = ok<{ id: string; nummer: string }[]>(aufruf('anfragen_liste', {}, rita)).find((x) => x.nummer === mA.nummer)!.id;
+  ok(aufruf('anfrage_pruefen', { id: aA, freigeben: true, kategorie: 'mittel',
+    ampel: { hund: { farbe: 'gelb', notiz: 'seit gestern allein, gestresst' }, mensch: { farbe: 'gruen', notiz: 'Hausverwaltung kooperativ' }, umgebung: { farbe: 'gruen', notiz: 'Wohnung, 2. Stock' } } }, rita));
   // 3) Mitglied: übernommen mit Helferin, vor Ort
   const a3 = ok<{ id: string }>(aufruf('anfrage_anlegen', {
     kostenAkzeptiert: true,

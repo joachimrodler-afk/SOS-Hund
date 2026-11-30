@@ -2,7 +2,7 @@ import type { Einsatz, EinsatzRolle, MaterialPosten } from './einsatz';
 /** Datentypen – entsprechen den Antworten des Backends (apps-script/Code.gs) */
 
 export type Rolle = 'mitglied' | 'regionalleiter' | 'admin' | 'behoerde' | 'tierheim';
-export type Status = 'ungeprueft' | 'offen' | 'uebernommen' | 'vor_ort' | 'gesichert' | 'abgeschlossen' | 'abgebrochen' | 'verworfen';
+export type Status = 'ungeprueft' | 'angebot' | 'offen' | 'uebernommen' | 'vor_ort' | 'gesichert' | 'abgeschlossen' | 'abgebrochen' | 'verworfen';
 export type Dringlichkeit = 'normal' | 'dringend' | 'akut';
 
 export interface Sitzung {
@@ -153,7 +153,7 @@ export interface VerlaufEintrag {
 }
 
 export interface AnfrageDetail extends AnfrageKurz {
-  details: Partial<Omit<AnfrageEingabe, 'dringlichkeit'>> & { hund?: Partial<Hund>; adresse?: Partial<Adresse>; auftraggeber?: Partial<Auftraggeber>; einsatz?: Einsatz; transport?: Transport | null; kosten?: Kosten };
+  details: Partial<Omit<AnfrageEingabe, 'dringlichkeit'>> & { hund?: Partial<Hund>; adresse?: Partial<Adresse>; auftraggeber?: Partial<Auftraggeber>; einsatz?: Einsatz; transport?: Transport | null; kosten?: Kosten; angebot?: Angebot };
   verlauf: VerlaufEintrag[];
   rechte: { bearbeiten: boolean; leiten: boolean; uebernehmen: boolean; helfen: boolean; zurueckgeben: boolean; aendern: boolean; eigene: boolean; imTeam?: boolean; abrechnen?: boolean; kostenAngabe?: boolean };
   team: { id: string; name: string; telefon: string; rolle: string; einsatzRolle?: EinsatzRolle | ''; material?: MaterialPosten[] }[];
@@ -219,6 +219,10 @@ export interface Einstellungen {
   rechnungAbsender?: string;
   rechnungFuss?: string;
   rechnungMwst?: number;
+  /** Angebot nach der Prüfung: Preisrahmen je Kategorie (€) */
+  katEinfachVon?: number; katEinfachBis?: number;
+  katMittelVon?: number; katMittelBis?: number;
+  katSchwerVon?: number; katSchwerBis?: number;
 }
 
 export interface StartDaten {
@@ -228,6 +232,8 @@ export interface StartDaten {
   akut?: number;
   meine?: number;
   ungeprueft?: number;
+  /** Leitung: Angebote, die noch auf die Annahme durch den Melder warten */
+  angebote?: number;
   registrierungen?: number;
   /** ungelesene Nachrichten zwischen Regionalleitern und Admins */
   nachrichten?: number;
@@ -259,6 +265,7 @@ export const ROLLEN_NAME: Record<Rolle, string> = {
 
 export const STATUS_NAME: Record<Status, string> = {
   ungeprueft: 'ungeprüft',
+  angebot: 'Angebot offen',
   offen: 'offen',
   uebernommen: 'übernommen',
   vor_ort: 'vor Ort',
@@ -299,6 +306,14 @@ export interface Transport {
   gewaehltVon: string;
   gewaehltAm: string;
   notiz: string;
+}
+
+/** Angebot der Regionalleitung nach der Prüfung einer öffentlichen Meldung */
+export type Kategorie = 'einfach' | 'mittel' | 'schwer';
+export interface Angebot {
+  kategorie: Kategorie; von: number; bis: number; saetze: KostenSaetze; erstellt: string; vonName?: string;
+  /** angenommen am (ISO), wie: link = Melder über den Status-Link, muendlich = von der Regionalleitung eingetragen */
+  angenommen?: string; wie?: 'link' | 'muendlich' | ''; eingetragenVon?: string; abgelehnt?: string;
 }
 
 /** Kosten eines Einsatzes (Prognose bei der Meldung, Abrechnung danach) */

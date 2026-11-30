@@ -6,6 +6,7 @@ import { AMPEL_KLASSE, AMPEL_NAME } from '../lib/einsatz';
 
 const STATUS_STIL: Record<Status, string> = {
   ungeprueft: 'bg-amber-100 text-amber-900 ring-amber-300 dark:bg-amber-900/40 dark:text-amber-100',
+  angebot: 'bg-orange-100 text-orange-900 ring-orange-300 dark:bg-orange-900/40 dark:text-orange-100',
   offen: 'bg-sos-rot text-white ring-sos-rot',
   uebernommen: 'bg-himmel-100 text-himmel-900 ring-himmel-300 dark:bg-himmel-900/50 dark:text-himmel-100',
   vor_ort: 'bg-indigo-100 text-indigo-900 ring-indigo-300 dark:bg-indigo-900/50 dark:text-indigo-100',
@@ -16,7 +17,7 @@ const STATUS_STIL: Record<Status, string> = {
 };
 
 export const STATUS_FARBE: Record<Status, string> = {
-  ungeprueft: '#d97706', offen: '#d7262b', uebernommen: '#1e6fd9', vor_ort: '#4f46e5', gesichert: '#059669',
+  ungeprueft: '#d97706', angebot: '#ea580c', offen: '#d7262b', uebernommen: '#1e6fd9', vor_ort: '#4f46e5', gesichert: '#059669',
   abgeschlossen: '#64748b', abgebrochen: '#94a3b8', verworfen: '#94a3b8',
 };
 

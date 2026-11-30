@@ -212,7 +212,24 @@ nein(aufruf('anfrage_pruefen', { id: meldung.id, freigeben: true }, max.token), 
 pushes.length = 0;
 nein(aufruf('anfrage_pruefen', { id: meldung.id, freigeben: true }, rita.token), 'Ampel Pflicht');
 nein(aufruf('anfrage_pruefen', { id: meldung.id, freigeben: true, ampel: { ...AMPEL_VOLL, umgebung: { farbe: '' } } }, rita.token), 'Ampel unvollständig');
-const gepr = ok(aufruf('anfrage_pruefen', { id: meldung.id, freigeben: true, ampel: { ...AMPEL_VOLL, hund: { farbe: 'rot', notiz: 'beißt' } } }, rita.token));
+nein(aufruf('anfrage_pruefen', { id: meldung.id, freigeben: true, ampel: { ...AMPEL_VOLL, hund: { farbe: 'rot', notiz: 'beißt' } } }, rita.token), 'Kategorie Pflicht');
+nein(aufruf('anfrage_pruefen', { id: meldung.id, freigeben: true, kategorie: 'riesig', ampel: AMPEL_VOLL }, rita.token), 'Kategorie ungültig');
+// öffentliche Meldung → erst Angebot, die Helfer warten noch
+const angeb = ok(aufruf('anfrage_pruefen', { id: meldung.id, freigeben: true, kategorie: 'mittel', ampel: { ...AMPEL_VOLL, hund: { farbe: 'rot', notiz: 'beißt' } } }, rita.token));
+assert.equal(angeb.status, 'angebot');
+assert.equal(pushAn('T-max').length, 0, 'Angebot: noch kein Push an Helfer');
+assert.equal(ok(aufruf('anfragen_liste', {}, max.token)).length, 0, 'Helfer sehen offene Angebote nicht');
+{ const det = ok(aufruf('anfrage_detail', { id: meldung.id }, rita.token));
+  assert.equal(det.details.angebot.kategorie, 'mittel'); assert.equal(det.details.angebot.von, 300); assert.equal(det.details.angebot.bis, 600);
+  assert.equal(ok(aufruf('start', {}, rita.token)).angebote, 1, 'Zähler offene Angebote'); }
+// Angebot ändern geht, solange es offen ist
+assert.equal(ok(aufruf('anfrage_pruefen', { id: meldung.id, freigeben: true, kategorie: 'schwer' }, rita.token)).status, 'angebot');
+assert.equal(ok(aufruf('anfrage_detail', { id: meldung.id }, rita.token)).details.angebot.von, 600);
+nein(aufruf('angebot_muendlich', { id: meldung.id }, max.token), 'mündlich nur Leitung');
+const gepr = ok(aufruf('angebot_muendlich', { id: meldung.id, notiz: 'am Telefon zugesagt' }, rita.token));
+assert.equal(gepr.details.angebot.wie, 'muendlich'); assert.equal(gepr.details.angebot.eingetragenVon, 'Rita Leiter');
+assert.ok(gepr.verlauf.some((v) => /mündlich angenommen/.test(v.aktion)));
+nein(aufruf('angebot_muendlich', { id: meldung.id }, rita.token), 'nicht doppelt annehmen');
 { const k = ok(aufruf('anfragen_liste', {}, max.token)).find((x) => x.id === meldung.id);
   assert.equal(k.ampel, 'rot', 'Gesamtampel für Helfer in der Liste');
   assert.equal(ok(aufruf('anfrage_detail', { id: meldung.id }, max.token)).details.einsatz.ampel.hund.notiz, 'beißt', 'Helfer sehen die Ampel vor der Übernahme'); }
@@ -571,13 +588,25 @@ const mitChip = ok(aufruf('anfrage_anlegen', { ...anfrage, hund: { ...anfrage.hu
   let st = ok(aufruf('fall_status', { token: m.statusToken }));
   assert.equal(st.nummer, m.nummer); assert.equal(st.status, 'ungeprueft'); assert.equal(st.verlauf.length, 1);
   const id = ok(aufruf('anfragen_liste', {}, rita.token)).find((x) => x.nummer === m.nummer).id;
-  ok(aufruf('anfrage_pruefen', { id, freigeben: true, ampel: AMPEL_VOLL }, rita.token));
+  mails.length = 0;
+  ok(aufruf('anfrage_pruefen', { id, freigeben: true, kategorie: 'einfach', ampel: AMPEL_VOLL }, rita.token));
+  assert.equal(mails.filter((x) => x.to === 'p@example.org' && /Angebot/.test(x.subject)).length, 1, 'Angebots-Mail mit Link');
+  assert.ok(mails.find((x) => x.to === 'p@example.org').body.includes('#/stand/' + m.statusToken));
+  st = ok(aufruf('fall_status', { token: m.statusToken }));
+  assert.equal(st.status, 'angebot'); assert.equal(st.angebot.offen, true); assert.equal(st.angebot.von, 150); assert.equal(st.angebot.saetze.stunde, 85);
+  nein(aufruf('anfrage_uebernehmen', { id, rolle: 'P1' }, max.token), 'vor Annahme nicht übernehmbar');
+  nein(aufruf('angebot_antwort', { token: m.statusToken }), 'annehmen oder ablehnen');
+  pushes.length = 0;
+  st = ok(aufruf('angebot_antwort', { token: m.statusToken, annehmen: true }));
+  assert.equal(st.status, 'offen'); assert.equal(st.angebot.wie, 'link'); assert.ok(st.angebot.angenommen);
+  assert.equal(pushAn('T-max').length, 1, 'nach Annahme Push an Helfer');
+  nein(aufruf('angebot_antwort', { token: m.statusToken, annehmen: false }), 'nach Annahme nicht mehr ablehnbar');
   ok(aufruf('anfrage_uebernehmen', { id, rolle: 'P1', notiz: 'geheime Notiz' }, max.token));
   ok(aufruf('anfrage_status', { id, status: 'gesichert' }, max.token));
   ok(aufruf('anfrage_status', { id, status: 'abgeschlossen' }, max.token));
   ok(aufruf('kosten_abrechnen', { id, helfer: [{ id: max.mitgliedId, name: 'Max Muster', stunden: 1, km: 10 }] }, rita.token));
   st = ok(aufruf('fall_status', { token: m.statusToken }));
-  assert.deepEqual(st.verlauf.map((v) => v.status), ['ungeprueft', 'offen', 'uebernommen', 'gesichert', 'abgeschlossen']);
+  assert.deepEqual(st.verlauf.map((v) => v.status), ['ungeprueft', 'angebot', 'offen', 'uebernommen', 'gesichert', 'abgeschlossen']);
   const text = JSON.stringify(st);
   assert.ok(!text.includes('Max') && !text.includes('geheime Notiz'), 'keine Namen, keine Notizen');
   assert.equal(st.rechnung.posten[0].name, 'P1'); assert.ok(st.rechnung.brutto > 0);
@@ -585,6 +614,17 @@ const mitChip = ok(aufruf('anfrage_anlegen', { ...anfrage, hund: { ...anfrage.hu
   assert.equal(ok(aufruf('fall_status', { token: m.statusToken })).nummer, m.nummer, 'Link bleibt nach Bearbeiten gültig');
   assert.equal(ok(aufruf('status_link', { id }, max.token)).token, m.statusToken);
   nein(aufruf('status_link', { id }, eva.token), 'fremde nicht');
+}
+
+// Angebot abgelehnt → Fall abgebrochen, Regionalleitung informiert
+{
+  const m = ok(melden({ ...anfrage, beschreibung: 'Ablehnungs-Test', datenschutz: true, auftraggeber: { name: 'Albert Ablehn', telefon: '0160 7770002' } }));
+  const id = ok(aufruf('anfragen_liste', {}, rita.token)).find((x) => x.nummer === m.nummer).id;
+  ok(aufruf('anfrage_pruefen', { id, freigeben: true, kategorie: 'einfach', ampel: AMPEL_VOLL }, rita.token));
+  pushes.length = 0;
+  const st = ok(aufruf('angebot_antwort', { token: m.statusToken, annehmen: false, grund: 'zu teuer' }));
+  assert.equal(st.status, 'abgebrochen'); assert.match(st.statusText, /abgelehnt/); assert.ok(st.angebot.abgelehnt);
+  assert.equal(pushAn('T-rita').length, 1, 'Regionalleitung bekommt Push'); assert.equal(pushAn('T-max').length, 0);
 }
 
 // Ausrüstung im Konto und Auswahl beim Übernehmen

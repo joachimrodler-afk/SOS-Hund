@@ -7,7 +7,7 @@ import { Icon } from '../components/Icon';
 import { Fehler, Hinweis, Knopf, Laden, Seite, useLaden } from '../components/ui';
 import { api } from '../lib/api';
 import { klassen, vorZeit } from '../lib/helfer';
-import { STATUS_NAME, type Adresse, type AnfrageDetail as Detail, type Auftraggeber, type Hund, type Status } from '../lib/model';
+import { istLeitung, STATUS_NAME, type Adresse, type AnfrageDetail as Detail, type Auftraggeber, type Hund, type Status } from '../lib/model';
 import { useSitzung } from '../lib/sitzung';
 import { chipFormat, chipPruefen } from '../lib/chip';
 import { AmpelAnzeige, AmpelFelder, EinsatzPlanung, EquipmentWahl, RolleMarke, RolleWahl, ampelVollstaendig, belegteRollen, leereAmpel, type AmpelWerte } from '../components/Einsatz';
@@ -16,6 +16,8 @@ import { KostenAbschnitt, KostenAngabeKarte } from '../components/Kosten';
 import { StandortKarte } from '../components/StandortKarte';
 import { standortAbgleichen } from '../lib/standort';
 import { StatusLinkBox } from '../components/StatusLink';
+import { euro, KATEGORIEN, kategorieRahmen } from '../lib/kosten';
+import type { Einstellungen, Kategorie } from '../lib/model';
 
 const Karte = lazy(() => import('../components/Karte'));
 
@@ -53,6 +55,9 @@ function Inhalt({ id }: { id: string }) {
   const [rolleFuer, setRolleFuer] = useState<'uebernehmen' | 'helfen' | null>(null);
   const [rolleGewaehlt, setRolleGewaehlt] = useState<EinsatzRolle | null>(null);
   const [pruefAmpelNeu, setPruefAmpel] = useState<AmpelWerte | null>(null);
+  const [kategorieNeu, setKategorie] = useState<Kategorie | null>(null);
+  const [angebotAendern, setAngebotAendern] = useState(false);
+  const einst = useLaden(() => (istLeitung(s) ? api<Einstellungen>('einstellungen') : Promise.resolve(null)), [s.token]);
 
   async function aktion(name: string, aufruf: string, daten: Record<string, unknown> = {}, frage?: string) {
     if (frage && !confirm(frage)) return;
@@ -65,7 +70,14 @@ function Inhalt({ id }: { id: string }) {
       if (aufruf === 'anfrage_uebernehmen' || aufruf === 'anfrage_helfen') void standortAbgleichen();
       if (aufruf === 'anfrage_uebernehmen') setMeldung('Du hast die Anfrage übernommen. Bitte jetzt den Auftraggeber anrufen und dich abstimmen.');
       if (aufruf === 'meldungen_verwerfen') setMeldung('Meldung verworfen, Telefonnummer gesperrt.');
-      if (aufruf === 'anfrage_pruefen') setMeldung(daten.freigeben ? `Freigegeben – ${r.benachrichtigt ?? 0} Helfer benachrichtigt.` : 'Meldung verworfen.');
+      if (aufruf === 'anfrage_pruefen') {
+        const ra = r as unknown as { status: Status; benachrichtigt?: number; mail?: boolean };
+        setAngebotAendern(false);
+        setMeldung(!daten.freigeben ? 'Meldung verworfen.' : ra.status === 'angebot'
+          ? `Angebot erstellt.${ra.mail ? ' Der Melder hat eine E-Mail mit dem Link bekommen.' : ' Der Melder hat keine E-Mail angegeben – bitte den Link unten per SMS oder WhatsApp schicken.'}`
+          : `Freigegeben – ${ra.benachrichtigt ?? 0} Helfer benachrichtigt.`);
+      }
+      if (aufruf === 'angebot_muendlich') setMeldung(`Zusage eingetragen – ${r.benachrichtigt ?? 0} Helfer benachrichtigt.`);
     } catch (e) {
       setFehler2((e as Error).message);
       void neu();
@@ -79,6 +91,9 @@ function Inhalt({ id }: { id: string }) {
   if (laedt && !a) return <Laden />;
   if (!a) return null;
   const pruefAmpel = pruefAmpelNeu ?? leereAmpel(a.details.einsatz);
+  const mitAngebot = a.quelle === 'oeffentlich' && einst.daten?.kostenAktiv !== false;
+  const kategorie = kategorieNeu ?? a.details.angebot?.kategorie ?? null;
+  const zeigePruefen = a.rechte.leiten && (a.status === 'ungeprueft' || (a.status === 'angebot' && angebotAendern));
 
   const d = a.details;
   const ad: Partial<Adresse> = d.adresse ?? {};
@@ -114,22 +129,51 @@ function Inhalt({ id }: { id: string }) {
 
       {/* Aktionen */}
       <div className="space-y-2">
-        {a.status === 'ungeprueft' && a.rechte.leiten && (
+        {a.status === 'angebot' && a.rechte.leiten && !angebotAendern && <AngebotKarte a={a} arbeitet={arbeitet}
+          muendlich={() => aktion('muendlich', 'angebot_muendlich', { notiz: prompt('Notiz zur Zusage (optional):') ?? '' }, 'Hat der Melder das Angebot am Telefon angenommen? Danach werden die Helfer benachrichtigt.')}
+          aendern={() => setAngebotAendern(true)}
+          verwerfen={() => aktion('verwerfen', 'anfrage_pruefen', { freigeben: false, notiz: prompt('Grund (optional):') ?? '' }, 'Meldung verwerfen? Das Angebot wird zurückgezogen.')} />}
+        {zeigePruefen && (
           <div className="karte space-y-2 p-4 ring-2 ring-amber-300">
-            <p className="font-semibold">Öffentliche Meldung prüfen</p>
-            <p className="text-sm text-slate-500">Bitte kurz beim Melder anrufen und prüfen, ob die Angaben stimmen. Erst nach der Freigabe bekommen die Helfer eine Push-Nachricht.</p>
+            <p className="font-semibold">{a.status === 'angebot' ? 'Angebot ändern' : 'Öffentliche Meldung prüfen'}</p>
+            <p className="text-sm text-slate-500">{mitAngebot
+              ? 'Bitte beim Melder anrufen, die Angaben prüfen und den Einsatz einstufen. Daraus wird ein Angebot, das der Melder über seinen Link annimmt – erst dann bekommen die Helfer eine Push-Nachricht.'
+              : 'Bitte kurz beim Melder anrufen und prüfen, ob die Angaben stimmen. Erst nach der Freigabe bekommen die Helfer eine Push-Nachricht.'}</p>
             {!a.region && <Hinweis art="warnung">Die PLZ gehört zu keiner Region. Bitte zuerst über „Bearbeiten“ eine Region zuordnen.</Hinweis>}
             <div className="space-y-1 rounded-xl bg-himmel-50 p-3 dark:bg-slate-800">
               <p className="text-sm font-semibold">Gefahrenbeurteilung (Ampel) – Pflicht vor der Freigabe</p>
               <p className="text-xs text-slate-500">Nach dem Gespräch mit dem Melder einschätzen. Die Helfer sehen die Ampel vor dem Übernehmen.</p>
               <AmpelFelder werte={pruefAmpel} darf aendern={(neu) => setPruefAmpel(neu)} />
             </div>
+            {mitAngebot && (
+              <div className="space-y-1 rounded-xl bg-himmel-50 p-3 dark:bg-slate-800">
+                <p className="text-sm font-semibold">Kategorie – ergibt das Angebot</p>
+                <div className="grid gap-2" role="radiogroup" aria-label="Kategorie">
+                  {KATEGORIEN.map((k) => {
+                    const r = kategorieRahmen(einst.daten ?? {}, k.id);
+                    return (
+                      <button key={k.id} type="button" role="radio" aria-checked={kategorie === k.id} onClick={() => setKategorie(k.id)}
+                        className={klassen('flex min-h-12 items-center justify-between gap-2 rounded-xl px-3 py-2 text-left ring-1', kategorie === k.id ? 'bg-himmel-600 text-white ring-himmel-600' : 'bg-white ring-himmel-200 dark:bg-slate-900 dark:ring-slate-600')}>
+                        <span><b className="capitalize">{k.titel}</b><span className={klassen('block text-xs', kategorie === k.id ? 'text-himmel-50' : 'text-slate-500')}>{k.text}</span></span>
+                        <span className="shrink-0 text-sm font-bold">{euro(r.von)} – {euro(r.bis)}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-2">
-              <Knopf art="gefahr" laedt={arbeitet === 'verwerfen'} onClick={() => aktion('verwerfen', 'anfrage_pruefen', { freigeben: false, notiz: prompt('Grund (optional):') ?? '' })}>Verwerfen</Knopf>
-              <Knopf laedt={arbeitet === 'freigeben'} disabled={!a.region || !ampelVollstaendig(pruefAmpel)} onClick={() => aktion('freigeben', 'anfrage_pruefen', { freigeben: true, ampel: pruefAmpel })}><Icon name="haken" className="h-5 w-5" /> Freigeben</Knopf>
+              {a.status === 'angebot'
+                ? <Knopf art="leise" onClick={() => { setAngebotAendern(false); setKategorie(null); }}>Abbrechen</Knopf>
+                : <Knopf art="gefahr" laedt={arbeitet === 'verwerfen'} onClick={() => aktion('verwerfen', 'anfrage_pruefen', { freigeben: false, notiz: prompt('Grund (optional):') ?? '' })}>Verwerfen</Knopf>}
+              <Knopf laedt={arbeitet === 'freigeben'} disabled={!a.region || !ampelVollstaendig(pruefAmpel) || (mitAngebot && !kategorie)}
+                onClick={() => aktion('freigeben', 'anfrage_pruefen', { freigeben: true, ampel: pruefAmpel, ...(mitAngebot ? { kategorie } : {}) })}>
+                <Icon name="haken" className="h-5 w-5" /> {mitAngebot ? (a.status === 'angebot' ? 'Angebot ändern' : 'Angebot erstellen') : 'Freigeben'}
+              </Knopf>
             </div>
-            {!ampelVollstaendig(pruefAmpel) && <p className="text-center text-xs text-slate-500">Freigeben geht, sobald alle drei Felder eingeschätzt sind.</p>}
-            {a.quelle === 'oeffentlich' && (
+            {(!ampelVollstaendig(pruefAmpel) || (mitAngebot && !kategorie)) && <p className="text-center text-xs text-slate-500">
+              {mitAngebot ? 'Das Angebot geht, sobald die Ampel vollständig und eine Kategorie gewählt ist.' : 'Freigeben geht, sobald alle drei Felder eingeschätzt sind.'}</p>}
+            {a.quelle === 'oeffentlich' && a.status === 'ungeprueft' && (
               <Knopf art="leise" className="w-full" laedt={arbeitet === 'sperren'}
                 onClick={() => aktion('sperren', 'meldungen_verwerfen', { ids: [a.id], sperren: true, notiz: 'Missbrauch' }, 'Meldung verwerfen und die Telefonnummer des Melders sperren? Weitere Meldungen von dieser Nummer werden dann still verworfen.')}>
                 Verwerfen und Nummer sperren
@@ -199,7 +243,7 @@ function Inhalt({ id }: { id: string }) {
 
       <StandortKarte a={a} />
 
-      {s.rolle !== 'behoerde' && s.rolle !== 'tierheim' && a.team.length === 0 && a.status !== 'ungeprueft' && <AmpelAnzeige e={a.details.einsatz} />}
+      {s.rolle !== 'behoerde' && s.rolle !== 'tierheim' && a.team.length === 0 && a.status !== 'ungeprueft' && a.status !== 'angebot' && <AmpelAnzeige e={a.details.einsatz} />}
       {s.rolle !== 'behoerde' && a.team.length > 0 && <EinsatzPlanung a={a} setA={setDaten} />}
 
 
@@ -309,6 +353,34 @@ export default function AnfrageDetail() {
     <Seite titel="Anfrage">
       <NurAngemeldet><Inhalt id={id} /></NurAngemeldet>
     </Seite>
+  );
+}
+
+/** Offenes Angebot: wartet auf die Annahme durch den Melder (Regionalleitung) */
+function AngebotKarte({ a, arbeitet, muendlich, aendern, verwerfen }: { a: Detail; arbeitet: string; muendlich: () => void; aendern: () => void; verwerfen: () => void }) {
+  const an = a.details.angebot;
+  const token = (a.details as { statusToken?: string }).statusToken ?? '';
+  const ag: Partial<Auftraggeber> = a.details.auftraggeber ?? {};
+  return (
+    <div className="karte space-y-3 p-4 ring-2 ring-orange-300">
+      <div>
+        <p className="font-semibold">Angebot wartet auf Annahme</p>
+        <p className="text-sm text-slate-500">Erst wenn der Melder das Angebot annimmt, bekommen die Helfer eine Push-Nachricht.</p>
+      </div>
+      {an && (
+        <p className="rounded-xl bg-orange-50 p-3 text-sm dark:bg-slate-800">
+          Kategorie <b>{an.kategorie}</b>: <b>{euro(an.von)} bis {euro(an.bis)}</b>
+          <span className="block text-xs text-slate-500">erstellt {an.erstellt ? new Date(an.erstellt).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''}{an.vonName ? ` von ${an.vonName}` : ''}</span>
+        </p>
+      )}
+      <p className="text-sm">{ag.email ? <>Der Melder hat eine E-Mail an <b>{ag.email}</b> mit dem Link bekommen.</> : 'Der Melder hat keine E-Mail angegeben. Bitte den Link per SMS oder WhatsApp schicken:'}</p>
+      {token && <StatusLinkBox token={token} nummer={a.nummer} fuerAuftraggeber />}
+      <Knopf className="w-full" laedt={arbeitet === 'muendlich'} onClick={muendlich}><Icon name="telefon" className="h-5 w-5" /> Am Telefon angenommen</Knopf>
+      <div className="grid grid-cols-2 gap-2">
+        <Knopf art="sekundaer" onClick={aendern}>Angebot ändern</Knopf>
+        <Knopf art="gefahr" laedt={arbeitet === 'verwerfen'} onClick={verwerfen}>Verwerfen</Knopf>
+      </div>
+    </div>
   );
 }
 

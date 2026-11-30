@@ -55,11 +55,11 @@ Die Oberfläche ist komplett deutsch, für das Handy gebaut und ohne App-Store i
 ## Rollen
 | Rolle | Rechte |
 |---|---|
-| **Öffentlich** (ohne Anmeldung) | Infoseite, Notruf 112/110 mit einem Tipp, Verhaltenstipps, Datenschutz und Impressum, Seite **Kosten eines Einsatzes**. **Hund melden** über ein Formular, Status zuerst „ungeprüft“, erst nach Freigabe durch die Regionalleitung geht der Push raus. Sieht keine Anfragen und keine personenbezogenen Daten, nur über den persönlichen Link **Stand Ihrer Meldung** den eigenen Fall (siehe unten). |
+| **Öffentlich** (ohne Anmeldung) | Infoseite, Notruf 112/110 mit einem Tipp, Verhaltenstipps, Datenschutz und Impressum, Seite **Kosten eines Einsatzes**. **Hund melden** über ein Formular, Status zuerst „ungeprüft“; nach der Prüfung bekommt der Melder ein **Angebot**, erst nach dessen Annahme geht der Push an die Helfer raus. Sieht keine Anfragen und keine personenbezogenen Daten, nur über den persönlichen Link **Stand Ihrer Meldung** den eigenen Fall (siehe unten). |
 | **Mitglied (Helfer)** | Regionen wählen, Push einstellen, „Ich bin einsatzbereit“ an/aus, Profil (Telefon, Fahrzeug, **Meine Ausrüstung** mit Anzahl, Standortfreigabe bei Einsätzen), Anfragen der eigenen Regionen sehen, übernehmen, mithelfen (mit Rolle P1–P5 und Equipment), Status pflegen, nach dem Einsatz Zeit und km eintragen. |
 | **Behörde (Veterinäramt)** | Eigener Zugang per Einladung, an Region gebunden. Anfragen stellen (gehen ohne Prüfung sofort raus, Auftraggeber ist vorausgefüllt, dazu Aktenzeichen und Ansprechpartner vor Ort), **nur die eigenen Anfragen** verfolgen, zurückziehen, Export als CSV und Druck/PDF. Helfer bleiben anonym: nur Rollen P1–P5 und die Telefonnummer von P4, keine Namen. Bekommt Push bei Übernahme und Statuswechsel, optional E-Mail. |
 | **Tierheim** | Eigener Zugang per Einladung, an Region gebunden. Pflegt Anschrift, Telefon und **freie Plätze** selbst, bekommt Push, wenn es als Transportziel eines Falls gewählt wird. Legt keine Anfragen an und sieht keine fremden Fälle. |
-| **Regionalleiter** | Helfer mit Zusatzaufgaben für die eigenen Regionen: öffentliche Meldungen prüfen (mit **Ampel**, Pflicht vor der Freigabe), freigeben oder verwerfen, Anfragen bearbeiten und neu zuordnen, Übernahme aufheben, Mitglieder, Behörden und Tierheime einladen, freigeben, neuen PIN erzeugen, deaktivieren, doppelte Zugänge zusammenführen, Mitteilung (Push) an die eigenen Regionen, **Abrechnung** nach dem Einsatz, **Admin kontaktieren** (siehe unten). |
+| **Regionalleiter** | Helfer mit Zusatzaufgaben für die eigenen Regionen: öffentliche Meldungen prüfen (mit **Ampel** und **Kategorie**, beides Pflicht), daraus ein Angebot erstellen, telefonische Zusage eintragen oder verwerfen, Anfragen bearbeiten und neu zuordnen, Übernahme aufheben, Mitglieder, Behörden und Tierheime einladen, freigeben, neuen PIN erzeugen, deaktivieren, doppelte Zugänge zusammenführen, Mitteilung (Push) an die eigenen Regionen, **Abrechnung** nach dem Einsatz, **Admin kontaktieren** (siehe unten). |
 | **Admin** | Alles: Regionen und PLZ, alle Zugänge und Rollen, Einladungen aller Rollen, Einstellungen, Mitteilungen an alle oder an Regionen, Export, Zugriffsprotokoll, **Deutschlandkarte** und **Nachrichten** (siehe unten). Ein Super-Admin kann von anderen Admins nicht geändert werden. |
 
 ## Anfrage (Formular für Melden, Behörde und Mitglieder)
@@ -115,7 +115,7 @@ dürfen, jeder Abruf ins Zugriffsprotokoll, bei der Anonymisierung in den Papier
   Auftraggeber anzurufen. Andere Helfer der Region bekommen eine kurze Push-Nachricht (abschaltbar), der
   Auftraggeber optional eine E-Mail.
 - **Ich helfe mit** / **Ich helfe doch nicht mit**: weitere Helfer im Team.
-- **Status:** offen → übernommen → vor Ort → gesichert → abgeschlossen bzw. abgebrochen, jeder Schritt
+- **Status:** (öffentlich: ungeprüft → Angebot offen →) offen → übernommen → vor Ort → gesichert → abgeschlossen bzw. abgebrochen, jeder Schritt
   mit Uhrzeit und optionaler Notiz im Verlauf. Dazu „Notiz hinzufügen“.
 - **Ich kann doch nicht – zurückgeben**: Anfrage wieder offen, Region erneut benachrichtigt.
 - **Anfrage-Ansicht:** Status, Dringlichkeit, Fotos (Vorschau, antippen vergrößert, weiter blättern),
@@ -124,6 +124,24 @@ dürfen, jeder Abruf ins Zugriffsprotokoll, bei der Anonymisierung in den Papier
 - **Anfragen-Liste:** Laufend / Erledigt / Alle, „Nur meine“, Umschalten auf Karte (OpenStreetMap,
   Leaflet), farbige Marken (ungeprüft, offen, DRINGEND/AKUT, übernommen, vor Ort, gesichert,
   Nachbarregion, meine), Anzahl der Fotos, Gesamtpunkt der Ampel.
+
+## Prüfen und Angebot (öffentliche Meldungen)
+1. Der Melder gibt seine Daten ein und bestätigt den Kostenhinweis (Pflicht-Häkchen). Der Hinweis sagt
+   auch, dass nach der Prüfung ein Angebot kommt. E-Mail bleibt freiwillig.
+2. Die Regionalleitung ruft den Melder an, füllt die **Ampel** aus und wählt die **Kategorie**
+   einfach / mittel / schwer. Jede Kategorie hat einen Preisrahmen von–bis (Einstellungen
+   `katEinfachVon` … `katSchwerBis`, Standard 150–300, 300–600, 600–1.200 €). Daraus entsteht das
+   Angebot (Kategorie, Rahmen, Stunden-/km-Satz, Pauschale, USt., Hinweis „Abrechnung nach Aufwand“).
+   Status `angebot` („Angebot offen“); Helfer sehen den Fall noch nicht, keine Eskalation.
+3. Das Angebot erscheint auf der Seite **Stand Ihrer Meldung** mit den Knöpfen „Angebot annehmen“ und
+   „Ablehnen“. Hat der Melder eine E-Mail angegeben, bekommt er eine E-Mail mit dem Link; sonst schickt
+   die Regionalleitung den Link per SMS/WhatsApp (Kopieren/Teilen in der Angebotskarte).
+4. **Annehmen** → Status `offen`, Push an die Helfer, Push „Angebot angenommen“ an die Regionalleitung.
+   **Ablehnen** → Fall abgebrochen, Push an die Regionalleitung. Sagt der Melder am Telefon zu, trägt die
+   Regionalleitung **„Am Telefon angenommen“** ein (Verlauf mit Name und Uhrzeit). Keine Frist; solange
+   offen, kann die Regionalleitung das Angebot ändern oder die Meldung verwerfen.
+5. Anfragen von Behörden und Mitgliedern gehen wie bisher ohne Angebot sofort raus. Ist „Einsätze sind
+   kostenpflichtig“ aus, gibt die Regionalleitung öffentliche Meldungen direkt frei.
 
 ## Ampel und Einsatzplanung (nach dem Handout „Ampelsystem und Planung“)
 - **Ampel:** Die Regionalleitung schätzt beim Prüfen **Hund, Mensch und Gelände** je mit rot (hohe

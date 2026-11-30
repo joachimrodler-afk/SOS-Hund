@@ -89,6 +89,16 @@ function Inhalt() {
           <Feld label="km einfach je Helfer"><input className="eingabe" inputMode="decimal" value={zahl(e.kostenKmSchaetzung)} onChange={(x) => setze({ kostenKmSchaetzung: x.target.value as unknown as number })} /></Feld>
         </div>
         <p className="rounded-xl bg-himmel-50 p-2 text-sm dark:bg-slate-800">Ergibt beim Melden: <b>{euro(prognose(e).von)} bis {euro(prognose(e).bis)}</b></p>
+        <p className="text-sm font-semibold">Angebot nach der Prüfung (€ von–bis je Kategorie)</p>
+        <p className="text-xs text-slate-500">Die Regionalleitung stuft öffentliche Meldungen beim Prüfen ein. Der Melder bekommt den Rahmen der Kategorie als Angebot und muss es annehmen, bevor die Helfer benachrichtigt werden.</p>
+        <div className="grid grid-cols-3 gap-3">
+          {([['einfach', 'katEinfachVon', 'katEinfachBis'], ['mittel', 'katMittelVon', 'katMittelBis'], ['schwer', 'katSchwerVon', 'katSchwerBis']] as const).map(([t, v, b]) => (
+            <Feld key={t} label={t}>
+              <div className="flex gap-1"><input className="eingabe" inputMode="decimal" value={zahl(e[v])} onChange={(x) => setze({ [v]: x.target.value as unknown as number })} aria-label={`${t} von`} />
+              <input className="eingabe" inputMode="decimal" value={zahl(e[b])} onChange={(x) => setze({ [b]: x.target.value as unknown as number })} aria-label={`${t} bis`} /></div>
+            </Feld>
+          ))}
+        </div>
         <Feld label="Eigener Text auf der Seite „Kosten“" hilfe="Erscheint über den Sätzen und Beispielen, z. B. Zahlungsweise, Ermäßigungen, Hinweise für Behörden">
           <textarea className="eingabe min-h-24 text-sm" value={e.kostenText ?? ''} onChange={(x) => setze({ kostenText: x.target.value })} maxLength={4000} />
         </Feld>

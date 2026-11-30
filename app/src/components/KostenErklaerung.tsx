@@ -1,4 +1,4 @@
-import { BEISPIELE, beispielRechnung, euro, prognose, saetze, zahlDe } from '../lib/kosten';
+import { BEISPIELE, beispielRechnung, euro, KATEGORIEN, kategorieRahmen, prognose, saetze, zahlDe } from '../lib/kosten';
 import type { Einstellungen } from '../lib/model';
 
 /** Erklärt Sätze, Rechenweg und Beispiele – alles aus den Einstellungen des Admins */
@@ -56,6 +56,25 @@ export function KostenErklaerung({ e }: { e: Partial<Einstellungen> }) {
             );
           })}
         </div>
+      </section>
+
+      <section className="space-y-2">
+        <h2 className="text-base font-bold">Ihr Angebot</h2>
+        <p>
+          Nach Ihrer Meldung ruft Sie unsere Regionalleitung an und stuft den Einsatz ein. Daraus erhalten Sie ein <b>Angebot</b> mit dem voraussichtlichen
+          Preisrahmen – über Ihren persönlichen Link und, wenn Sie eine E-Mail-Adresse angegeben haben, per E-Mail. Erst wenn Sie das Angebot annehmen,
+          machen sich die Helfer auf den Weg.
+        </p>
+        <table className="w-full border-collapse">
+          <tbody>
+            {KATEGORIEN.map((k) => { const r = kategorieRahmen(e, k.id); return (
+              <tr key={k.id} className="border-b border-himmel-100 last:border-0 dark:border-slate-700">
+                <td className="py-1.5 pr-2"><b className="capitalize">{k.titel}</b><span className="block text-xs text-slate-500">{k.text}</span></td>
+                <td className="py-1.5 text-right font-semibold">{euro(r.von)} – {euro(r.bis)}</td>
+              </tr>
+            ); })}
+          </tbody>
+        </table>
       </section>
 
       <section className="space-y-2">
