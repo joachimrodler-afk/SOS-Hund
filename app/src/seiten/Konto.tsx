@@ -222,7 +222,7 @@ function ProfilBereich() {
           <fieldset className="space-y-1">
             <legend className="label">Meine Ausrüstung (Equipment)</legend>
             <p className="text-xs text-slate-500">Was du besitzt und zu Einsätzen mitbringen kannst. Beim Übernehmen eines Falls wählst du daraus, was du mitnimmst.</p>
-            <AusruestungAuswahl vorschlaege={EQUIPMENT_HANDOUT} wert={m.profil.ausruestung ?? []} onChange={(neu) => profil('ausruestung', neu)} />
+            <AusruestungAuswahl vorschlaege={EQUIPMENT_HANDOUT} wert={m.profil.ausruestung ?? []} onChange={(neu) => profil('ausruestung', neu)} einklappbar />
           </fieldset>
           <Feld label="Erfahrung / Qualifikation"><textarea className="eingabe min-h-20" maxLength={300} value={m.profil.qualifikation ?? ''} onChange={(e) => profil('qualifikation', e.target.value)} placeholder="z. B. Hundetrainerin, Sachkunde §11, Erfahrung mit Angsthunden" /></Feld>
         </>
