@@ -180,15 +180,15 @@ dürfen, jeder Abruf ins Zugriffsprotokoll, bei der Anonymisierung in den Papier
 - Karte mit Einsatzort und dem **letzten** Standort jedes Teammitglieds, sichtbar für Team,
   Regionalleitung und Admins. Gespeichert im Blatt `Standorte`, nur der letzte Punkt je Person,
   gelöscht bei Abschluss, Abbruch oder Zurückgeben, spätestens nach 12 Stunden.
-- Solange diese Karte im Fall erscheint, entfällt die zweite Karte im Abschnitt „Ort“. Darunter der Knopf
-  **„Route starten“** (Google Maps zum Einsatzort).
+- Solange diese Karte im Fall erscheint, entfällt die zweite Karte im Abschnitt „Ort“. Keine eigenen
+  Routenknöpfe unter der Karte: Tippen auf Einsatzort, gewähltes Ziel oder ein Ziel der Vorauswahl (oder auf
+  den Namen in der Liste darunter) zeigt dessen Angaben und **„Route starten“** (Google Maps).
 - **Vorauswahl Transportziel:** In der Tierheim-/Pflegestellen-Liste je Eintrag das Häkchen „Auf der Karte
   zeigen“ (Aktion `karte_ziel`, gespeichert im Fall als `kartenZiele`, für das ganze Team; Lage aus dem
   Verzeichnis bzw. PLZ-Mittelpunkt). Sobald ein Ziel gewählt ist, verschwindet die Vorauswahl; die Karte
-  zeigt nur noch das gewählte Ziel, der Knopf wird zu **„Route zum Tierheim / zur Pflegestelle starten“**,
-  darunter „Route zum Einsatzort“.
+  zeigt nur noch das gewählte Ziel (grün).
 - **Ziel auf der Karte wählen:** Tippen auf ein Haus-Symbol der Vorauswahl (oder auf den Namen darunter)
-  zeigt Name, Anschrift, Telefon und den Knopf **„Als Transportziel wählen“** (wie „Wählen“ in der Liste).
+  zeigt Name, Anschrift, Telefon, „Route starten“ und **„Als Transportziel wählen“** (wie „Wählen“ in der Liste).
 
 ## Kosten und Abrechnung
 - Einsätze sind kostenpflichtig, die Rechnung geht an den Melder (Auftraggeber). Sätze in den
