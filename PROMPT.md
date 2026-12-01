@@ -229,7 +229,8 @@ dürfen, jeder Abruf ins Zugriffsprotokoll, bei der Anonymisierung in den Papier
 - **Reiter Tierheime:** Verzeichnis öffentlich bekannter Tierheime (statische Datei
   `karten/tierheime.json` mit Name, Straße, PLZ, Ort, Telefon, Quelle und Stand, Lage genähert über den
   PLZ-Mittelpunkt). Punkte auf der Karte, Bereiche mit Tierheim eingefärbt, Zahl je Bereich; Bereich
-  oder Punkt antippen zeigt Adresse und Telefon. Darunter Liste je 2-stelligem PLZ-Bereich. Zunächst
+  oder Punkt antippen zeigt Adresse und Telefon. Oben zwei Zahlen: Tierheime im Verzeichnis und
+  Tierheime mit App-Zugang (registriert). Darunter Liste je 2-stelligem PLZ-Bereich. Zunächst
   erfasst: PLZ 80–87 (Quelle ortsdienst.de und Städte-Websites, ohne Gewähr), weitere Bereiche folgen.
 
 ### Nachrichten zwischen Regionalleitern und Admins

@@ -5,7 +5,7 @@ import 'leaflet/dist/leaflet.css';
 import { NurAngemeldet } from '../../components/Anmelden';
 import { Fehler, Hinweis, Laden, Seite, useLaden } from '../../components/ui';
 import { api } from '../../lib/api';
-import type { Region } from '../../lib/model';
+import type { Region, Tierheim } from '../../lib/model';
 import { zuordnen } from '../../lib/plz';
 import { verzeichnisLaden, type VerzeichnisTierheim } from '../../lib/verzeichnis';
 
@@ -72,6 +72,7 @@ function Inhalt() {
   const modus: Modus = params.get('modus') === 'helfer' ? 'helfer' : params.get('modus') === 'tierheime' ? 'tierheime' : 'leiter';
   const setModus = (m: Modus) => setParams(m === 'leiter' ? {} : { modus: m }, { replace: true });
   const verzeichnis = useLaden(verzeichnisLaden);
+  const registriert = useLaden(() => api<Tierheim[]>('tierheime_liste'));
   const nachBereich = useMemo(() => {
     const m = new Map<string, VerzeichnisTierheim[]>();
     for (const t of verzeichnis.daten?.tierheime ?? []) m.set(t.plz.slice(0, 2), [...(m.get(t.plz.slice(0, 2)) ?? []), t]);
@@ -259,10 +260,9 @@ function Inhalt() {
     <div className="space-y-4">
       {umschalter}
       {modus === 'tierheime' ? (
-        <div className="grid grid-cols-3 gap-2 text-center">
+        <div className="grid grid-cols-2 gap-2 text-center">
           {kachel(verzeichnis.daten?.tierheime.length ?? '…', 'Tierheime im Verzeichnis')}
-          {kachel([...nachBereich.keys()].length, 'PLZ-Bereiche mit Tierheim')}
-          {kachel(verzeichnis.daten?.bereiche.length ?? '…', 'PLZ-Bereiche erfasst')}
+          {kachel(registriert.daten?.length ?? (registriert.fehler ? '–' : '…'), 'Tierheime mit App-Zugang')}
         </div>
       ) : modus === 'leiter' ? (
         <div className="grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
