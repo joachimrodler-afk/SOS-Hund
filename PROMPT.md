@@ -57,10 +57,11 @@ Die Oberfläche ist komplett deutsch, für das Handy gebaut und ohne App-Store i
 | Rolle | Rechte |
 |---|---|
 | **Öffentlich** (ohne Anmeldung) | Infoseite, Notruf 112/110 mit einem Tipp, Verhaltenstipps, Datenschutz und Impressum, Seite **Kosten eines Einsatzes**. **Hund melden** über ein Formular, Status zuerst „ungeprüft“; nach der Prüfung bekommt der Melder ein **Angebot**, erst nach dessen Annahme geht der Push an die Helfer raus. Sieht keine Anfragen und keine personenbezogenen Daten, nur über den persönlichen Link **Stand Ihrer Meldung** den eigenen Fall (siehe unten). |
-| **Mitglied (Helfer)** | Regionen wählen, Push einstellen, „Ich bin einsatzbereit“ an/aus, Profil (Telefon, Fahrzeug, **Meine Ausrüstung** mit Anzahl, Standortfreigabe bei Einsätzen), Anfragen der eigenen Regionen sehen, übernehmen, mithelfen (mit Rolle P1–P5 und Equipment), Status pflegen, nach dem Einsatz Zeit und km eintragen. |
+| **Mitglied (Helfer)** | Regionen wählen, Push einstellen, „Ich bin einsatzbereit“ an/aus, Profil (Telefon, Fahrzeug, **Meine Ausrüstung** mit Anzahl, Standortfreigabe bei Einsätzen, freiwillige Wohnort-PLZ für die Karte der Regionalleitung), Anfragen der eigenen Regionen sehen, übernehmen, mithelfen (mit Rolle P1–P5 und Equipment), Status pflegen, nach dem Einsatz Zeit und km eintragen. |
 | **Behörde (Veterinäramt)** | Eigener Zugang per Einladung, an Region gebunden. Anfragen stellen (Auftraggeber ist vorausgefüllt, dazu Aktenzeichen und Ansprechpartner vor Ort; Ablauf **wie bei Privatpersonen**: Prüfung, unverbindliches Angebot, Annahme über den Link, Rechnung in der Anfrage), **nur die eigenen Anfragen** verfolgen, zurückziehen, Export als CSV und Druck/PDF. Sieht das Einsatz-Team mit **Namen, Rollen und Telefonnummern** (auch im Verlauf, im Export und auf der Rechnung); verborgen bleiben nur interne Einsatzplanung und die Zeit-/km-Angaben der Helfer. Bekommt Push bei Übernahme und Statuswechsel, optional E-Mail. |
 | **Tierheim** | Eigener Zugang per Einladung, an Region gebunden. Pflegt Anschrift, Telefon und **freie Plätze** selbst, bekommt Push, wenn es als Transportziel eines Falls gewählt wird. Legt keine Anfragen an und sieht keine fremden Fälle. |
-| **Regionalleiter** | Helfer mit Zusatzaufgaben für die eigenen Regionen: öffentliche Meldungen prüfen (mit **Ampel** und **Kategorie**, beides Pflicht), daraus ein Angebot erstellen, telefonische Zusage eintragen oder verwerfen, Anfragen bearbeiten und neu zuordnen, Übernahme aufheben, Mitglieder, Behörden und Tierheime einladen, freigeben, neuen PIN erzeugen, deaktivieren, doppelte Zugänge zusammenführen, Mitteilung (Push) an die eigenen Regionen, **Abrechnung** nach dem Einsatz, **Admin kontaktieren** (siehe unten). |
+| **Pflegestelle (Notfall-Pflegestelle)** | Eigener Zugang per Einladung (Name optional), an Region gebunden. Pflegt Anschrift, Telefon, **freie Plätze**, Plätze gesamt, höchste Aufenthaltsdauer, Eignung, Qualifikation und Hinweis selbst. Wird als Transportziel gewählt, wenn kein Tierheim frei ist, und bekommt dann Push. Sieht nur Hunde, die zu ihr kommen; kein Helfer, legt keine Anfragen an. |
+| **Regionalleiter** | Helfer mit Zusatzaufgaben für die eigenen Regionen: öffentliche Meldungen prüfen (mit **Ampel** und **Kategorie**, beides Pflicht), daraus ein Angebot erstellen, telefonische Zusage eintragen oder verwerfen, Anfragen bearbeiten und neu zuordnen, Übernahme aufheben, Mitglieder, Behörden, Tierheime und Pflegestellen einladen, freigeben, neuen PIN erzeugen, deaktivieren, doppelte Zugänge zusammenführen, Mitteilung (Push) an die eigenen Regionen, **Abrechnung** nach dem Einsatz, **Admin kontaktieren** (siehe unten). |
 | **Admin** | Alles: Regionen und PLZ, alle Zugänge und Rollen, Einladungen aller Rollen, Einstellungen, Mitteilungen an alle oder an Regionen, Export, Zugriffsprotokoll, **Deutschlandkarte** und **Nachrichten** (siehe unten). Ein Super-Admin kann von anderen Admins nicht geändert werden. |
 
 ## Anfrage (Formular für Melden, Behörde und Mitglieder)
@@ -166,7 +167,8 @@ dürfen, jeder Abruf ins Zugriffsprotokoll, bei der Anonymisierung in den Papier
   mitbringt, plus Freitext. Liste wie im Handout: Moxon, Cat Grabber, Polizeischild, Handschuhe,
   Sicherheitsschuhe, Vollschutzanzug, Helm, Kabelbinder, Abwehrspray, Maulkörbe, Schlingstange,
   Funkgeräte. Im Fall die Gesamtliste **„Equipment im Einsatz“** mit Anzahl und wer es mitbringt.
-- **Transportziel:** aufnahmefähiges Tierheim aus der Liste wählen, das Tierheim bekommt einen Push.
+- **Transportziel:** aufnahmefähiges Tierheim oder Notfall-Pflegestelle aus der Liste wählen, das Ziel
+  bekommt einen Push.
   Darunter zusätzlich Tierheime aus dem Verzeichnis (ohne App-Zugang), nach Luftlinie zum Einsatzort
   sortiert; diese werden mit Name, Anschrift und Telefon übernommen, ohne Push (vorher anrufen).
 
@@ -199,7 +201,7 @@ dürfen, jeder Abruf ins Zugriffsprotokoll, bei der Anonymisierung in den Papier
 ## Verwaltung
 - **Meldungen prüfen**, **Einladungen & Registrierungen**, **Zugänge** (Suche, Rollen-Filter, Profil
   aufklappen mit Telefon, Rolle, Regionen, Neuer PIN, Deaktivieren, Löschen), **Regionen**,
-  **Tierheime** (Übersicht „Aufnahmefähige Tierheime“ mit freien Plätzen), **Mitteilung senden**,
+  **Tierheime & Pflegestellen** (Übersicht „Aufnahmefähige Tierheime & Pflegestellen“ mit freien Plätzen), **Mitteilung senden**,
   **Export**, **Einstellungen**, **Zugriffsprotokoll**, **Mein Konto**.
   Zähler (rote Zahl) für Ungeprüftes, Registrierungen und ungelesene Nachrichten.
 - **Zugänge:** Sortierung nach Nachname oder Vorname umschaltbar (wird gemerkt). **Doppelte Zugänge**
@@ -287,14 +289,15 @@ dürfen, jeder Abruf ins Zugriffsprotokoll, bei der Anonymisierung in den Papier
 erstellt, erstelltVon, uebernommenVon/-Name/-Am, helfer, eskaliertAn/-Am, geaendert, abgeschlossenAm,
 anonymisiert, json), `Verlauf`, `Protokoll`, `PushAbos`, `Nachrichten`, `Standorte` (schluessel,
 anfrageId, mitgliedId, name, lat, lon, genau, zeit). Ampel, Rollen, Equipment, Transportziel, Kosten
-und Status-Token stehen im `json` der Anfrage; Ausrüstung und Tierheim-Angaben im `profil` des Mitglieds.
+und Status-Token stehen im `json` der Anfrage; Ausrüstung, Wohnort-PLZ und Tierheim-/Pflegestellen-Angaben im `profil` des Mitglieds.
 
 ## Demo
 - Eigener Link zum Verschicken (`…/demo/`), gelbes Band „Demo-Modus – Beispieldaten, nur auf diesem
   Gerät gespeichert“, Schnell-Anmeldung je Rolle: Demo Admin, Rita Regional (Regionalleiterin),
-  Max Muster (Mitglied), Vera Veterinär (Behörde), Tina Tierheim (Tierheim).
+  Max Muster (Mitglied), Vera Veterinär (Behörde), Tina Tierheim (Tierheim), Petra Pflege (Pflegestelle),
+  Rolf Zweitleiter (zweiter Regionalleiter derselben Region).
 - Jede Beispielperson nur einmal, mit eigenem Namen und eigener Telefonnummer; einige Helfer sind in
-  mehreren Regionen. Drei Beispiel-Tierheime mit freien Plätzen, Beispielfälle mit Ampel, Rollen und
+  mehreren Regionen. Drei Beispiel-Tierheime und vier Notfall-Pflegestellen mit freien Plätzen, Beispielfälle mit Ampel, Rollen und
   Equipment.
 - Beispieldaten: Regionen LK München, LK Freising, LK Ebersberg mit Nachbarschaft, dazu **20
   Regionalleiter mit eigener Region in ganz Deutschland** (Hamburg bis Regensburg) für die Karte;
