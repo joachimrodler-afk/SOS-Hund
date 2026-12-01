@@ -8,6 +8,7 @@ import { api, speichereSitzung } from '../lib/api';
 import { klassen } from '../lib/helfer';
 import { ROLLEN_NAME, istHelfer, istLeitung, type Mitglied, type PushEinstellungen } from '../lib/model';
 import { AusruestungAuswahl } from '../components/Ausruestung';
+import { TierheimAngaben } from '../components/Tierheime';
 import { EQUIPMENT_HANDOUT } from '../lib/einsatz';
 import { standortAutoAusschalten, standortAutoEinschalten, standortErlaubnis, useStandortAuto } from '../lib/standort';
 import { useRegionen } from '../lib/regionen';
@@ -275,6 +276,7 @@ export default function Konto() {
               </div>
             </div>
             <ProfilBereich />
+            {s.rolle === 'tierheim' && <TierheimAngaben />}
             <PushBereich helfer={istHelfer(s)} leitung={istLeitung(s)} />
             {istHelfer(s) && <StandortBereich />}
             <PinAendern />

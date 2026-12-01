@@ -82,6 +82,47 @@ export function TierheimPflege({ start, gespeichert }: { start: Tierheim; gespei
   );
 }
 
+/** Mein Konto (Tierheim): Name, Anschrift, Plätze und Hinweis jederzeit ändern */
+export function TierheimAngaben({ gespeichert }: { gespeichert?: (t: Tierheim) => void }) {
+  const start = useLaden(() => api<{ tierheim?: Tierheim }>('start'), []);
+  const [form, setForm] = useState<Tierheim | null>(null);
+  const [laedt, setLaedt] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  if (start.laedt && !start.daten) return <Laden />;
+  if (start.fehler) return <Fehler fehler={start.fehler} nochmal={start.neu} />;
+  const t = form ?? start.daten?.tierheim ?? null;
+  if (!t) return null;
+  const setze = (x: Partial<Tierheim>) => { setForm({ ...t, ...x }); setMsg(null); };
+  const adresseFehlt = !t.strasse || !t.plz || !t.ort;
+  async function speichern(e: React.FormEvent) {
+    e.preventDefault();
+    if (!t) return;
+    if (t.plz && !/^\d{5}$/.test(t.plz)) { setMsg({ ok: false, text: 'Bitte eine fünfstellige Postleitzahl angeben.' }); return; }
+    setLaedt(true); setMsg(null);
+    try {
+      const neu = await api<Tierheim>('tierheim_speichern', { id: t.id, name: t.name, strasse: t.strasse, plz: t.plz, ort: t.ort, plaetzeGesamt: t.plaetzeGesamt, hinweis: t.hinweis });
+      setForm(neu); gespeichert?.(neu); setMsg({ ok: true, text: 'Gespeichert.' });
+    } catch (err) { setMsg({ ok: false, text: (err as Error).message }); } finally { setLaedt(false); }
+  }
+  return (
+    <form onSubmit={speichern} className="karte space-y-3 p-4">
+      <h2 className="flex items-center gap-2 font-bold"><Icon name="pfote" className="h-5 w-5 text-sos-rot" /> Angaben zum Tierheim</h2>
+      {adresseFehlt && <Hinweis art="warnung">Bitte die Adresse eintragen – die Helfer brauchen sie für den Transport.</Hinweis>}
+      <Feld label="Name des Tierheims"><input className="eingabe" value={t.name} maxLength={80} required onChange={(e) => setze({ name: e.target.value })} /></Feld>
+      <Feld label="Straße und Hausnummer"><input className="eingabe" value={t.strasse} maxLength={100} autoComplete="street-address" onChange={(e) => setze({ strasse: e.target.value })} /></Feld>
+      <div className="grid grid-cols-[7rem_1fr] gap-2">
+        <Feld label="PLZ"><input className="eingabe" inputMode="numeric" maxLength={5} value={t.plz} autoComplete="postal-code" onChange={(e) => setze({ plz: e.target.value.replace(/\D/g, '') })} /></Feld>
+        <Feld label="Ort"><input className="eingabe" value={t.ort} maxLength={60} autoComplete="address-level2" onChange={(e) => setze({ ort: e.target.value })} /></Feld>
+      </div>
+      <Feld label="Plätze für Hunde insgesamt"><input className="eingabe" type="number" min={0} max={999} value={t.plaetzeGesamt} onChange={(e) => setze({ plaetzeGesamt: Number(e.target.value) || 0 })} /></Feld>
+      <Feld label="Hinweis für die Helfer"><input className="eingabe" value={t.hinweis} maxLength={300} onChange={(e) => setze({ hinweis: e.target.value })} placeholder="z. B. Aufnahme rund um die Uhr, nur nach Anruf, Quarantäne möglich" /></Feld>
+      <p className="text-xs text-slate-500">Die freien Plätze stellen Sie auf der Startseite mit − und + ein.</p>
+      {msg && <Hinweis art={msg.ok ? 'ok' : 'fehler'}>{msg.text}</Hinweis>}
+      <Knopf type="submit" className="w-full" laedt={laedt}>Speichern</Knopf>
+    </form>
+  );
+}
+
 /** Transportziel im Fall: Tierheim aus Region und Nachbarregionen wählen */
 export function TransportZiel({ a, setA }: { a: AnfrageDetail; setA: (a: AnfrageDetail) => void }) {
   const tr = a.details.transport;
