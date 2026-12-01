@@ -521,17 +521,18 @@ const mitChip = behoerdeAnlegen({ ...anfrage, hund: { ...anfrage.hund, chip: '27
   ok(aufruf('einsatz_speichern', { id: b1.id, rolle: 'P5' }, rita.token));
   const sicht = ok(aufruf('anfrage_detail', { id: b1.id }, vet2.token));
   assert.equal(sicht.details.auftraggeber.aktenzeichen, 'OA-7');
-  assert.equal(sicht.uebernommenName, 'Einsatz-Team');
-  assert.ok(!JSON.stringify(sicht.team).includes('Max'), 'keine Helfernamen');
-  assert.ok(!JSON.stringify(sicht.verlauf).includes('Max'), 'keine Namen im Verlauf');
-  assert.equal(sicht.team.filter((t) => t.telefon).length, 1, 'nur P4 mit Telefon');
-  assert.equal(sicht.team.find((t) => t.telefon).einsatzRolle, 'P4');
+  // Behörden sehen das Team mit Namen, Rollen und Telefonnummern
+  assert.equal(sicht.uebernommenName, 'Max Muster');
+  assert.ok(sicht.team.some((t) => t.name === 'Max Muster' && t.einsatzRolle === 'P1' && t.telefon), 'Helfer mit Namen und Telefon');
+  assert.equal(sicht.team.filter((t) => t.telefon).length, sicht.team.length, 'alle Telefonnummern');
+  assert.ok(JSON.stringify(sicht.verlauf).includes('Max Muster'), 'Namen im Verlauf');
+  assert.equal(sicht.details.einsatz.material, undefined, 'interne Einsatzplanung bleibt verborgen');
   const liste = ok(aufruf('anfragen_liste', {}, vet2.token));
-  assert.ok(!JSON.stringify(liste).includes('Max'), 'Liste ohne Helfernamen');
+  assert.ok(JSON.stringify(liste).includes('Max Muster'), 'Liste mit Helfernamen');
   assert.equal(ok(aufruf('anfrage_detail', { id: b1.id }, max.token)).uebernommenName, 'Max Muster', 'Helfer sehen Namen');
 }
 
-// Kosten: Bestätigung vor dem Absenden, Prognose, Abrechnung mit Stau, Rechnung, Anonymität für Behörden
+// Kosten: Bestätigung vor dem Absenden, Prognose, Abrechnung mit Stau, Rechnung, Behörde sieht die Rechnung
 {
   const { anfrage: _x, ...ohneKosten } = { anfrage: 1, ...anfrage, kostenAkzeptiert: false };
   nein(aufruf('anfrage_anlegen', ohneKosten, vet.token), 'Behörde muss Kosten bestätigen');
@@ -567,7 +568,7 @@ const mitChip = behoerdeAnlegen({ ...anfrage, hund: { ...anfrage.hund, chip: '27
   ok(aufruf('anfrage_bearbeiten', { ...anfrage, id: k1.id }, rita.token));
   const vSicht = ok(aufruf('anfrage_detail', { id: k1.id }, vet.token)).details.kosten.abrechnung;
   assert.equal(vSicht.brutto, 279.65, 'Abrechnung bleibt beim Bearbeiten, Behörde sieht sie');
-  assert.equal(vSicht.posten[0].name, 'P1', 'Behörde sieht nur die Rolle');
+  assert.equal(vSicht.posten[0].name, 'Max Muster', 'Behörde sieht Namen auf der Rechnung');
   ok(aufruf('einstellungen_speichern', { kostenPauschale: 0, rechnungMwst: 0 }, admin.token));
 }
 

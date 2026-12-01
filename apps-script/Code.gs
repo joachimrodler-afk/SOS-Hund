@@ -1221,39 +1221,18 @@ function anfrageKurz_(a, s) {
     ampel: s && (s.rolle === 'behoerde' || s.rolle === 'tierheim') ? '' : ampelGesamt_((d.einsatz || {}).ampel),
     angabeFehlt: !!s && KOSTEN_ANGABE_STATUS.indexOf(a.status) >= 0 && imTeam_(a, s.mitgliedId) && !((d.kosten || {}).angaben || {})[s.mitgliedId],
   };
-  return s && s.rolle === 'behoerde' ? kurzAnonym_(o) : o;
-}
-
-// Helfer bleiben gegenüber Behörden anonym (Handout: nur P1 bis P5 nennen)
-function kurzAnonym_(o) {
-  o.uebernommenVon = '';
-  o.uebernommenName = o.uebernommenName ? 'Einsatz-Team' : '';
-  o.helfer = o.helfer.map(function (h, i) { return { id: '', name: 'Helfer ' + (i + 1) }; });
   return o;
 }
 
-function detailAnonym_(o, a, s) {
-  var e = o.details.einsatz || {};
-  var rollen = e.rollen || {};
-  var team = [a.uebernommenVon].concat(helferListe_(a).map(function (h) { return h.id; })).filter(Boolean);
-  // Kontakt für die Behörde: P4 (Verbindung zu Behörden), sonst der Verantwortliche – nur Rolle und Telefon, kein Name
-  var p4 = team.filter(function (id) { return rollen[id] === 'P4'; })[0] || a.uebernommenVon;
-  o.team = o.team.map(function (t) {
-    var r = rollen[t.id] || '';
-    return { id: '', name: r ? 'Einsatz-Team' : (t.rolle === 'verantwortlich' ? 'Verantwortlich' : 'Helfer'), telefon: t.id === p4 ? t.telefon : '', rolle: t.id === p4 ? 'Ansprechpartner für Behörden' : '',
-      einsatzRolle: r, material: [] };
-  });
-  o.verlauf = o.verlauf.map(function (v, i) {
-    if (v.mitgliedId !== s.mitgliedId && v.name !== 'Öffentliche Meldung') v.name = 'Einsatz-Team';
-    v.aktion = String(v.aktion).replace(/ als P\d$/, '');
-    return v;
-  });
-  if (o.details.einsatz) o.details.einsatz = { ampel: e.ampel };
-  if (o.details.transport) o.details.transport.gewaehltVon = 'Einsatz-Team';
+// Behörden sehen das Einsatz-Team mit Namen, Rollen und Telefonnummern (keine Anonymisierung mehr).
+// Nur interne Arbeitsdaten des Teams bleiben verborgen: Einsatzplanung außer Ampel und Rollen, Angaben der Helfer zur Abrechnung.
+function behoerdenSicht_(o) {
+  var e = o.details.einsatz;
+  if (e) o.details.einsatz = { ampel: e.ampel, rollen: e.rollen };
   if (o.details.kosten) delete o.details.kosten.angaben;
   var ab = o.details.kosten && o.details.kosten.abrechnung;
-  if (ab) { ab.erstelltVon = 'Einsatz-Team'; ab.posten.forEach(function (p, i) { p.name = (rollen[p.id] || 'Einsatzkraft ' + (i + 1)); p.id = ''; p.start = ''; }); }
-  kurzAnonym_(o);
+  if (ab) ab.posten.forEach(function (p) { p.start = ''; });
+  o.verlauf.forEach(function (v) { delete v.mitgliedId; });
   return o;
 }
 
@@ -1308,7 +1287,7 @@ function anfrageDetail_(d, s) {
       einsatzRolle: (e.rollen || {})[m.id] || '', material: (e.material || {})[m.id] || [] };
   });
   if (s.rolle === 'tierheim') delete o.details.statusToken;
-  if (s.rolle === 'behoerde') return detailAnonym_(o, a, s);
+  if (s.rolle === 'behoerde') return behoerdenSicht_(o);
   o.verlauf.forEach(function (v) { delete v.mitgliedId; });
   return o;
 }
