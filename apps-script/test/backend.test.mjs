@@ -496,9 +496,20 @@ const mitChip = behoerdeAnlegen({ ...anfrage, hund: { ...anfrage.hund, chip: '27
   const wahl = ok(aufruf('tierheime_liste', { anfrageId: tA.id }, max.token));
   assert.ok(wahl.some((x) => x.id === th.mitgliedId), 'Tierheim der Region');
   assert.ok(wahl.some((x) => x.id === th2.mitgliedId), 'Tierheim der Nachbarregion');
+  // Vorauswahl auf der Karte „Wer ist wo?“ (für das ganze Team), verschwindet mit der Zielwahl
+  const kz = { schluessel: th.mitgliedId, name: 'Tierheim Riem', art: 'tierheim', strasse: 'Brukenthalstr. 6', plz: '81829', ort: 'München', telefon: '', lat: 48.13, lon: 11.69 };
+  nein(aufruf('karte_ziel', { id: tA.id, an: true, ziel: kz }, vet.token), 'Behörde markiert nichts');
+  nein(aufruf('karte_ziel', { id: tA.id, an: true, ziel: { ...kz, lat: 'x' } }, max.token), 'Lage ist Pflicht');
+  ok(aufruf('karte_ziel', { id: tA.id, an: true, ziel: kz }, max.token));
+  const kz2 = ok(aufruf('karte_ziel', { id: tA.id, an: true, ziel: { ...kz, schluessel: 'v:x', name: 'Tierheim X' } }, max.token)).details.kartenZiele;
+  assert.equal(kz2.length, 2);
+  assert.equal(kz2[0].von, 'Max Muster');
+  assert.equal(ok(aufruf('karte_ziel', { id: tA.id, an: true, ziel: kz }, max.token)).details.kartenZiele.length, 2, 'kein Doppel');
+  assert.deepEqual(ok(aufruf('karte_ziel', { id: tA.id, an: false, ziel: { schluessel: 'v:x' } }, max.token)).details.kartenZiele.map((z) => z.schluessel), [th.mitgliedId]);
   nein(aufruf('transport_setzen', { id: tA.id, tierheimId: th.mitgliedId }, vet.token), 'Behörde setzt kein Transportziel');
   const det = ok(aufruf('transport_setzen', { id: tA.id, tierheimId: th.mitgliedId }, max.token));
   assert.equal(det.details.transport.name, 'Tierheim Riem');
+  assert.deepEqual(det.details.kartenZiele, [], 'Vorauswahl verschwindet mit der Zielwahl');
   assert.equal(ok(aufruf('anfragen_liste', {}, th.token)).length, 1, 'Tierheim sieht den Hund, der kommt');
   ok(aufruf('anfrage_bearbeiten', { ...anfrage, id: tA.id }, rita.token));
   assert.equal(ok(aufruf('anfrage_detail', { id: tA.id }, th.token)).details.transport.tierheimId, th.mitgliedId, 'Transport bleibt beim Bearbeiten');

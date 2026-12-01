@@ -157,7 +157,7 @@ export interface VerlaufEintrag {
 }
 
 export interface AnfrageDetail extends AnfrageKurz {
-  details: Partial<Omit<AnfrageEingabe, 'dringlichkeit'>> & { hund?: Partial<Hund>; adresse?: Partial<Adresse>; auftraggeber?: Partial<Auftraggeber>; einsatz?: Einsatz; transport?: Transport | null; kosten?: Kosten; angebot?: Angebot; protokoll?: Protokoll };
+  details: Partial<Omit<AnfrageEingabe, 'dringlichkeit'>> & { hund?: Partial<Hund>; adresse?: Partial<Adresse>; auftraggeber?: Partial<Auftraggeber>; einsatz?: Einsatz; transport?: Transport | null; kartenZiele?: KartenZiel[]; kosten?: Kosten; angebot?: Angebot; protokoll?: Protokoll };
   verlauf: VerlaufEintrag[];
   rechte: { bearbeiten: boolean; leiten: boolean; uebernehmen: boolean; helfen: boolean; zurueckgeben: boolean; aendern: boolean; eigene: boolean; imTeam?: boolean; abrechnen?: boolean; kostenAngabe?: boolean };
   team: { id: string; name: string; telefon: string; rolle: string; einsatzRolle?: EinsatzRolle | ''; material?: MaterialPosten[] }[];
@@ -337,6 +337,21 @@ export interface Protokoll {
   bemerkung: string;
   erstelltVon?: string;
   erstelltAm?: string;
+}
+
+/** Mögliches Transportziel, per Häkchen auf der Karte „Wer ist wo?“ gezeigt (für das ganze Team) */
+export interface KartenZiel {
+  /** Tierheim-/Pflegestellen-Id oder „v:“ + Verzeichnis-Id */
+  schluessel: string;
+  name: string;
+  art: 'tierheim' | 'pflegestelle';
+  telefon: string;
+  strasse: string;
+  plz: string;
+  ort: string;
+  lat: number;
+  lon: number;
+  von: string;
 }
 
 export interface Transport {

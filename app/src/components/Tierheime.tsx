@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
 import { api } from '../lib/api';
 import { klassen, vorZeit } from '../lib/helfer';
-import { EIGNUNG, type AnfrageDetail, type Tierheim } from '../lib/model';
+import { EIGNUNG, type AnfrageDetail, type KartenZiel, type Tierheim } from '../lib/model';
 import { TelLink } from './Anfrage';
 import { Icon } from './Icon';
 import { Feld, Fehler, Hinweis, Knopf, Laden, useLaden } from './ui';
-import { entfernungKm, istRegistriert, verzeichnisLaden, type VerzeichnisTierheim } from '../lib/verzeichnis';
+import { entfernungKm, istRegistriert, plzLage, plzLageLaden, verzeichnisLaden, type VerzeichnisTierheim } from '../lib/verzeichnis';
 
 export function PlaetzeMarke({ t }: { t: Tierheim }) {
   return (
@@ -27,6 +27,19 @@ export function TierheimZeile({ t, rechts }: { t: Tierheim; rechts?: React.React
       </div>
       {rechts}
     </div>
+  );
+}
+
+type ZielOhneLage = Omit<KartenZiel, 'lat' | 'lon' | 'von'> & { lat?: number; lon?: number };
+type Markieren = (z: ZielOhneLage, an: boolean) => void;
+
+/** Häkchen „Auf der Karte zeigen“ – markiert ein mögliches Ziel für die Karte „Wer ist wo?“ */
+function KarteHaken({ an, laedt, onChange }: { an: boolean; laedt: boolean; onChange: (an: boolean) => void }) {
+  return (
+    <label className={klassen('mt-2 flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-himmel-800 dark:text-himmel-200', laedt && 'opacity-50')}>
+      <input type="checkbox" className="h-5 w-5 accent-himmel-700" checked={an} disabled={laedt} onChange={(e) => onChange(e.target.checked)} />
+      Auf der Karte zeigen
+    </label>
   );
 }
 
@@ -184,6 +197,22 @@ export function TransportZiel({ a, setA }: { a: AnfrageDetail; setA: (a: Anfrage
   const [laedt, setLaedt] = useState('');
   const [fehler, setFehler] = useState('');
 
+  const [haken, setHaken] = useState('');
+  const markiert = new Set((a.details.kartenZiele ?? []).map((z) => z.schluessel));
+  // Häkchen nur für die Vorauswahl, solange noch kein Ziel feststeht
+  const markieren: Markieren | undefined = tr ? undefined : async (z, an) => {
+    setHaken(z.schluessel); setFehler('');
+    try {
+      let { lat, lon } = z;
+      if (an && (lat == null || lon == null)) {
+        const l = plzLage(z.plz, await plzLageLaden());
+        if (!l) throw new Error(`Lage von ${z.name} unbekannt (Postleitzahl fehlt)`);
+        [lat, lon] = l;
+      }
+      setA(await api<AnfrageDetail>('karte_ziel', { id: a.id, an, ziel: { ...z, lat, lon } }));
+    } catch (e) { setFehler((e as Error).message); } finally { setHaken(''); }
+  };
+
   async function setzen(tierheimId: string, verzeichnis?: VerzeichnisTierheim) {
     setLaedt(verzeichnis?.id || tierheimId || 'weg'); setFehler('');
     try { setA(await api<AnfrageDetail>('transport_setzen', verzeichnis ? { id: a.id, verzeichnis } : { id: a.id, tierheimId })); setAuswahl(false); } catch (e) { setFehler((e as Error).message); } finally { setLaedt(''); }
@@ -211,12 +240,12 @@ export function TransportZiel({ a, setA }: { a: AnfrageDetail; setA: (a: Anfrage
           {tr && <Knopf art="leise" laedt={laedt === 'weg'} onClick={() => setzen('')}>Entfernen</Knopf>}
         </div>
       )}
-      {auswahl && <TierheimAuswahl a={a} aktuell={tr?.verzeichnisId || tr?.tierheimId} laedt={laedt} waehlen={setzen} abbrechen={() => setAuswahl(false)} />}
+      {auswahl && <TierheimAuswahl a={a} aktuell={tr?.verzeichnisId || tr?.tierheimId} laedt={laedt} waehlen={setzen} abbrechen={() => setAuswahl(false)} markiert={markiert} haken={haken} markieren={markieren} />}
     </div>
   );
 }
 
-function TierheimAuswahl({ a, aktuell, laedt, waehlen, abbrechen }: { a: AnfrageDetail; aktuell?: string; laedt: string; waehlen: (id: string, v?: VerzeichnisTierheim) => void; abbrechen: () => void }) {
+function TierheimAuswahl({ a, aktuell, laedt, waehlen, abbrechen, markiert, haken, markieren }: { a: AnfrageDetail; aktuell?: string; laedt: string; waehlen: (id: string, v?: VerzeichnisTierheim) => void; abbrechen: () => void; markiert: Set<string>; haken: string; markieren?: Markieren }) {
   const anfrageId = a.id;
   const liste = useLaden(() => api<Tierheim[]>('tierheime_liste', { anfrageId }), [anfrageId]);
   const heime = (liste.daten ?? []).filter((t) => t.art !== 'pflegestelle');
@@ -228,7 +257,10 @@ function TierheimAuswahl({ a, aktuell, laedt, waehlen, abbrechen }: { a: Anfrage
       <ul className="divide-y divide-himmel-100 rounded-xl bg-white dark:divide-slate-700 dark:bg-slate-900">
         {l.map((t) => (
           <li key={t.id}>
-            <TierheimZeile t={t} rechts={<Knopf className="min-h-10 px-3 text-sm" disabled={t.id === aktuell} laedt={laedt === t.id} onClick={() => waehlen(t.id)}>{t.id === aktuell ? 'gewählt' : 'Wählen'}</Knopf>} />
+            <TierheimZeile t={t} rechts={<div className="flex shrink-0 flex-col items-end">
+              <Knopf className="min-h-10 px-3 text-sm" disabled={t.id === aktuell} laedt={laedt === t.id} onClick={() => waehlen(t.id)}>{t.id === aktuell ? 'gewählt' : 'Wählen'}</Knopf>
+              {markieren && <KarteHaken an={markiert.has(t.id)} laedt={haken === t.id} onChange={(an) => markieren({ schluessel: t.id, name: t.name, art: t.art === 'pflegestelle' ? 'pflegestelle' : 'tierheim', telefon: t.telefon, strasse: t.strasse, plz: t.plz, ort: t.ort }, an)} />}
+            </div>} />
           </li>
         ))}
       </ul>
@@ -237,7 +269,12 @@ function TierheimAuswahl({ a, aktuell, laedt, waehlen, abbrechen }: { a: Anfrage
   );
   return (
     <div className="space-y-2 rounded-xl bg-himmel-50 p-2 dark:bg-slate-800">
-      <p className="px-1 text-sm text-slate-500">Tierheime und Notfall-Pflegestellen in der Region und den Nachbarregionen – mit freien Plätzen zuerst. Bitte vorher anrufen.</p>
+      <div className="flex items-start gap-2">
+        <p className="flex-1 px-1 text-sm text-slate-500">Tierheime und Notfall-Pflegestellen in der Region und den Nachbarregionen – mit freien Plätzen zuerst. Bitte vorher anrufen.</p>
+        <button type="button" onClick={abbrechen} className="flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-sm font-semibold text-himmel-700 dark:text-himmel-300" aria-label="Auswahl zuklappen">
+          <Icon name="x" className="h-4 w-4" /> Zuklappen
+        </button>
+      </div>
       {liste.laedt && !liste.daten ? <Laden /> : liste.fehler ? <Fehler fehler={liste.fehler} nochmal={liste.neu} /> : (
         <>
           <p className="px-1 pt-1 text-sm font-semibold">Tierheime mit App-Zugang</p>
@@ -246,14 +283,14 @@ function TierheimAuswahl({ a, aktuell, laedt, waehlen, abbrechen }: { a: Anfrage
           {pflege.length ? zeilen(p.zeigen, p.knoepfe) : <p className="p-2 text-sm">In dieser Gegend ist noch keine Pflegestelle eingetragen.</p>}
         </>
       )}
-      <VerzeichnisAuswahl a={a} konten={heime} aktuell={aktuell} laedt={laedt} waehlen={(t) => waehlen('', t)} />
-      <Knopf art="leise" className="w-full" onClick={abbrechen}>Abbrechen</Knopf>
+      <VerzeichnisAuswahl a={a} konten={heime} aktuell={aktuell} laedt={laedt} waehlen={(t) => waehlen('', t)} markiert={markiert} haken={haken} markieren={markieren} />
+      <Knopf art="leise" className="w-full" onClick={abbrechen}>Zuklappen</Knopf>
     </div>
   );
 }
 
 /** Weitere Tierheime aus dem Verzeichnis (ohne App-Zugang), nach Entfernung zum Einsatzort */
-function VerzeichnisAuswahl({ a, konten, aktuell, laedt, waehlen }: { a: AnfrageDetail; konten: Tierheim[]; aktuell?: string; laedt: string; waehlen: (t: VerzeichnisTierheim) => void }) {
+function VerzeichnisAuswahl({ a, konten, aktuell, laedt, waehlen, markiert, haken, markieren }: { a: AnfrageDetail; konten: Tierheim[]; aktuell?: string; laedt: string; waehlen: (t: VerzeichnisTierheim) => void; markiert: Set<string>; haken: string; markieren?: Markieren }) {
   const v = useLaden(verzeichnisLaden);
   const plz = String(a.details.adresse?.plz ?? '');
   const sortiert = useMemo(() => {
@@ -282,7 +319,10 @@ function VerzeichnisAuswahl({ a, konten, aktuell, laedt, waehlen }: { a: Anfrage
               <p className="text-slate-600 dark:text-slate-300">{[t.strasse, `${t.plz} ${t.ort}`].filter(Boolean).join(', ')}</p>
               {t.telefon && <TelLink nummer={t.telefon} />}
             </div>
-            <Knopf className="min-h-10 px-3 text-sm" disabled={t.id === aktuell} laedt={laedt === t.id} onClick={() => waehlen(t)}>{t.id === aktuell ? 'gewählt' : 'Wählen'}</Knopf>
+            <div className="flex shrink-0 flex-col items-end">
+              <Knopf className="min-h-10 px-3 text-sm" disabled={t.id === aktuell} laedt={laedt === t.id} onClick={() => waehlen(t)}>{t.id === aktuell ? 'gewählt' : 'Wählen'}</Knopf>
+              {markieren && <KarteHaken an={markiert.has('v:' + t.id)} laedt={haken === 'v:' + t.id} onChange={(an) => markieren({ schluessel: 'v:' + t.id, name: t.name, art: 'tierheim', telefon: t.telefon, strasse: t.strasse, plz: t.plz, ort: t.ort, lat: t.lat, lon: t.lon }, an)} />}
+            </div>
           </li>
         ))}
       </ul>

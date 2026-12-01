@@ -5,6 +5,7 @@ import { api } from '../lib/api';
 import { vorZeit } from '../lib/helfer';
 import type { Adresse, AnfrageDetail } from '../lib/model';
 import { standortBeenden, standortTeilen, useStandortTeilen } from '../lib/standort';
+import { plzLage, plzLageLaden } from '../lib/verzeichnis';
 import { Icon } from './Icon';
 import { Hinweis, Schalter } from './ui';
 
@@ -21,10 +22,27 @@ export function routeLink(a: AnfrageDetail) {
   return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(ziel)}`;
 }
 
-/** Karte mit Einsatzort und den Live-Standorten des Teams (für Team, Regionalleitung und Admins) */
+/** Google-Maps-Navigation zum gewählten Tierheim bzw. zur Pflegestelle */
+export function zielRouteLink(t: { strasse?: string; plz?: string; ort?: string }) {
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent([t.strasse, `${t.plz ?? ''} ${t.ort ?? ''}`.trim()].filter(Boolean).join(', '))}`;
+}
+
+/** Wird die Karte „Wer ist wo?“ gezeigt? Dann entfällt die zweite Karte im Abschnitt „Ort“. */
+export function standortKarteSichtbar(a: AnfrageDetail) {
+  return (!!a.rechte.imTeam || a.rechte.leiten) && AKTIV.includes(a.status) && !a.anonymisiert;
+}
+
+const ZIEL_FARBE = { tierheim: '#7c3aed', pflegestelle: '#db2777', gewaehlt: '#15803d' };
+const zielIcon = (farbe: string) => L.divIcon({ className: '', html: `<div style="width:28px;height:28px;border-radius:8px;background:${farbe};border:3px solid #fff;box-shadow:0 1px 4px #0006;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg></div>`, iconSize: [28, 28], iconAnchor: [14, 14] });
+
+/** Karte mit Einsatzort, den Live-Standorten des Teams und markierten Transportzielen (für Team, Regionalleitung und Admins) */
 export function StandortKarte({ a }: { a: AnfrageDetail }) {
   const darfSehen = !!a.rechte.imTeam || a.rechte.leiten;
   const aktivFall = AKTIV.includes(a.status) && !a.anonymisiert;
+  // Vorauswahl nur, solange noch kein Ziel feststeht
+  const ziele = a.details.transport ? [] : (a.details.kartenZiele ?? []);
+  const tr = a.details.transport;
+  const [trLage, setTrLage] = useState<[number, number] | null>(null);
   const { aktiv: ichTeile, fehler: gpsFehler, auto } = useStandortTeilen(a.id);
   const [liste, setListe] = useState<Standort[]>([]);
   const [fehler, setFehler] = useState('');
@@ -33,6 +51,7 @@ export function StandortKarte({ a }: { a: AnfrageDetail }) {
   const karte = useRef<L.Map | null>(null);
   const ebene = useRef<L.LayerGroup | null>(null);
   const gezeigt = useRef(-1); // Zahl der Personen beim letzten Zoomen
+  const gezeigteZiele = useRef(''); // Transportziele beim letzten Zoomen
   const ad: Partial<Adresse> = a.details.adresse ?? {};
 
   // alle 20 Sekunden neu laden, solange der Fall offen ist
@@ -44,6 +63,14 @@ export function StandortKarte({ a }: { a: AnfrageDetail }) {
     const t = window.setInterval(holen, 20000);
     return () => { aus = true; window.clearInterval(t); };
   }, [a.id, darfSehen, aktivFall, ichTeile]);
+
+  // gewähltes Transportziel: Lage über die Postleitzahl (genähert)
+  useEffect(() => {
+    let aus = false;
+    if (!tr?.plz) { setTrLage(null); return; }
+    plzLageLaden().then((l) => { if (!aus) setTrLage(plzLage(tr.plz, l)); }).catch(() => { if (!aus) setTrLage(null); });
+    return () => { aus = true; };
+  }, [tr?.plz]);
 
   useEffect(() => {
     if (!el.current || karte.current) return;
@@ -72,12 +99,25 @@ export function StandortKarte({ a }: { a: AnfrageDetail }) {
       L.marker([p.lat, p.lon], { icon: L.divIcon({ className: '', html: `<div style="min-width:30px;height:30px;padding:0 5px;border-radius:9999px;background:${farbe};border:3px solid #fff;box-shadow:0 1px 4px #0006;display:flex;align-items:center;justify-content:center;color:${p.rolle === 'P2' ? '#111' : '#fff'};font:800 12px sans-serif">${kuerzel}</div>`, iconSize: [30, 30], iconAnchor: [15, 15] }) })
         .bindTooltip(`<b>${esc(p.name)}</b>${p.ich ? ' (du)' : ''}<br>${esc(vorZeit(p.zeit))}${p.genau ? ` · ±${p.genau} m` : ''}`, { direction: 'top' }).addTo(g);
     }
-    // Ausschnitt nur anpassen, wenn jemand dazukommt – sonst springt die Karte beim Verschieben zurück
-    if (punkte.length && liste.length > gezeigt.current) {
-      gezeigt.current = liste.length;
-      if (punkte.length === 1) k.setView(punkte[0], 14); else k.fitBounds(L.latLngBounds(punkte), { padding: [40, 40], maxZoom: 16 });
+    const zielText = (z: { name: string; strasse?: string; plz?: string; ort?: string; telefon?: string }, art: string) =>
+      `<b>${esc(z.name)}</b><br>${esc(art)}${z.strasse || z.ort ? `<br>${esc([z.strasse, `${z.plz ?? ''} ${z.ort ?? ''}`.trim()].filter(Boolean).join(', '))}` : ''}${z.telefon ? `<br>${esc(z.telefon)}` : ''}`;
+    if (tr && trLage) {
+      punkte.push(trLage);
+      L.marker(trLage, { icon: zielIcon(ZIEL_FARBE.gewaehlt), zIndexOffset: 500 }).bindTooltip(zielText(tr, 'Gewähltes Transportziel'), { direction: 'top' }).addTo(g);
     }
-  }, [liste, ad.lat, ad.lon]);
+    for (const z of ziele) {
+      punkte.push([z.lat, z.lon]);
+      L.marker([z.lat, z.lon], { icon: zielIcon(ZIEL_FARBE[z.art] ?? ZIEL_FARBE.tierheim) })
+        .bindTooltip(zielText(z, z.art === 'pflegestelle' ? 'Mögliche Pflegestelle' : 'Mögliches Tierheim'), { direction: 'top' }).addTo(g);
+    }
+    // Ausschnitt nur anpassen, wenn etwas dazukommt – sonst springt die Karte beim Verschieben zurück
+    const zielSchluessel = (tr && trLage ? 'T:' + tr.name : '') + ziele.map((z) => z.schluessel).join('|');
+    if (punkte.length && (liste.length > gezeigt.current || zielSchluessel !== gezeigteZiele.current)) {
+      gezeigt.current = liste.length; gezeigteZiele.current = zielSchluessel;
+      // ohne Animation: Neuzeichnen während des Zooms bringt Leaflet sonst durcheinander
+      if (punkte.length === 1) k.setView(punkte[0], 14, { animate: false }); else k.fitBounds(L.latLngBounds(punkte), { padding: [40, 40], maxZoom: 16, animate: false });
+    }
+  }, [liste, ad.lat, ad.lon, ziele, tr, trLage]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!darfSehen || !aktivFall) return null;
 
@@ -99,9 +139,20 @@ export function StandortKarte({ a }: { a: AnfrageDetail }) {
       )}
       {(fehler || (ichTeile && gpsFehler)) && <Hinweis art="fehler">{fehler || gpsFehler}</Hinweis>}
       <div ref={el} className="h-72 w-full overflow-hidden rounded-2xl ring-1 ring-himmel-200 dark:ring-slate-700" role="region" aria-label="Karte mit Einsatzort und Standorten des Teams" />
-      <a href={routeLink(a)} target="_blank" rel="noopener noreferrer" className="nicht-drucken flex min-h-12 items-center justify-center gap-2 rounded-xl bg-himmel-700 font-semibold text-white">
-        <Icon name="route" className="h-5 w-5" /> Route starten
-      </a>
+      {tr && (tr.strasse || tr.ort) ? (
+        <>
+          <a href={zielRouteLink(tr)} target="_blank" rel="noopener noreferrer" className="nicht-drucken flex min-h-12 items-center justify-center gap-2 rounded-xl bg-green-700 px-3 text-center font-semibold text-white">
+            <Icon name="route" className="h-5 w-5 shrink-0" /> Route {tr.art === 'pflegestelle' ? 'zur Pflegestelle' : 'zum Tierheim'} starten
+          </a>
+          <a href={routeLink(a)} target="_blank" rel="noopener noreferrer" className="nicht-drucken flex items-center justify-center gap-1 text-sm font-semibold text-himmel-700 underline dark:text-himmel-300">
+            <Icon name="route" className="h-4 w-4" /> Route zum Einsatzort
+          </a>
+        </>
+      ) : (
+        <a href={routeLink(a)} target="_blank" rel="noopener noreferrer" className="nicht-drucken flex min-h-12 items-center justify-center gap-2 rounded-xl bg-himmel-700 font-semibold text-white">
+          <Icon name="route" className="h-5 w-5" /> Route starten
+        </a>
+      )}
       <ul className="space-y-1 text-sm">
         {liste.map((p) => (
           <li key={p.mitgliedId} className="flex flex-wrap items-center gap-2">
@@ -111,8 +162,17 @@ export function StandortKarte({ a }: { a: AnfrageDetail }) {
           </li>
         ))}
         {ohneRolle.length > 0 && <li className="text-slate-500">Ohne Standort: {ohneRolle.map((t) => t.name.split(' ')[0]).join(', ')}</li>}
+        {tr && trLage && (
+          <li className="flex flex-wrap items-center gap-2"><span className="inline-block h-3 w-3 rounded" style={{ background: ZIEL_FARBE.gewaehlt }} aria-hidden="true" /><b>{tr.name}</b><span className="text-slate-500">Transportziel</span></li>
+        )}
+        {ziele.map((z) => (
+          <li key={z.schluessel} className="flex flex-wrap items-center gap-2">
+            <span className="inline-block h-3 w-3 rounded" style={{ background: ZIEL_FARBE[z.art] ?? ZIEL_FARBE.tierheim }} aria-hidden="true" />
+            <b>{z.name}</b><span className="text-slate-500">{z.art === 'pflegestelle' ? 'mögliche Pflegestelle' : 'mögliches Tierheim'}</span>
+          </li>
+        ))}
       </ul>
-      <p className="text-xs text-slate-500">Aktualisiert alle 20 Sekunden. Steht ein Standort lange still, hat die Person die App vermutlich geschlossen.</p>
+      <p className="text-xs text-slate-500">Aktualisiert alle 20 Sekunden. Steht ein Standort lange still, hat die Person die App vermutlich geschlossen. Tierheime und Pflegestellen per Häkchen unter „Transportziel“ einblenden (Lage genähert).</p>
     </section>
   );
 }

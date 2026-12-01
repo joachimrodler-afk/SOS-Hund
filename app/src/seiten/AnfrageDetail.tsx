@@ -13,7 +13,7 @@ import { chipFormat, chipPruefen } from '../lib/chip';
 import { AmpelAnzeige, AmpelFelder, EinsatzPlanung, EquipmentWahl, RolleMarke, RolleWahl, ampelVollstaendig, andereRollen, belegteRollen, leereAmpel, type AmpelWerte } from '../components/Einsatz';
 import type { EinsatzRolle } from '../lib/einsatz';
 import { KostenAbschnitt, KostenAngabeKarte } from '../components/Kosten';
-import { routeLink, StandortKarte } from '../components/StandortKarte';
+import { routeLink, StandortKarte, standortKarteSichtbar } from '../components/StandortKarte';
 import { standortAbgleichen } from '../lib/standort';
 import { StatusLinkBox } from '../components/StatusLink';
 import { euro, KATEGORIEN, kategorieRahmen } from '../lib/kosten';
@@ -258,7 +258,7 @@ function Inhalt({ id }: { id: string }) {
             <Icon name="route" className="h-5 w-5" /> Route starten
           </a>
         )}
-        {ad.lat && ad.lon && (
+        {ad.lat && ad.lon && !standortKarteSichtbar(a) && (
           <div className="nicht-drucken mt-3">
             <Suspense fallback={<Laden text="Karte lädt …" />}><Karte anfragen={[a]} hoehe="h-56" /></Suspense>
           </div>

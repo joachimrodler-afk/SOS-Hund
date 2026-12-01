@@ -127,6 +127,7 @@ var AKTIONEN = {
   tierheime_liste: { recht: 'angemeldet', fn: tierheimeListe_ },
   tierheim_speichern: { recht: 'angemeldet', fn: tierheimSpeichern_ },
   transport_setzen: { recht: 'angemeldet', fn: transportSetzen_ },
+  karte_ziel: { recht: 'angemeldet', fn: karteZiel_ },
   protokoll_speichern: { recht: 'angemeldet', fn: protokollSpeichern_ },
   kosten_abrechnen: { recht: 'angemeldet', fn: kostenAbrechnen_ },
   kosten_angabe: { recht: 'helfer', fn: kostenAngabe_ },
@@ -1978,6 +1979,7 @@ function transportSetzen_(d, s) {
       var j = details_(r);
       j.transport = th ? { tierheimId: th.id, art: th.art || 'tierheim', verzeichnisId: th.verzeichnisId || '', name: th.name, telefon: th.telefon, strasse: th.strasse, plz: th.plz, ort: th.ort,
         gewaehltVon: s.name, gewaehltAm: jetzt_(), notiz: txtFeld_(d.notiz, 200) } : null;
+      if (th) j.kartenZiele = []; // Vorauswahl auf der Karte ist erledigt, sobald ein Ziel feststeht
       r.json = JSON.stringify(j);
       r.geaendert = txt_(jetzt_());
       return r;
@@ -1985,6 +1987,37 @@ function transportSetzen_(d, s) {
     verlauf_(a.id, s, th ? 'Transportziel: ' + th.name : 'Transportziel entfernt', '', d.notiz);
   });
   if (th && th.id) pushSenden_('uebernahme', 'Hund kommt zu Ihnen', a.nummer + ': ' + (details_(a).beschreibung || '') + ' – bitte Platz bereithalten.', '#/anfragen/' + a.id, null, [th.id]);
+  return anfrageDetail_({ id: d.id }, s);
+}
+
+/**
+ * Mögliche Transportziele für die Karte „Wer ist wo?“ markieren (Häkchen in der Tierheim-Liste).
+ * Gilt für das ganze Team; Lage kommt aus dem Verzeichnis bzw. dem PLZ-Mittelpunkt.
+ */
+function karteZiel_(d, s) {
+  var a = anfrageHolen_(d.id);
+  if (!darfBearbeiten_(a, s) || s.rolle === 'behoerde' || istAufnahme_(s.rolle)) throw fehler_('Keine Berechtigung', 403);
+  var z = d.ziel || {};
+  var schluessel = txtFeld_(z.schluessel, 90);
+  if (!schluessel) throw fehler_('Tierheim oder Pflegestelle fehlt', 400);
+  var lat = Number(z.lat), lon = Number(z.lon);
+  var an = d.an === true || d.an === 'true';
+  if (an && (!isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180)) throw fehler_('Lage unbekannt', 400);
+  mitSperre_(function () {
+    aktualisiereZeile_('Anfragen', 'id', a.id, function (r) {
+      var j = details_(r);
+      var l = (j.kartenZiele || []).filter(function (x) { return x.schluessel !== schluessel; });
+      if (an) {
+        if (l.length >= 30) throw fehler_('Höchstens 30 Ziele auf der Karte', 400);
+        l.push({ schluessel: schluessel, name: txtFeld_(z.name, 120), art: z.art === 'pflegestelle' ? 'pflegestelle' : 'tierheim', telefon: txtFeld_(z.telefon, 40),
+          strasse: txtFeld_(z.strasse, 120), plz: txtFeld_(z.plz, 5), ort: txtFeld_(z.ort, 80), lat: Math.round(lat * 1e5) / 1e5, lon: Math.round(lon * 1e5) / 1e5, von: s.name });
+      }
+      j.kartenZiele = l;
+      r.json = JSON.stringify(j);
+      r.geaendert = txt_(jetzt_());
+      return r;
+    });
+  });
   return anfrageDetail_({ id: d.id }, s);
 }
 
