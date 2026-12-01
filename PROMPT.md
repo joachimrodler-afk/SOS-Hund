@@ -165,7 +165,7 @@ dürfen, jeder Abruf ins Zugriffsprotokoll, bei der Anonymisierung in den Papier
   Fall änderbar, ohne dass eine Lücke entsteht; farbige Marke beim Namen.
 - **Equipment:** Nach der Rolle wählt der Helfer aus seiner eigenen Ausrüstung (Mein Konto), was er
   mitbringt, plus Freitext. Liste wie im Handout: Moxon, Cat Grabber, Polizeischild, Handschuhe,
-  Sicherheitsschuhe, Vollschutzanzug, Helm, Kabelbinder, Abwehrspray, Maulkörbe, Schlingstange,
+  Sicherheitsschuhe, Vollschutzanzug, Helm, Kabelbinder, Abwehrspray, Maulkorb, Schlingstange,
   Funkgeräte. Im Fall die Gesamtliste **„Equipment im Einsatz“** mit Anzahl und wer es mitbringt.
 - **Transportziel:** aufnahmefähiges Tierheim oder Notfall-Pflegestelle aus der Liste wählen, das Ziel
   bekommt einen Push.

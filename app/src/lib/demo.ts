@@ -214,7 +214,7 @@ function beispieldaten() {
     { name: 'Vollschutzanzug', anzahl: 1 }, { name: 'Helm', anzahl: 1 }, { name: 'Kabelbinder', anzahl: 20 }, { name: 'Funkgeräte', anzahl: 2 }, { name: 'Lebendfalle', anzahl: 1 }] } }, max));
   ok(aufruf('profil_speichern', { profil: { fahrzeug: false, ausruestung: [
     { name: 'Moxon', anzahl: 2 }, { name: 'Polizeischild', anzahl: 1 }, { name: 'Sicherheitsschuhe', anzahl: 1 }, { name: 'Abwehrspray', anzahl: 1 },
-    { name: 'Maulkörbe', anzahl: 2 }, { name: 'Schlingstange', anzahl: 1 }, { name: 'Funkgeräte', anzahl: 1 }] } }, mia));
+    { name: 'Maulkorb', anzahl: 2 }, { name: 'Schlingstange', anzahl: 1 }, { name: 'Funkgeräte', anzahl: 1 }] } }, mia));
   const rita = login('Rita Regional', '222222');
 
   const basis = (plz: string, ort: string, strasse: string) => ({ halter: '', strasse, plz, ort, hinweis: '' });

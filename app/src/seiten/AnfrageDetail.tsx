@@ -13,7 +13,7 @@ import { chipFormat, chipPruefen } from '../lib/chip';
 import { AmpelAnzeige, AmpelFelder, EinsatzPlanung, EquipmentWahl, RolleMarke, RolleWahl, ampelVollstaendig, andereRollen, belegteRollen, leereAmpel, type AmpelWerte } from '../components/Einsatz';
 import type { EinsatzRolle } from '../lib/einsatz';
 import { KostenAbschnitt, KostenAngabeKarte } from '../components/Kosten';
-import { StandortKarte } from '../components/StandortKarte';
+import { routeLink, StandortKarte } from '../components/StandortKarte';
 import { standortAbgleichen } from '../lib/standort';
 import { StatusLinkBox } from '../components/StatusLink';
 import { euro, KATEGORIEN, kategorieRahmen } from '../lib/kosten';
@@ -31,12 +31,6 @@ function Zeile({ label, children }: { label: string; children: ReactNode }) {
       <dd className="font-medium">{children}</dd>
     </div>
   );
-}
-
-function routeLink(a: Detail) {
-  const ad: Partial<Adresse> = a.details.adresse ?? {};
-  const ziel = ad.lat && ad.lon ? `${ad.lat},${ad.lon}` : [ad.strasse, `${ad.plz ?? ''} ${ad.ort ?? ''}`].filter(Boolean).join(', ');
-  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(ziel)}`;
 }
 
 const NAECHSTER: Partial<Record<Status, Status[]>> = {

@@ -14,6 +14,13 @@ const ROLLE_FARBE: Record<string, string> = { P1: '#dc2626', P2: '#eab308', P3: 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const AKTIV = ['uebernommen', 'vor_ort', 'gesichert'];
 
+/** Google-Maps-Navigation zum Einsatzort (Koordinaten, sonst Adresse) */
+export function routeLink(a: AnfrageDetail) {
+  const ad: Partial<Adresse> = a.details.adresse ?? {};
+  const ziel = ad.lat && ad.lon ? `${ad.lat},${ad.lon}` : [ad.strasse, `${ad.plz ?? ''} ${ad.ort ?? ''}`].filter(Boolean).join(', ');
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(ziel)}`;
+}
+
 /** Karte mit Einsatzort und den Live-Standorten des Teams (für Team, Regionalleitung und Admins) */
 export function StandortKarte({ a }: { a: AnfrageDetail }) {
   const darfSehen = !!a.rechte.imTeam || a.rechte.leiten;
@@ -92,6 +99,9 @@ export function StandortKarte({ a }: { a: AnfrageDetail }) {
       )}
       {(fehler || (ichTeile && gpsFehler)) && <Hinweis art="fehler">{fehler || gpsFehler}</Hinweis>}
       <div ref={el} className="h-72 w-full overflow-hidden rounded-2xl ring-1 ring-himmel-200 dark:ring-slate-700" role="region" aria-label="Karte mit Einsatzort und Standorten des Teams" />
+      <a href={routeLink(a)} target="_blank" rel="noopener noreferrer" className="nicht-drucken flex min-h-12 items-center justify-center gap-2 rounded-xl bg-himmel-700 font-semibold text-white">
+        <Icon name="route" className="h-5 w-5" /> Route starten
+      </a>
       <ul className="space-y-1 text-sm">
         {liste.map((p) => (
           <li key={p.mitgliedId} className="flex flex-wrap items-center gap-2">
