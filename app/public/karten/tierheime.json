@@ -9,7 +9,19 @@
   "84",
   "85",
   "86",
-  "87"
+  "87",
+  "88",
+  "89",
+  "90",
+  "91",
+  "92",
+  "93",
+  "94",
+  "95",
+  "96",
+  "97",
+  "98",
+  "99"
  ],
  "tierheime": [
   {
@@ -281,6 +293,386 @@
    "telefon": "08362 3390",
    "lat": 47.6167,
    "lon": 10.7134
+  },
+  {
+   "id": "v-88131-tierheim-lindau",
+   "name": "Tierheim Lindau",
+   "strasse": "Fraunhoferstr. 40",
+   "plz": "88131",
+   "ort": "Lindau (Bodensee)",
+   "telefon": "08382 72365",
+   "lat": 47.5627,
+   "lon": 9.6766
+  },
+  {
+   "id": "v-89312-tierheim-gunzburg",
+   "name": "Tierheim Günzburg",
+   "strasse": "Heidenheimer Str. 21 A",
+   "plz": "89312",
+   "ort": "Günzburg",
+   "telefon": "08221 30331",
+   "lat": 48.4708,
+   "lon": 10.2782
+  },
+  {
+   "id": "v-89420-tierheim-hochstadt",
+   "name": "Tierheim Höchstädt",
+   "strasse": "Wertingerstr. 28 C",
+   "plz": "89420",
+   "ort": "Höchstädt a. d. Donau",
+   "telefon": "09074 3146",
+   "lat": 48.6042,
+   "lon": 10.5888
+  },
+  {
+   "id": "v-90419-tierheim-nurnberg",
+   "name": "Tierheim Nürnberg",
+   "strasse": "Stadenstr. 90",
+   "plz": "90419",
+   "ort": "Nürnberg",
+   "telefon": "0911 919890",
+   "lat": 49.4611,
+   "lon": 11.0565
+  },
+  {
+   "id": "v-90537-tierheim-feucht",
+   "name": "Tierheim Feucht",
+   "strasse": "Fellastr. 4",
+   "plz": "90537",
+   "ort": "Feucht",
+   "telefon": "09128 916494",
+   "lat": 49.3749,
+   "lon": 11.2291
+  },
+  {
+   "id": "v-90765-tierheim-furth",
+   "name": "Tierheim Fürth",
+   "strasse": "Stadelner Hard 2 B",
+   "plz": "90765",
+   "ort": "Fürth",
+   "telefon": "0911 7659112",
+   "lat": 49.5006,
+   "lon": 10.994
+  },
+  {
+   "id": "v-91154-tierheim-roth",
+   "name": "Tierheim Roth",
+   "strasse": "Norisstr. 20",
+   "plz": "91154",
+   "ort": "Roth",
+   "telefon": "09171 88181",
+   "lat": 49.2175,
+   "lon": 11.1054
+  },
+  {
+   "id": "v-91301-tierheim-forchheim",
+   "name": "Tierheim Forchheim",
+   "strasse": "Zur Staustufe 36",
+   "plz": "91301",
+   "ort": "Forchheim",
+   "telefon": "09191 66368",
+   "lat": 49.7249,
+   "lon": 11.0758
+  },
+  {
+   "id": "v-91438-tierheim-bad-windsheim",
+   "name": "Tierheim Bad Windsheim",
+   "strasse": "Walkmühlweg",
+   "plz": "91438",
+   "ort": "Bad Windsheim",
+   "telefon": "09841 2830",
+   "lat": 49.5199,
+   "lon": 10.4006
+  },
+  {
+   "id": "v-91710-tierheim-gunzenhausen",
+   "name": "Tierheim Gunzenhausen",
+   "strasse": "Ansbacher Str. 13 A",
+   "plz": "91710",
+   "ort": "Gunzenhausen",
+   "telefon": "09831 88910",
+   "lat": 49.1201,
+   "lon": 10.7319
+  },
+  {
+   "id": "v-92289-amberger-tierheim",
+   "name": "Amberger Tierheim",
+   "strasse": "Tierheimstr. 1",
+   "plz": "92289",
+   "ort": "Ursensollen",
+   "telefon": "09621 82600",
+   "lat": 49.4008,
+   "lon": 11.7567
+  },
+  {
+   "id": "v-92318-tierheim-neumarkt-i-d-opf",
+   "name": "Tierheim Neumarkt i. d. Opf.",
+   "strasse": "Lange Gasse 20",
+   "plz": "92318",
+   "ort": "Neumarkt i. d. Opf.",
+   "telefon": "09181 22862",
+   "lat": 49.2742,
+   "lon": 11.4668
+  },
+  {
+   "id": "v-92421-tierheim-schwandorf",
+   "name": "Tierheim Schwandorf",
+   "strasse": "Am Sollring 11",
+   "plz": "92421",
+   "ort": "Schwandorf",
+   "telefon": "09431 61606",
+   "lat": 49.3245,
+   "lon": 12.0763
+  },
+  {
+   "id": "v-93413-tierheim-cham",
+   "name": "Tierheim Cham",
+   "strasse": "Am Sandhölzl 27",
+   "plz": "93413",
+   "ort": "Cham",
+   "telefon": "09971 32155",
+   "lat": 49.2082,
+   "lon": 12.6742
+  },
+  {
+   "id": "v-94209-tierheim-regen-pometsauer-muhle",
+   "name": "Tierheim Regen-Pometsauer Mühle",
+   "strasse": "Pometsau 2",
+   "plz": "94209",
+   "ort": "Regen",
+   "telefon": "09921 2236",
+   "lat": 48.9615,
+   "lon": 13.129
+  },
+  {
+   "id": "v-94315-tierheim-straubing",
+   "name": "Tierheim Straubing",
+   "strasse": "Kagerser Hauptstr. 301",
+   "plz": "94315",
+   "ort": "Straubing",
+   "telefon": "09429 948822",
+   "lat": 48.8703,
+   "lon": 12.5765
+  },
+  {
+   "id": "v-94419-tierheim-quellenhof-passbrunn",
+   "name": "Tierheim Quellenhof Passbrunn",
+   "strasse": "Passbrunn 1",
+   "plz": "94419",
+   "ort": "Reisbach",
+   "telefon": "08734 937261",
+   "lat": 48.5588,
+   "lon": 12.6273
+  },
+  {
+   "id": "v-94541-tierheim-wangering",
+   "name": "Tierheim Wangering",
+   "strasse": "Wangering 9",
+   "plz": "94541",
+   "ort": "Grattersdorf",
+   "telefon": "09901 7039",
+   "lat": 48.8052,
+   "lon": 13.1524
+  },
+  {
+   "id": "v-95028-tierheim-hof",
+   "name": "Tierheim Hof",
+   "strasse": "Erlalohe 1",
+   "plz": "95028",
+   "ort": "Hof",
+   "telefon": "09281 41961",
+   "lat": 50.3252,
+   "lon": 11.9361
+  },
+  {
+   "id": "v-95100-tierheim-selb",
+   "name": "Tierheim Selb",
+   "strasse": "Hafendecke 2",
+   "plz": "95100",
+   "ort": "Selb",
+   "telefon": "09287 3741",
+   "lat": 50.1598,
+   "lon": 12.1187
+  },
+  {
+   "id": "v-95213-tierheim-pfaffengrun",
+   "name": "Tierheim Pfaffengrün",
+   "strasse": "Hintere Höhe 36",
+   "plz": "95213",
+   "ort": "Münchberg",
+   "telefon": "09284 4050",
+   "lat": 50.1962,
+   "lon": 11.7682
+  },
+  {
+   "id": "v-95632-tierheim-breitenbrunn",
+   "name": "Tierheim Breitenbrunn",
+   "strasse": "Am Luxbach 40 A",
+   "plz": "95632",
+   "ort": "Wunsiedel",
+   "telefon": "09232 2299",
+   "lat": 50.0429,
+   "lon": 12.0397
+  },
+  {
+   "id": "v-96049-tierheim-berganza",
+   "name": "Tierheim „Berganza“",
+   "strasse": "Rothofer Weg 30",
+   "plz": "96049",
+   "ort": "Bamberg-Gaustadt",
+   "telefon": "0951 62492",
+   "lat": 49.8729,
+   "lon": 10.8809
+  },
+  {
+   "id": "v-96178-tierheim-oberndorf",
+   "name": "Tierheim Oberndorf",
+   "strasse": "Oberndorf 11",
+   "plz": "96178",
+   "ort": "Pommersfelden",
+   "telefon": "09548 8187",
+   "lat": 49.7699,
+   "lon": 10.8203
+  },
+  {
+   "id": "v-96215-tierheim-lichtenfels",
+   "name": "Tierheim Lichtenfels",
+   "strasse": "Krappenrother Str. 18",
+   "plz": "96215",
+   "ort": "Lichtenfels",
+   "telefon": "09571 3875",
+   "lat": 50.1739,
+   "lon": 11.0475
+  },
+  {
+   "id": "v-96450-tierheim-coburg",
+   "name": "Tierheim Coburg",
+   "strasse": "Zur Brandensteinsebene 20",
+   "plz": "96450",
+   "ort": "Coburg",
+   "telefon": "09561 30330",
+   "lat": 50.2557,
+   "lon": 10.9551
+  },
+  {
+   "id": "v-97318-tierheim-kitzingen",
+   "name": "Tierheim Kitzingen",
+   "strasse": "Kaltensondheimer Str. 52",
+   "plz": "97318",
+   "ort": "Kitzingen",
+   "telefon": "09321 5063",
+   "lat": 49.7451,
+   "lon": 10.1875
+  },
+  {
+   "id": "v-97525-tierheim-schwebheim",
+   "name": "Tierheim Schwebheim",
+   "strasse": "Alfred-Gärtner-Platz 3",
+   "plz": "97525",
+   "ort": "Schwebheim",
+   "telefon": "09723 7770",
+   "lat": 49.9896,
+   "lon": 10.2601
+  },
+  {
+   "id": "v-97702-tierheim-wannigsmuhle",
+   "name": "Tierheim Wannigsmühle",
+   "strasse": "Zur Mühle 10",
+   "plz": "97702",
+   "ort": "Münnerstadt",
+   "telefon": "09766 1221",
+   "lat": 50.2566,
+   "lon": 10.2662
+  },
+  {
+   "id": "v-97816-wally-bangert-tierheim",
+   "name": "Wally-Bangert-Tierheim",
+   "strasse": "Pfingstgrundstr.",
+   "plz": "97816",
+   "ort": "Lohr a. Main-Sackenbach",
+   "telefon": "09352 9690",
+   "lat": 49.9892,
+   "lon": 9.5722
+  },
+  {
+   "id": "v-97999-tierheim-bad-mergentheim",
+   "name": "Tierheim Bad Mergentheim",
+   "strasse": "Nachbarschaftsweg unterhalb Burg Neuhaus",
+   "plz": "97999",
+   "ort": "Igersheim",
+   "telefon": "07931 449660",
+   "lat": 49.528,
+   "lon": 9.8421
+  },
+  {
+   "id": "v-98574-tierheim-eichelbach",
+   "name": "Tierheim Eichelbach",
+   "strasse": "Eichelbach 30",
+   "plz": "98574",
+   "ort": "Schmalkalden",
+   "telefon": "03683 488044",
+   "lat": 50.722,
+   "lon": 10.4395
+  },
+  {
+   "id": "v-98693-tierheim-ilmenau",
+   "name": "Tierheim Ilmenau",
+   "strasse": "Ziolkowskistr. 4",
+   "plz": "98693",
+   "ort": "Ilmenau",
+   "telefon": "03677 671157",
+   "lat": 50.6999,
+   "lon": 10.9066
+  },
+  {
+   "id": "v-99610-tierheim-sommerda",
+   "name": "Tierheim Sömmerda",
+   "strasse": "An der Weißenburg 7",
+   "plz": "99610",
+   "ort": "Sömmerda",
+   "telefon": "03634 611092",
+   "lat": 51.1709,
+   "lon": 11.1651
+  },
+  {
+   "id": "v-99706-tierheim-sondershausen",
+   "name": "Tierheim Sondershausen",
+   "strasse": "Schersental 71",
+   "plz": "99706",
+   "ort": "Sondershausen",
+   "telefon": "03632 759720",
+   "lat": 51.3658,
+   "lon": 10.8994
+  },
+  {
+   "id": "v-99817-tierheim-eisenach",
+   "name": "Tierheim Eisenach",
+   "strasse": "Trenkelhof 2",
+   "plz": "99817",
+   "ort": "Eisenach",
+   "telefon": "03691 890050",
+   "lat": 50.9857,
+   "lon": 10.3145
+  },
+  {
+   "id": "v-99869-tierheim-gotha",
+   "name": "Tierheim Gotha",
+   "strasse": "Boilstädter Str. 26",
+   "plz": "99869",
+   "ort": "Gotha-Ülleben",
+   "telefon": "03621 755425",
+   "lat": 50.8969,
+   "lon": 10.7672
+  },
+  {
+   "id": "v-99974-tierheim-muhlhausen",
+   "name": "Tierheim Mühlhausen",
+   "strasse": "Industriestr. 35",
+   "plz": "99974",
+   "ort": "Mühlhausen",
+   "telefon": "03601 440711",
+   "lat": 51.2374,
+   "lon": 10.4511
   }
  ]
 }
