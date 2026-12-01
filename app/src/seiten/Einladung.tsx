@@ -87,6 +87,7 @@ export default function Einladung() {
             {feld('email', 'E-Mail', { type: 'email', autoComplete: 'email', maxLength: 80 })}
             {e.rolle === 'behoerde' && feld('organisation', 'Behörde *', { required: true, maxLength: 80, placeholder: 'z. B. Veterinäramt LK München' })}
             {e.rolle === 'tierheim' && feld('organisation', 'Name des Tierheims *', { required: true, maxLength: 80, placeholder: 'z. B. Tierheim München-Riem' })}
+            {e.rolle === 'pflegestelle' && feld('organisation', 'Name der Pflegestelle (optional)', { maxLength: 80, placeholder: 'z. B. Notfall-Pflegestelle Huber' })}
             {e.rolle === 'mitglied' && (
               <Feld label="In welchen Regionen kannst du helfen?">
                 <RegionenWahl alle={alle} wert={regionen} onChange={setRegionen} />

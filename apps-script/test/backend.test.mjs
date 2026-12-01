@@ -503,6 +503,31 @@ const mitChip = behoerdeAnlegen({ ...anfrage, hund: { ...anfrage.hund, chip: '27
   assert.equal(vd.tierheimId, '');
   assert.equal(vd.verzeichnisId, vz.id);
   assert.equal(ok(aufruf('anfragen_liste', {}, th.token)).length, 0, 'bisheriges Tierheim sieht den Hund nicht mehr');
+  // Notfall-Pflegestelle: eigener Zugang, Angaben, als Transportziel wählbar, kein Helfer
+  const ps = neu('pflegestelle', [muc], 'Petra', 'Pflege', { organisation: 'Pflegestelle Pflege' });
+  const pd = ok(aufruf('tierheim_speichern', { plaetze: 1, plaetzeGesamt: 2, maxTage: 21, eignung: ['gross', 'zwinger', 'quatsch'], qualifikation: 'Sachkunde', strasse: 'Lindenweg 4', plz: '85748', ort: 'Garching' }, ps.token));
+  assert.equal(pd.art, 'pflegestelle');
+  assert.deepEqual(pd.eignung, ['gross', 'zwinger'], 'nur bekannte Eignungen');
+  assert.equal(pd.maxTage, 21);
+  const wahl2 = ok(aufruf('tierheime_liste', { anfrageId: tA.id }, max.token));
+  assert.ok(wahl2.some((x) => x.id === ps.mitgliedId && x.art === 'pflegestelle'), 'Pflegestelle in der Zielauswahl');
+  assert.ok(ok(aufruf('tierheime_liste', { art: 'pflegestelle' }, admin.token)).every((x) => x.art === 'pflegestelle'), 'Filter nach Art');
+  const pt = ok(aufruf('transport_setzen', { id: tA.id, tierheimId: ps.mitgliedId }, max.token)).details.transport;
+  assert.equal(pt.art, 'pflegestelle');
+  assert.equal(ok(aufruf('anfragen_liste', {}, ps.token)).length, 1, 'Pflegestelle sieht den Hund, der kommt');
+  nein(aufruf('anfrage_anlegen', { ...anfrage }, ps.token), 'Pflegestelle legt keine Anfragen an');
+  assert.equal(ok(aufruf('regionen_verwaltung', {}, admin.token)).find((r) => r.id === muc).helferIds.includes(ps.mitgliedId), false, 'Pflegestelle ist kein Helfer');
+  // Übernahmeprotokoll
+  nein(aufruf('protokoll_speichern', { id: tA.id, protokoll: { uebernehmer: '', fristBis: '2026-12-15' } }, max.token), 'Übernehmer Pflicht');
+  nein(aufruf('protokoll_speichern', { id: tA.id, protokoll: { uebernehmer: 'Petra', fristBis: '' } }, max.token), 'Frist Pflicht');
+  nein(aufruf('protokoll_speichern', { id: tA.id, protokoll: { uebernehmer: 'Petra', fristBis: '2026-12-15' } }, ps.token), 'Pflegestelle schreibt kein Protokoll');
+  nein(aufruf('protokoll_speichern', { id: tA.id, protokoll: { uebernehmer: 'Petra', fristBis: '2026-12-15' } }, vet.token), 'Behörde schreibt kein Protokoll');
+  const pr = ok(aufruf('protokoll_speichern', { id: tA.id, protokoll: { uebernehmer: 'Pflegestelle Pflege', uebernehmerArt: 'pflegestelle', fristBis: '2026-12-15T00:00', zeitpunkt: '2026-12-01T18:30', zustand: 'mager, sonst gut', uebernehmerArtX: 1 } }, max.token)).details.protokoll;
+  assert.equal(pr.fristBis, '2026-12-15');
+  assert.equal(pr.uebernehmerArt, 'pflegestelle');
+  assert.equal(pr.zustand, 'mager, sonst gut');
+  assert.ok(pr.erstelltVon && pr.erstelltAm);
+  assert.equal(ok(aufruf('anfrage_detail', { id: tA.id }, ps.token)).details.protokoll.uebernehmer, 'Pflegestelle Pflege', 'Pflegestelle sieht das Protokoll');
 }
 
 // Behörden: nur eigene Fälle, Aktenzeichen, Helfer anonym

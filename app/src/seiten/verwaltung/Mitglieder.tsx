@@ -8,12 +8,12 @@ import { Fehler, Feld, Hinweis, Knopf, Laden, Seite, useLaden } from '../../comp
 import { api } from '../../lib/api';
 import { SPEICHER } from '../../config';
 import { datumKurz, klassen } from '../../lib/helfer';
-import { ROLLEN_NAME, type Mitglied, type Rolle } from '../../lib/model';
+import { ROLLEN_NAME, istAufnahme, type Mitglied, type Rolle } from '../../lib/model';
 import { regionenNamen, useRegionen } from '../../lib/regionen';
 import { useSitzung } from '../../lib/sitzung';
 import { PinAnzeige } from './Zugaenge';
 
-const ROLLEN: Rolle[] = ['mitglied', 'regionalleiter', 'behoerde', 'tierheim', 'admin'];
+const ROLLEN: Rolle[] = ['mitglied', 'regionalleiter', 'behoerde', 'tierheim', 'pflegestelle', 'admin'];
 
 function Eintrag({ m, neu, onPin, ziel = false }: { m: Mitglied; neu: () => void; onPin: (p: { name: string; pin: string; telefon: string; email: string }) => void; ziel?: boolean }) {
   const s = useSitzung()!;
@@ -27,7 +27,7 @@ function Eintrag({ m, neu, onPin, ziel = false }: { m: Mitglied; neu: () => void
   }, [ziel]);
   const [arbeitet, setArbeitet] = useState(false);
   const ich = m.id === s.mitgliedId;
-  const darf = admin || (!ich && (m.rolle === 'mitglied' || m.rolle === 'behoerde' || m.rolle === 'tierheim'));
+  const darf = admin || (!ich && (m.rolle === 'mitglied' || m.rolle === 'behoerde' || istAufnahme(m.rolle)));
   const waehlbar = admin ? alle : alle.filter((r) => s.regionen.includes(r.id));
 
   async function aendern(d: Partial<Mitglied>) {
@@ -54,7 +54,7 @@ function Eintrag({ m, neu, onPin, ziel = false }: { m: Mitglied; neu: () => void
           <span className="block font-semibold">{m.vorname} {m.nachname}{ich && ' (du)'}</span>
           <span className="block text-xs text-slate-500">
             {ROLLEN_NAME[m.rolle]}{m.organisation && ` · ${m.organisation}`} · {regionenNamen(m.regionen, alle) || 'keine Region'}
-            {!m.aktiv && ' · deaktiviert'}{m.aktiv && m.rolle !== 'behoerde' && m.rolle !== 'tierheim' && !m.verfuegbar && ' · nicht verfügbar'}{!m.angemeldet && ' · noch nie angemeldet'}
+            {!m.aktiv && ' · deaktiviert'}{m.aktiv && m.rolle !== 'behoerde' && !istAufnahme(m.rolle) && !m.verfuegbar && ' · nicht verfügbar'}{!m.angemeldet && ' · noch nie angemeldet'}
           </span>
         </span>
         <Icon name={offen ? 'x' : 'rechts'} className="h-5 w-5 text-slate-400" />
@@ -120,7 +120,7 @@ function Anlegen({ fertig }: { fertig: (p: { name: string; pin: string; telefon:
         <Feld label="Rolle">
           <select className="eingabe" value={d.rolle} onChange={(e) => setD({ ...d, rolle: e.target.value as Rolle })}>{ROLLEN.map((r) => <option key={r} value={r}>{ROLLEN_NAME[r]}</option>)}</select>
         </Feld>
-        {(d.rolle === 'behoerde' || d.rolle === 'tierheim') && <Feld label={d.rolle === 'tierheim' ? 'Name des Tierheims' : 'Behörde'}><input className="eingabe" value={d.organisation} onChange={(e) => setD({ ...d, organisation: e.target.value })} /></Feld>}
+        {(d.rolle === 'behoerde' || istAufnahme(d.rolle)) && <Feld label={d.rolle === 'tierheim' ? 'Name des Tierheims' : d.rolle === 'pflegestelle' ? 'Name der Pflegestelle' : 'Behörde'}><input className="eingabe" value={d.organisation} onChange={(e) => setD({ ...d, organisation: e.target.value })} /></Feld>}
       </div>
       <Feld label="Regionen">
         <RegionenWahl alle={alle} wert={d.regionen} klein onChange={(neu) => setD({ ...d, regionen: neu })} />
@@ -222,7 +222,7 @@ function Inhalt() {
           ))}
         </div>
       </div>
-      <p className="text-sm text-slate-500">{liste.length} Zugänge · {liste.filter((m) => m.aktiv && m.rolle !== 'behoerde' && m.rolle !== 'tierheim' && m.verfuegbar).length} einsatzbereit</p>
+      <p className="text-sm text-slate-500">{liste.length} Zugänge · {liste.filter((m) => m.aktiv && m.rolle !== 'behoerde' && !istAufnahme(m.rolle) && m.verfuegbar).length} einsatzbereit</p>
       <div className="karte divide-y divide-himmel-100 overflow-hidden dark:divide-slate-700">
         {liste.map((m) => <Eintrag key={m.id} m={m} neu={() => void neu()} onPin={setPin} ziel={m.id === zielId} />)}
       </div>

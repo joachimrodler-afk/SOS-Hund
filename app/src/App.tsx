@@ -15,6 +15,7 @@ const Melden = lazy(() => import('./seiten/Melden'));
 const Anfragen = lazy(() => import('./seiten/Anfragen'));
 const AnfrageDetail = lazy(() => import('./seiten/AnfrageDetail'));
 const Rechnung = lazy(() => import('./seiten/Rechnung'));
+const ProtokollDruck = lazy(() => import('./seiten/ProtokollDruck'));
 const Kosten = lazy(() => import('./seiten/Kosten'));
 const FallStand = lazy(() => import('./seiten/FallStand'));
 const AnfrageNeu = lazy(() => import('./seiten/AnfrageNeu'));
@@ -117,6 +118,7 @@ export default function App() {
               <Route path="/anfragen/:id" element={<AnfrageDetail />} />
               <Route path="/anfragen/:id/bearbeiten" element={<AnfrageBearbeiten />} />
               <Route path="/anfragen/:id/rechnung" element={<Rechnung />} />
+              <Route path="/anfragen/:id/protokoll" element={<ProtokollDruck />} />
               <Route path="/kosten" element={<Kosten />} />
               <Route path="/stand/:token" element={<FallStand />} />
               <Route path="/konto" element={<Konto />} />

@@ -7,7 +7,9 @@ import { api } from '../../lib/api';
 import type { Region, Tierheim } from '../../lib/model';
 import { zuordnen } from '../../lib/plz';
 import { useSitzung } from '../../lib/sitzung';
-import { registriertesKonto, verzeichnisLaden } from '../../lib/verzeichnis';
+import { plzLage, plzLageLaden, registriertesKonto, verzeichnisLaden } from '../../lib/verzeichnis';
+import { TierheimZeile } from '../../components/Tierheime';
+import { pflegeHtml } from '../../lib/kartenHtml';
 
 interface Bereich {
   type: 'Feature';
@@ -31,6 +33,7 @@ interface Eintrag {
 const GEBIET = '#16a34a';
 const TIERHEIM = '#0d9488';
 const REGISTRIERT = '#1d4ed8';
+const PFLEGE = '#7c3aed';
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 async function bereicheLaden(): Promise<Bereich[]> {
@@ -43,11 +46,15 @@ async function bereicheLaden(): Promise<Bereich[]> {
 export default function Regionskarte() {
   const s = useSitzung()!;
   const [params, setParams] = useSearchParams();
-  const modus = params.get('modus') === 'tierheime' ? 'tierheime' : 'helfer';
+  const m = params.get('modus');
+  const modus = m === 'tierheime' || m === 'pflegestellen' ? m : 'helfer';
   const regionen = useLaden(() => api<Region[]>('regionen_verwaltung'));
   const flaechen = useLaden(bereicheLaden);
   const verzeichnis = useLaden(verzeichnisLaden);
-  const konten = useLaden(() => api<Tierheim[]>('tierheime_liste'));
+  const kontenAlle = useLaden(() => api<Tierheim[]>('tierheime_liste'));
+  const lagen = useLaden(plzLageLaden);
+  const konten = useMemo(() => ({ daten: kontenAlle.daten?.filter((t) => t.art !== 'pflegestelle') }), [kontenAlle.daten]);
+  const pflege = useMemo(() => (kontenAlle.daten ?? []).filter((t) => t.art === 'pflegestelle').map((t) => ({ t, lage: lagen.daten ? plzLage(t.plz, lagen.daten) : null })), [kontenAlle.daten, lagen.daten]);
   const el = useRef<HTMLDivElement>(null);
 
   const eigene = useMemo(() => (regionen.daten ?? []).filter((r) => s.regionen.includes(r.id) && r.aktiv !== false), [regionen.daten, s.regionen]);
@@ -112,6 +119,12 @@ export default function Regionskarte() {
     if (teile.length) karte.fitBounds(flaeche.getBounds(), { padding: [16, 16], maxZoom: 10 });
     else karte.setView([51.2, 10.4], 5.5);
     flaeche.addTo(karte);
+    if (modus === 'pflegestellen') {
+      for (const { t, lage } of pflege) {
+        if (!lage) continue;
+        L.circleMarker(lage, { radius: 8, color: '#ffffff', weight: 2, fillColor: PFLEGE, fillOpacity: 1 }).bindPopup(pflegeHtml(t), { maxWidth: 300 }).addTo(karte);
+      }
+    }
     if (modus === 'tierheime') {
       for (const t of tierheime) {
         if (t.lat == null || t.lon == null) continue;
@@ -121,7 +134,7 @@ export default function Regionskarte() {
       }
     }
     return () => { karte.remove(); };
-  }, [laedt, modus, gebiet, tierheime, flaechen.daten]);
+  }, [laedt, modus, gebiet, tierheime, flaechen.daten, pflege]);
 
   if (regionen.fehler) return <Fehler fehler={regionen.fehler} nochmal={regionen.neu} />;
   if (laedt) return <Laden />;
@@ -143,10 +156,10 @@ export default function Regionskarte() {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-1 rounded-2xl bg-himmel-50 p-1 dark:bg-slate-800">
-        {([['helfer', 'Helfer'], ['tierheime', 'Tierheime']] as const).map(([m, t]) => (
-          <button key={m} onClick={() => setParams(m === 'helfer' ? {} : { modus: m }, { replace: true })}
-            className={`min-h-11 rounded-xl text-sm font-semibold ${modus === m ? 'bg-white shadow dark:bg-slate-700' : 'text-slate-600 dark:text-slate-300'}`}>{t}</button>
+      <div className="grid grid-cols-3 gap-1 rounded-2xl bg-himmel-50 p-1 dark:bg-slate-800">
+        {([['helfer', 'Helfer'], ['tierheime', 'Tierheime'], ['pflegestellen', 'Pflegestellen']] as const).map(([k, t]) => (
+          <button key={k} onClick={() => setParams(k === 'helfer' ? {} : { modus: k }, { replace: true })}
+            className={`min-h-11 rounded-xl text-sm font-semibold ${modus === k ? 'bg-white shadow dark:bg-slate-700' : 'text-slate-600 dark:text-slate-300'}`}>{t}</button>
         ))}
       </div>
 
@@ -155,6 +168,11 @@ export default function Regionskarte() {
           {kachel(leiter.size, 'Regionalleiter')}
           {kachel(helfer.size, 'Helfer')}
           {kachel(bereit, 'einsatzbereit')}
+        </div>
+      ) : modus === 'pflegestellen' ? (
+        <div className="grid grid-cols-2 gap-2 text-center">
+          {kachel(pflege.length, 'Notfall-Pflegestellen')}
+          {kachel(pflege.reduce((n, x) => n + (x.t.plaetze || 0), 0), 'freie Plätze')}
         </div>
       ) : (
         <div className="grid grid-cols-3 gap-2 text-center">
@@ -167,7 +185,7 @@ export default function Regionskarte() {
       <div ref={el} className="karte h-[26rem] w-full overflow-hidden" role="region" aria-label="Karte meiner Region" />
       <p className="text-xs text-slate-500">
         Grün: deine Region, je kräftiger, desto mehr Postleitzahlen des Bereichs gehören dazu.
-        {modus === 'helfer' ? ' Helfer haben keinen Standort in der App, deshalb stehen sie in der Liste unten.' : ' Punkte liegen in der Mitte der Postleitzahl, nicht genau an der Adresse. Blau: mit App-Zugang.'}
+        {modus === 'pflegestellen' ? ' Lila: Notfall-Pflegestellen deiner Regionen (Mitte der Postleitzahl).' : modus === 'helfer' ? ' Helfer haben keinen Standort in der App, deshalb stehen sie in der Liste unten.' : ' Punkte liegen in der Mitte der Postleitzahl, nicht genau an der Adresse. Blau: mit App-Zugang.'}
       </p>
 
       {modus === 'helfer' ? eigene.map((r) => (
@@ -200,7 +218,17 @@ export default function Regionskarte() {
             </div>
           </div>
         </section>
-      )) : (
+      )) : modus === 'pflegestellen' ? (
+        <section className="karte overflow-hidden">
+          {!pflege.length ? (
+            <p className="p-4 text-center text-sm text-slate-500">In deinen Regionen ist noch keine Pflegestelle eingetragen. Einladen unter „Einladungen & Registrierungen“, Rolle Pflegestelle.</p>
+          ) : (
+            <ul className="divide-y divide-himmel-100 dark:divide-slate-700">
+              {pflege.map(({ t }) => <li key={t.id}><TierheimZeile t={t} /></li>)}
+            </ul>
+          )}
+        </section>
+      ) : (
         <section className="karte overflow-hidden">
           {verzeichnis.fehler ? <div className="p-4"><Fehler fehler={verzeichnis.fehler} nochmal={verzeichnis.neu} /></div> : !tierheime.length ? (
             <p className="p-4 text-center text-sm text-slate-500">In deinem Gebiet ist kein Tierheim bekannt.</p>

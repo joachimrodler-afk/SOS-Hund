@@ -112,7 +112,7 @@ function Einladungen() {
   const waehlbar = admin ? alle : alle.filter((r) => s.regionen.includes(r.id));
   const { daten, fehler, neu } = useLaden(() => api<Einladung[]>('einladungen_liste'));
   const [such] = useSearchParams();
-  const [rolle, setRolle] = useState<Rolle>(such.get('rolle') === 'tierheim' ? 'tierheim' : 'mitglied');
+  const [rolle, setRolle] = useState<Rolle>(such.get('rolle') === 'tierheim' || such.get('rolle') === 'pflegestelle' ? such.get('rolle') as Rolle : 'mitglied');
   const [regionen, setRegionen] = useState<string[]>(admin ? [] : s.regionen);
   const [notiz, setNotiz] = useState('');
   const [tage, setTage] = useState(14);
@@ -133,7 +133,7 @@ function Einladungen() {
     await api('einladung_loeschen', { code: c }).catch((e) => setFehler2((e as Error).message));
     void neu();
   }
-  const rollen: Rolle[] = admin ? ['mitglied', 'behoerde', 'tierheim', 'regionalleiter', 'admin'] : ['mitglied', 'behoerde', 'tierheim'];
+  const rollen: Rolle[] = admin ? ['mitglied', 'behoerde', 'tierheim', 'pflegestelle', 'regionalleiter', 'admin'] : ['mitglied', 'behoerde', 'tierheim', 'pflegestelle'];
 
   return (
     <section className="space-y-2">

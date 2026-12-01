@@ -7,7 +7,7 @@ import { Icon } from '../components/Icon';
 import { Fehler, Hinweis, Knopf, Laden, Seite, useLaden } from '../components/ui';
 import { api } from '../lib/api';
 import { klassen, vorZeit } from '../lib/helfer';
-import { istLeitung, STATUS_NAME, type Adresse, type AnfrageDetail as Detail, type Auftraggeber, type Hund, type Status } from '../lib/model';
+import { istAufnahme, istLeitung, STATUS_NAME, type Adresse, type AnfrageDetail as Detail, type Auftraggeber, type Hund, type Status } from '../lib/model';
 import { useSitzung } from '../lib/sitzung';
 import { chipFormat, chipPruefen } from '../lib/chip';
 import { AmpelAnzeige, AmpelFelder, EinsatzPlanung, EquipmentWahl, RolleMarke, RolleWahl, ampelVollstaendig, andereRollen, belegteRollen, leereAmpel, type AmpelWerte } from '../components/Einsatz';
@@ -244,7 +244,7 @@ function Inhalt({ id }: { id: string }) {
 
       <StandortKarte a={a} />
 
-      {s.rolle !== 'behoerde' && s.rolle !== 'tierheim' && a.team.length === 0 && a.status !== 'ungeprueft' && a.status !== 'angebot' && <AmpelAnzeige e={a.details.einsatz} />}
+      {s.rolle !== 'behoerde' && !istAufnahme(s.rolle) && a.team.length === 0 && a.status !== 'ungeprueft' && a.status !== 'angebot' && <AmpelAnzeige e={a.details.einsatz} />}
       {s.rolle !== 'behoerde' && a.team.length > 0 && <EinsatzPlanung a={a} setA={setDaten} />}
 
 
@@ -321,7 +321,7 @@ function Inhalt({ id }: { id: string }) {
             </ul>
           </>
         )}
-        {a.rechte.bearbeiten && s.rolle !== 'behoerde' && s.rolle !== 'tierheim' && !a.anonymisiert && <LinkFuerAuftraggeber a={a} />}
+        {a.rechte.bearbeiten && s.rolle !== 'behoerde' && !istAufnahme(s.rolle) && !a.anonymisiert && <LinkFuerAuftraggeber a={a} />}
       </section>
 
       {/* Verlauf */}

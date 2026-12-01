@@ -6,10 +6,12 @@ import { NurAngemeldet } from '../../components/Anmelden';
 import { Fehler, Hinweis, Laden, Seite, useLaden } from '../../components/ui';
 import { api } from '../../lib/api';
 import type { Region, Tierheim } from '../../lib/model';
+import { pflegeHtml } from '../../lib/kartenHtml';
 import { zuordnen } from '../../lib/plz';
 import { useSitzung } from '../../lib/sitzung';
+import { TierheimZeile } from '../../components/Tierheime';
 import Regionskarte from './Regionskarte';
-import { istRegistriert, registriertesKonto, verzeichnisLaden, type VerzeichnisTierheim } from '../../lib/verzeichnis';
+import { istRegistriert, plzLage, plzLageLaden, registriertesKonto, verzeichnisLaden, type VerzeichnisTierheim } from '../../lib/verzeichnis';
 
 interface Bereich {
   type: 'Feature';
@@ -35,7 +37,7 @@ interface Auswertung {
   leer: boolean;
 }
 
-type Modus = 'leiter' | 'helfer' | 'tierheime';
+type Modus = 'leiter' | 'helfer' | 'tierheime' | 'pflegestellen';
 
 /** Farbstufen der Helfer-Karte: 0 (Lücke), 1–2, 3–5, 6–10, mehr als 10 */
 const HELFER_STUFEN = [
@@ -54,6 +56,8 @@ const prozent = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 const FREI = '#94a3b8';
 const TIERHEIM = '#0d9488';
 const REGISTRIERT = '#1d4ed8';
+const PFLEGE = '#7c3aed';
+
 
 const adresse = (t: VerzeichnisTierheim) => [t.strasse, `${t.plz} ${t.ort}`].filter(Boolean).join(', ');
 const tierheimHtml = (t: VerzeichnisTierheim) =>
@@ -72,10 +76,21 @@ function Inhalt() {
   const karteRef = useRef<L.Map | null>(null);
   const nav = useNavigate();
   const [params, setParams] = useSearchParams();
-  const modus: Modus = params.get('modus') === 'helfer' ? 'helfer' : params.get('modus') === 'tierheime' ? 'tierheime' : 'leiter';
+  const modusParam = params.get('modus');
+  const modus: Modus = modusParam === 'helfer' || modusParam === 'tierheime' || modusParam === 'pflegestellen' ? modusParam : 'leiter';
   const setModus = (m: Modus) => setParams(m === 'leiter' ? {} : { modus: m }, { replace: true });
   const verzeichnis = useLaden(verzeichnisLaden);
-  const registriert = useLaden(() => api<Tierheim[]>('tierheime_liste'));
+  const registriertAlle = useLaden(() => api<Tierheim[]>('tierheime_liste'));
+  // Tierheime und Pflegestellen kommen aus derselben Liste
+  const heimDaten = useMemo(() => registriertAlle.daten?.filter((t) => t.art !== 'pflegestelle'), [registriertAlle.daten]);
+  const registriert = { daten: heimDaten, fehler: registriertAlle.fehler };
+  const lagen = useLaden(plzLageLaden);
+  const pflege = useMemo(() => (registriertAlle.daten ?? []).filter((t) => t.art === 'pflegestelle').map((t) => ({ t, lage: lagen.daten ? plzLage(t.plz, lagen.daten) : null })), [registriertAlle.daten, lagen.daten]);
+  const pflegeNachBereich = useMemo(() => {
+    const m = new Map<string, Tierheim[]>();
+    for (const { t } of pflege) { const b = t.plz.slice(0, 2) || '–'; m.set(b, [...(m.get(b) ?? []), t]); }
+    return m;
+  }, [pflege]);
   const nachBereich = useMemo(() => {
     const konten = registriert.daten ?? [];
     const m = new Map<string, VerzeichnisTierheim[]>();
@@ -151,6 +166,25 @@ function Inhalt() {
   useEffect(() => {
     const karte = karteRef.current;
     if (!karte || !flaechen.daten) return;
+    if (modus === 'pflegestellen') {
+      const flaeche = L.geoJSON(flaechen.daten as unknown as GeoJSON.FeatureCollection, {
+        style: (f) => {
+          const n = pflegeNachBereich.get(f!.properties.bereich)?.length ?? 0;
+          return { color: '#ffffff', weight: 1, fillColor: n ? PFLEGE : FREI, fillOpacity: n ? 0.3 : 0.12 };
+        },
+        onEachFeature: (f, layer) => {
+          const b = f.properties.bereich as string;
+          const liste = pflegeNachBereich.get(b) ?? [];
+          const inhalt = `<div style="min-width:220px"><b style="font-size:15px">PLZ-Bereich ${b}xxx</b><br><span style="color:#64748b">${liste.length ? `${liste.length} Pflegestelle${liste.length > 1 ? 'n' : ''}` : 'keine Pflegestelle'}</span>${liste.length ? `<div style="margin-top:6px;max-height:240px;overflow:auto;border-top:1px solid #e2e8f0;padding-top:4px">${liste.map(pflegeHtml).join('')}</div>` : ''}</div>`;
+          layer.on('click', (e: L.LeafletMouseEvent) => { L.popup({ maxWidth: 320 }).setLatLng(e.latlng).setContent(inhalt).openOn(karte); });
+          layer.bindTooltip(liste.length ? `${b}<br>${liste.length}` : b, { permanent: true, direction: 'center', className: 'plz-marke' });
+        },
+      }).addTo(karte);
+      const punkte = L.layerGroup(pflege.filter((x) => x.lage).map(({ t, lage }) =>
+        L.circleMarker(lage!, { radius: 8, color: '#ffffff', weight: 2, fillColor: PFLEGE, fillOpacity: 1 })
+          .bindPopup(`<div style="min-width:200px">${pflegeHtml(t)}</div>`, { maxWidth: 300 }))).addTo(karte);
+      return () => { flaeche.remove(); punkte.remove(); karte.closePopup(); };
+    }
     if (modus === 'tierheime') {
       if (!verzeichnis.daten) return;
       const erfasst = new Set(verzeichnis.daten.bereiche);
@@ -246,17 +280,17 @@ function Inhalt() {
       },
     }).addTo(karte);
     return () => { ebene.remove(); karte.closePopup(); };
-  }, [modus, flaechen.daten, auswertung, alle, nav, verzeichnis.daten, nachBereich]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [modus, flaechen.daten, auswertung, alle, nav, verzeichnis.daten, nachBereich, pflege, pflegeNachBereich]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (regionen.fehler || flaechen.fehler) return <Fehler fehler={regionen.fehler || flaechen.fehler} nochmal={() => { void regionen.neu(); void flaechen.neu(); }} />;
   if (!regionen.daten || !flaechen.daten) return <Laden text="Karte laden …" />;
   const a = auswertung;
 
   const umschalter = (
-    <div className="grid grid-cols-3 gap-1 rounded-2xl bg-himmel-100 p-1 dark:bg-slate-800" role="tablist" aria-label="Kartenansicht">
-      {([['leiter', 'Regionalleiter'], ['helfer', 'Helfer'], ['tierheime', 'Tierheime']] as const).map(([m, t]) => (
+    <div className="grid grid-cols-4 gap-1 rounded-2xl bg-himmel-100 p-1 dark:bg-slate-800" role="tablist" aria-label="Kartenansicht">
+      {([['leiter', 'Regional\u00adleiter'], ['helfer', 'Helfer'], ['tierheime', 'Tierheime'], ['pflegestellen', 'Pflege\u00adstellen']] as const).map(([m, t]) => (
         <button key={m} type="button" role="tab" aria-selected={modus === m} onClick={() => setModus(m)}
-          className={`rounded-xl py-2 text-sm font-semibold ${modus === m ? 'bg-white text-himmel-800 shadow dark:bg-slate-700 dark:text-white' : 'text-slate-600 dark:text-slate-300'}`}>{t}</button>
+          className={`hyphens-manual rounded-xl px-1 py-2 text-xs font-semibold sm:text-sm ${modus === m ? 'bg-white text-himmel-800 shadow dark:bg-slate-700 dark:text-white' : 'text-slate-600 dark:text-slate-300'}`}>{t}</button>
       ))}
     </div>
   );
@@ -268,7 +302,13 @@ function Inhalt() {
   return (
     <div className="space-y-4">
       {umschalter}
-      {modus === 'tierheime' ? (
+      {modus === 'pflegestellen' ? (
+        <div className="grid grid-cols-3 gap-2 text-center">
+          {kachel(registriertAlle.daten ? pflege.length : '…', 'Notfall-Pflegestellen')}
+          {kachel(pflege.reduce((n, x) => n + (x.t.plaetze || 0), 0), 'freie Plätze')}
+          {kachel(pflegeNachBereich.size, 'PLZ-Bereiche mit Pflegestelle')}
+        </div>
+      ) : modus === 'tierheime' ? (
         <div className="grid grid-cols-3 gap-2 text-center">
           {kachel(verzeichnis.daten?.tierheime.length ?? '…', 'Tierheime im Verzeichnis')}
           {kachel(registriert.daten?.length ?? (registriert.fehler ? '–' : '…'), 'mit App-Zugang (registriert)')}
@@ -290,9 +330,11 @@ function Inhalt() {
         </div>
       )}
 
-      <div ref={el} className="h-[70vh] w-full overflow-hidden rounded-2xl ring-1 ring-himmel-200 dark:ring-slate-700" role="region" aria-label={modus === 'helfer' ? 'Deutschlandkarte der Helfer' : modus === 'tierheime' ? 'Deutschlandkarte der Tierheime' : 'Deutschlandkarte der Regionalleiter'} />
+      <div ref={el} className="h-[70vh] w-full overflow-hidden rounded-2xl ring-1 ring-himmel-200 dark:ring-slate-700" role="region" aria-label={modus === 'pflegestellen' ? 'Deutschlandkarte der Pflegestellen' : modus === 'helfer' ? 'Deutschlandkarte der Helfer' : modus === 'tierheime' ? 'Deutschlandkarte der Tierheime' : 'Deutschlandkarte der Regionalleiter'} />
 
-      {modus === 'tierheime' ? (
+      {modus === 'pflegestellen' ? (
+        <PflegeListe nachBereich={pflegeNachBereich} />
+      ) : modus === 'tierheime' ? (
         <TierheimListe bereiche={verzeichnis.daten?.bereiche ?? []} nachBereich={nachBereich} fehler={verzeichnis.fehler} nochmal={verzeichnis.neu} />
       ) : modus === 'leiter' ? (
         <div className="space-y-2">
@@ -332,7 +374,7 @@ function Inhalt() {
         </Hinweis>
       )}
 
-      {modus !== 'tierheime' && <section className="karte divide-y divide-himmel-100 overflow-hidden dark:divide-slate-700">
+      {(modus === 'leiter' || modus === 'helfer') && <section className="karte divide-y divide-himmel-100 overflow-hidden dark:divide-slate-700">
         <h3 className="px-4 py-3 font-bold">{modus === 'helfer' ? 'Regionen nach Helfern' : 'Regionen'}</h3>
         {!alle.length && <p className="px-4 py-3 text-sm text-slate-500">Noch keine Regionen angelegt.</p>}
         {(modus === 'helfer' ? nachHelfern : alle).map((r) => {
@@ -365,6 +407,27 @@ function Inhalt() {
         )}
       </section>}
       <p className="text-xs text-slate-400">PLZ-Daten: WZB plz_geocoord (Apache-2.0), Landesgrenze: Natural Earth.{modus === 'tierheime' && verzeichnis.daten && <> Tierheime: {verzeichnis.daten.quelle}, Stand {verzeichnis.daten.stand}.</>}</p>
+    </div>
+  );
+}
+
+function PflegeListe({ nachBereich }: { nachBereich: Map<string, Tierheim[]> }) {
+  const bereiche = [...nachBereich.keys()].sort();
+  return (
+    <div className="space-y-3">
+      <p className="text-xs text-slate-500">
+        Notfall-Pflegestellen mit eigenem Zugang (Einladung unter „Einladungen & Registrierungen“, Rolle Pflegestelle). Sie können bei einem Fall als
+        Transportziel gewählt werden, wenn kein Tierheim frei ist. Punkte liegen in der Mitte der Postleitzahl.
+      </p>
+      {!bereiche.length && <p className="karte p-4 text-center text-sm text-slate-500">Noch keine Pflegestelle eingetragen.</p>}
+      {bereiche.map((b) => (
+        <section key={b} className="karte overflow-hidden">
+          <h3 className="flex items-center justify-between px-4 py-3 font-bold"><span>PLZ-Bereich {b}xxx</span><span className="text-sm font-normal text-slate-500">{nachBereich.get(b)!.length}</span></h3>
+          <ul className="divide-y divide-himmel-100 border-t border-himmel-100 dark:divide-slate-700 dark:border-slate-700">
+            {nachBereich.get(b)!.map((t) => <li key={t.id}><TierheimZeile t={t} rechts={<Link to={`/verwaltung/mitglieder?id=${encodeURIComponent(t.id)}`} className="text-sm font-semibold text-himmel-700 underline dark:text-himmel-300">Zugang</Link>} /></li>)}
+          </ul>
+        </section>
+      ))}
     </div>
   );
 }

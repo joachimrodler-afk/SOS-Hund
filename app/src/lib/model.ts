@@ -1,7 +1,7 @@
 import type { Einsatz, EinsatzRolle, MaterialPosten } from './einsatz';
 /** Datentypen – entsprechen den Antworten des Backends (apps-script/Code.gs) */
 
-export type Rolle = 'mitglied' | 'regionalleiter' | 'admin' | 'behoerde' | 'tierheim';
+export type Rolle = 'mitglied' | 'regionalleiter' | 'admin' | 'behoerde' | 'tierheim' | 'pflegestelle';
 export type Status = 'ungeprueft' | 'angebot' | 'offen' | 'uebernommen' | 'vor_ort' | 'gesichert' | 'abgeschlossen' | 'abgebrochen' | 'verworfen';
 export type Dringlichkeit = 'normal' | 'dringend' | 'akut';
 
@@ -153,7 +153,7 @@ export interface VerlaufEintrag {
 }
 
 export interface AnfrageDetail extends AnfrageKurz {
-  details: Partial<Omit<AnfrageEingabe, 'dringlichkeit'>> & { hund?: Partial<Hund>; adresse?: Partial<Adresse>; auftraggeber?: Partial<Auftraggeber>; einsatz?: Einsatz; transport?: Transport | null; kosten?: Kosten; angebot?: Angebot };
+  details: Partial<Omit<AnfrageEingabe, 'dringlichkeit'>> & { hund?: Partial<Hund>; adresse?: Partial<Adresse>; auftraggeber?: Partial<Auftraggeber>; einsatz?: Einsatz; transport?: Transport | null; kosten?: Kosten; angebot?: Angebot; protokoll?: Protokoll };
   verlauf: VerlaufEintrag[];
   rechte: { bearbeiten: boolean; leiten: boolean; uebernehmen: boolean; helfen: boolean; zurueckgeben: boolean; aendern: boolean; eigene: boolean; imTeam?: boolean; abrechnen?: boolean; kostenAngabe?: boolean };
   team: { id: string; name: string; telefon: string; rolle: string; einsatzRolle?: EinsatzRolle | ''; material?: MaterialPosten[] }[];
@@ -261,6 +261,7 @@ export const ROLLEN_NAME: Record<Rolle, string> = {
   admin: 'Admin',
   behoerde: 'Behörde',
   tierheim: 'Tierheim',
+  pflegestelle: 'Pflegestelle',
 };
 
 export const STATUS_NAME: Record<Status, string> = {
@@ -277,7 +278,9 @@ export const STATUS_NAME: Record<Status, string> = {
 
 export const DRINGLICHKEIT_NAME: Record<Dringlichkeit, string> = { normal: 'normal', dringend: 'dringend', akut: 'akut' };
 
-export const istHelfer = (s: Sitzung | null) => !!s && s.rolle !== 'behoerde' && s.rolle !== 'tierheim';
+/** Aufnahmestellen: Tierheime und Notfall-Pflegestellen mit eigenem Zugang */
+export const istAufnahme = (rolle?: string) => rolle === 'tierheim' || rolle === 'pflegestelle';
+export const istHelfer = (s: Sitzung | null) => !!s && s.rolle !== 'behoerde' && !istAufnahme(s.rolle);
 export const istLeitung = (s: Sitzung | null) => !!s && (s.rolle === 'regionalleiter' || s.rolle === 'admin');
 
 export interface Tierheim {
@@ -294,10 +297,47 @@ export interface Tierheim {
   plaetzeGesamt: number;
   hinweis: string;
   aktualisiert: string;
+  /** Tierheim oder Notfall-Pflegestelle */
+  art?: 'tierheim' | 'pflegestelle';
+  /** nur Pflegestellen */
+  maxTage?: number;
+  eignung?: string[];
+  qualifikation?: string;
+}
+
+/** Eignung einer Pflegestelle */
+export const EIGNUNG: Record<string, string> = {
+  gross: 'große Hunde',
+  auffaellig: 'auffällige Hunde',
+  zwinger: 'sicherer Zwinger/Auslauf',
+  einzeltier: 'keine anderen Tiere im Haushalt',
+};
+
+/** Übernahmeprotokoll: wer übernimmt, bis wann eine Endlösung gefunden sein muss, Befund */
+export interface Protokoll {
+  uebernehmer: string;
+  uebernehmerArt: 'helfer' | 'pflegestelle' | 'tierheim';
+  uebernehmerTelefon: string;
+  uebernehmerAdresse: string;
+  uebergebenVon: string;
+  zeitpunkt: string;
+  fristBis: string;
+  typ: string;
+  geschlecht: string;
+  alter: string;
+  chip: string;
+  zustand: string;
+  verletzungen: string;
+  verhalten: string;
+  mitgegeben: string;
+  bemerkung: string;
+  erstelltVon?: string;
+  erstelltAm?: string;
 }
 
 export interface Transport {
   tierheimId: string;
+  art?: 'tierheim' | 'pflegestelle';
   /** gesetzt, wenn das Ziel aus dem Tierheim-Verzeichnis stammt (ohne eigenen Zugang) */
   verzeichnisId?: string;
   name: string;

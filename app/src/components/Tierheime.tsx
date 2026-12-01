@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { api } from '../lib/api';
 import { klassen, vorZeit } from '../lib/helfer';
-import type { AnfrageDetail, Tierheim } from '../lib/model';
+import { EIGNUNG, type AnfrageDetail, type Tierheim } from '../lib/model';
 import { TelLink } from './Anfrage';
 import { Icon } from './Icon';
 import { Feld, Fehler, Hinweis, Knopf, Laden, useLaden } from './ui';
@@ -19,8 +19,9 @@ export function TierheimZeile({ t, rechts }: { t: Tierheim; rechts?: React.React
   return (
     <div className="flex items-start gap-3 p-3">
       <div className="flex-1 space-y-0.5 text-sm">
-        <p className="flex flex-wrap items-center gap-2"><b className="text-base">{t.name}</b><PlaetzeMarke t={t} /></p>
+        <p className="flex flex-wrap items-center gap-2"><b className="text-base">{t.name}</b><PlaetzeMarke t={t} />{t.art === 'pflegestelle' && <span className="rounded bg-violet-100 px-1.5 py-0.5 text-xs font-semibold text-violet-800 dark:bg-violet-900/40 dark:text-violet-200">Pflegestelle</span>}</p>
         <p className="text-slate-500">{[t.strasse, `${t.plz} ${t.ort}`.trim()].filter(Boolean).join(', ') || 'Adresse fehlt'}</p>
+        {t.art === 'pflegestelle' && <PflegeInfo t={t} />}
         {t.hinweis && <p>{t.hinweis}</p>}
         <p className="flex flex-wrap items-center gap-2">{t.telefon && <TelLink nummer={t.telefon} />}<span className="text-xs text-slate-500">{t.aktualisiert ? `Plätze aktualisiert ${vorZeit(t.aktualisiert)}` : 'Plätze noch nie gepflegt'}</span></p>
       </div>
@@ -28,6 +29,40 @@ export function TierheimZeile({ t, rechts }: { t: Tierheim; rechts?: React.React
     </div>
   );
 }
+
+/** Kurzinfo einer Pflegestelle: Dauer, Eignung, Qualifikation */
+export function PflegeInfo({ t }: { t: Tierheim }) {
+  const teile = [t.maxTage ? `bis ${t.maxTage} Tage` : '', ...(t.eignung ?? []).map((e) => EIGNUNG[e] ?? e)].filter(Boolean);
+  return (
+    <>
+      {teile.length > 0 && <p className="text-xs text-violet-800 dark:text-violet-200">{teile.join(' · ')}</p>}
+      {t.qualifikation && <p className="text-xs text-slate-600 dark:text-slate-300">Qualifikation: {t.qualifikation}</p>}
+    </>
+  );
+}
+
+/** Zusätzliche Felder einer Pflegestelle im Bearbeiten-Formular */
+function PflegeFelder({ t, setze }: { t: Tierheim; setze: (x: Partial<Tierheim>) => void }) {
+  if (t.art !== 'pflegestelle') return null;
+  const eignung = t.eignung ?? [];
+  return (
+    <>
+      <Feld label="Höchstens aufnehmen für (Tage)"><input className="eingabe" type="number" min={0} max={365} value={t.maxTage ?? 0} onChange={(e) => setze({ maxTage: Number(e.target.value) || 0 })} /></Feld>
+      <fieldset className="space-y-1">
+        <legend className="text-sm font-semibold">Geeignet für</legend>
+        {Object.entries(EIGNUNG).map(([k, text]) => (
+          <label key={k} className="flex min-h-10 items-center gap-2 text-sm">
+            <input type="checkbox" className="h-5 w-5" checked={eignung.includes(k)} onChange={(e) => setze({ eignung: e.target.checked ? [...eignung, k] : eignung.filter((x) => x !== k) })} /> {text}
+          </label>
+        ))}
+      </fieldset>
+      <Feld label="Qualifikation"><input className="eingabe" value={t.qualifikation ?? ''} maxLength={200} onChange={(e) => setze({ qualifikation: e.target.value })} placeholder="z. B. Sachkunde § 11 TierSchG, Hundetrainerin, Erfahrung mit Herdenschutzhunden" /></Feld>
+    </>
+  );
+}
+
+const pflegeDaten = (t: Tierheim) => (t.art === 'pflegestelle' ? { maxTage: t.maxTage ?? 0, eignung: t.eignung ?? [], qualifikation: t.qualifikation ?? '' } : {});
+const artName = (t: Tierheim) => (t.art === 'pflegestelle' ? 'der Pflegestelle' : 'des Tierheims');
 
 /** Startseite eines Tierheim-Zugangs: freie Plätze pflegen, Adresse und Hinweise */
 export function TierheimPflege({ start, gespeichert }: { start: Tierheim; gespeichert?: (t: Tierheim) => void }) {
@@ -59,7 +94,7 @@ export function TierheimPflege({ start, gespeichert }: { start: Tierheim; gespei
       <p className="text-center text-xs text-slate-500">{t.aktualisiert ? `Zuletzt aktualisiert ${vorZeit(t.aktualisiert)}` : 'Bitte die freien Plätze eintragen.'} Die Helfer sehen die Zahl, wenn sie ein Transportziel wählen.</p>
       {form ? (
         <form className="space-y-2" onSubmit={async (e) => { e.preventDefault(); if (await speichern(form, 'form')) setForm(null); }}>
-          <Feld label="Name des Tierheims"><input className="eingabe" value={form.name} maxLength={80} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Feld>
+          <Feld label={`Name ${artName(form)}`}><input className="eingabe" value={form.name} maxLength={80} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Feld>
           <Feld label="Straße"><input className="eingabe" value={form.strasse} maxLength={100} onChange={(e) => setForm({ ...form, strasse: e.target.value })} /></Feld>
           <div className="grid grid-cols-[7rem_1fr] gap-2">
             <Feld label="PLZ"><input className="eingabe" inputMode="numeric" maxLength={5} value={form.plz} onChange={(e) => setForm({ ...form, plz: e.target.value.replace(/\D/g, '') })} /></Feld>
@@ -67,6 +102,7 @@ export function TierheimPflege({ start, gespeichert }: { start: Tierheim; gespei
           </div>
           <Feld label="Plätze insgesamt"><input className="eingabe" type="number" min={0} max={999} value={form.plaetzeGesamt} onChange={(e) => setForm({ ...form, plaetzeGesamt: Number(e.target.value) || 0 })} /></Feld>
           <Feld label="Hinweis für die Helfer"><input className="eingabe" value={form.hinweis} maxLength={300} onChange={(e) => setForm({ ...form, hinweis: e.target.value })} placeholder="z. B. Aufnahme rund um die Uhr, nur nach Anruf, Quarantäne möglich" /></Feld>
+          <PflegeFelder t={form} setze={(x) => setForm({ ...form, ...x })} />
           <div className="grid grid-cols-2 gap-2">
             <Knopf art="leise" onClick={() => setForm(null)}>Abbrechen</Knopf>
             <Knopf type="submit" laedt={laedt === 'form'}>Speichern</Knopf>
@@ -75,6 +111,7 @@ export function TierheimPflege({ start, gespeichert }: { start: Tierheim; gespei
       ) : (
         <div className="space-y-1 text-sm">
           <p>{[t.strasse, `${t.plz} ${t.ort}`.trim()].filter(Boolean).join(', ') || <span className="text-amber-700">Adresse fehlt noch</span>}</p>
+          {t.art === 'pflegestelle' && <PflegeInfo t={t} />}
           {t.hinweis && <p className="text-slate-500">{t.hinweis}</p>}
           <Knopf art="leise" className="w-full" onClick={() => setForm(t)}><Icon name="stift" className="h-5 w-5" /> Angaben bearbeiten</Knopf>
         </div>
@@ -101,15 +138,15 @@ export function TierheimAngaben({ gespeichert }: { gespeichert?: (t: Tierheim) =
     if (t.plz && !/^\d{5}$/.test(t.plz)) { setMsg({ ok: false, text: 'Bitte eine fünfstellige Postleitzahl angeben.' }); return; }
     setLaedt(true); setMsg(null);
     try {
-      const neu = await api<Tierheim>('tierheim_speichern', { id: t.id, name: t.name, strasse: t.strasse, plz: t.plz, ort: t.ort, plaetzeGesamt: t.plaetzeGesamt, hinweis: t.hinweis });
+      const neu = await api<Tierheim>('tierheim_speichern', { id: t.id, name: t.name, strasse: t.strasse, plz: t.plz, ort: t.ort, plaetzeGesamt: t.plaetzeGesamt, hinweis: t.hinweis, ...pflegeDaten(t) });
       setForm(neu); gespeichert?.(neu); setMsg({ ok: true, text: 'Gespeichert.' });
     } catch (err) { setMsg({ ok: false, text: (err as Error).message }); } finally { setLaedt(false); }
   }
   return (
     <form onSubmit={speichern} className="karte space-y-3 p-4">
-      <h2 className="flex items-center gap-2 font-bold"><Icon name="pfote" className="h-5 w-5 text-sos-rot" /> Angaben zum Tierheim</h2>
+      <h2 className="flex items-center gap-2 font-bold"><Icon name="pfote" className="h-5 w-5 text-sos-rot" /> Angaben {artName(t)}</h2>
       {adresseFehlt && <Hinweis art="warnung">Bitte die Adresse eintragen – die Helfer brauchen sie für den Transport.</Hinweis>}
-      <Feld label="Name des Tierheims"><input className="eingabe" value={t.name} maxLength={80} required onChange={(e) => setze({ name: e.target.value })} /></Feld>
+      <Feld label={`Name ${artName(t)}`}><input className="eingabe" value={t.name} maxLength={80} required onChange={(e) => setze({ name: e.target.value })} /></Feld>
       <Feld label="Straße und Hausnummer"><input className="eingabe" value={t.strasse} maxLength={100} autoComplete="street-address" onChange={(e) => setze({ strasse: e.target.value })} /></Feld>
       <div className="grid grid-cols-[7rem_1fr] gap-2">
         <Feld label="PLZ"><input className="eingabe" inputMode="numeric" maxLength={5} value={t.plz} autoComplete="postal-code" onChange={(e) => setze({ plz: e.target.value.replace(/\D/g, '') })} /></Feld>
@@ -117,6 +154,7 @@ export function TierheimAngaben({ gespeichert }: { gespeichert?: (t: Tierheim) =
       </div>
       <Feld label="Plätze für Hunde insgesamt"><input className="eingabe" type="number" min={0} max={999} value={t.plaetzeGesamt} onChange={(e) => setze({ plaetzeGesamt: Number(e.target.value) || 0 })} /></Feld>
       <Feld label="Hinweis für die Helfer"><input className="eingabe" value={t.hinweis} maxLength={300} onChange={(e) => setze({ hinweis: e.target.value })} placeholder="z. B. Aufnahme rund um die Uhr, nur nach Anruf, Quarantäne möglich" /></Feld>
+      <PflegeFelder t={t} setze={setze} />
       <p className="text-xs text-slate-500">Die freien Plätze stellen Sie auf der Startseite mit − und + ein.</p>
       {msg && <Hinweis art={msg.ok ? 'ok' : 'fehler'}>{msg.text}</Hinweis>}
       <Knopf type="submit" className="w-full" laedt={laedt}>Speichern</Knopf>
@@ -145,16 +183,17 @@ export function TransportZiel({ a, setA }: { a: AnfrageDetail; setA: (a: Anfrage
           <p className="font-bold">{tr.name}</p>
           <p>{[tr.strasse, `${tr.plz} ${tr.ort}`.trim()].filter(Boolean).join(', ')}</p>
           <p className="flex flex-wrap items-center gap-2">{tr.telefon && <TelLink nummer={tr.telefon} />}<span className="text-xs text-slate-500">gewählt von {tr.gewaehltVon}</span></p>
+          {tr.art === 'pflegestelle' && <p className="text-xs font-semibold text-violet-800 dark:text-violet-200">Notfall-Pflegestelle – bitte Übernahmeprotokoll ausfüllen.</p>}
           {tr.verzeichnisId && <p className="text-xs text-slate-500">Aus dem Tierheim-Verzeichnis, ohne App-Zugang – bitte telefonisch ankündigen.</p>}
           {(tr.strasse || tr.ort) && (
             <a className="mt-1 inline-flex items-center gap-1 font-semibold text-himmel-700 underline dark:text-himmel-300" target="_blank" rel="noopener noreferrer"
-              href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent([tr.strasse, `${tr.plz} ${tr.ort}`].join(', '))}`}><Icon name="route" className="h-4 w-4" /> Route zum Tierheim</a>
+              href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent([tr.strasse, `${tr.plz} ${tr.ort}`].join(', '))}`}><Icon name="route" className="h-4 w-4" /> Route zum Ziel</a>
           )}
         </div>
-      ) : <p className="text-sm text-slate-500">Noch kein Tierheim als Ziel gewählt.</p>}
+      ) : <p className="text-sm text-slate-500">Noch kein Tierheim und keine Pflegestelle als Ziel gewählt.</p>}
       {darf && !auswahl && (
         <div className="flex gap-2">
-          <Knopf art="sekundaer" className="flex-1" onClick={() => setAuswahl(true)}>{tr ? 'Anderes Tierheim' : 'Tierheim wählen'}</Knopf>
+          <Knopf art="sekundaer" className="flex-1" onClick={() => setAuswahl(true)}>{tr ? 'Anderes Ziel' : 'Tierheim oder Pflegestelle wählen'}</Knopf>
           {tr && <Knopf art="leise" laedt={laedt === 'weg'} onClick={() => setzen('')}>Entfernen</Knopf>}
         </div>
       )}
@@ -166,21 +205,29 @@ export function TransportZiel({ a, setA }: { a: AnfrageDetail; setA: (a: Anfrage
 function TierheimAuswahl({ a, aktuell, laedt, waehlen, abbrechen }: { a: AnfrageDetail; aktuell?: string; laedt: string; waehlen: (id: string, v?: VerzeichnisTierheim) => void; abbrechen: () => void }) {
   const anfrageId = a.id;
   const liste = useLaden(() => api<Tierheim[]>('tierheime_liste', { anfrageId }), [anfrageId]);
+  const heime = (liste.daten ?? []).filter((t) => t.art !== 'pflegestelle');
+  const pflege = (liste.daten ?? []).filter((t) => t.art === 'pflegestelle');
+  const zeilen = (l: Tierheim[]) => (
+    <ul className="divide-y divide-himmel-100 rounded-xl bg-white dark:divide-slate-700 dark:bg-slate-900">
+      {l.map((t) => (
+        <li key={t.id}>
+          <TierheimZeile t={t} rechts={<Knopf className="min-h-10 px-3 text-sm" disabled={t.id === aktuell} laedt={laedt === t.id} onClick={() => waehlen(t.id)}>{t.id === aktuell ? 'gewählt' : 'Wählen'}</Knopf>} />
+        </li>
+      ))}
+    </ul>
+  );
   return (
     <div className="space-y-2 rounded-xl bg-himmel-50 p-2 dark:bg-slate-800">
-      <p className="px-1 text-sm text-slate-500">Tierheime in der Region und den Nachbarregionen – mit freien Plätzen zuerst. Bitte vorher anrufen.</p>
-      {liste.laedt && !liste.daten ? <Laden /> : liste.fehler ? <Fehler fehler={liste.fehler} nochmal={liste.neu} /> : !liste.daten?.length ? (
-        <p className="p-2 text-sm">In dieser Gegend hat noch kein Tierheim einen App-Zugang. Die Regionalleitung kann Tierheime einladen – unten stehen Tierheime aus dem Verzeichnis.</p>
-      ) : (
-        <ul className="divide-y divide-himmel-100 rounded-xl bg-white dark:divide-slate-700 dark:bg-slate-900">
-          {liste.daten.map((t) => (
-            <li key={t.id}>
-              <TierheimZeile t={t} rechts={<Knopf className="min-h-10 px-3 text-sm" disabled={t.id === aktuell} laedt={laedt === t.id} onClick={() => waehlen(t.id)}>{t.id === aktuell ? 'gewählt' : 'Wählen'}</Knopf>} />
-            </li>
-          ))}
-        </ul>
+      <p className="px-1 text-sm text-slate-500">Tierheime und Notfall-Pflegestellen in der Region und den Nachbarregionen – mit freien Plätzen zuerst. Bitte vorher anrufen.</p>
+      {liste.laedt && !liste.daten ? <Laden /> : liste.fehler ? <Fehler fehler={liste.fehler} nochmal={liste.neu} /> : (
+        <>
+          <p className="px-1 pt-1 text-sm font-semibold">Tierheime mit App-Zugang</p>
+          {heime.length ? zeilen(heime) : <p className="p-2 text-sm">In dieser Gegend hat noch kein Tierheim einen App-Zugang. Die Regionalleitung kann Tierheime einladen – unten stehen Tierheime aus dem Verzeichnis.</p>}
+          <p className="px-1 pt-1 text-sm font-semibold">Notfall-Pflegestellen</p>
+          {pflege.length ? zeilen(pflege) : <p className="p-2 text-sm">In dieser Gegend ist noch keine Pflegestelle eingetragen.</p>}
+        </>
       )}
-      <VerzeichnisAuswahl a={a} konten={liste.daten ?? []} aktuell={aktuell} laedt={laedt} waehlen={(t) => waehlen('', t)} />
+      <VerzeichnisAuswahl a={a} konten={heime} aktuell={aktuell} laedt={laedt} waehlen={(t) => waehlen('', t)} />
       <Knopf art="leise" className="w-full" onClick={abbrechen}>Abbrechen</Knopf>
     </div>
   );

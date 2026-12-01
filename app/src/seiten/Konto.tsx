@@ -6,7 +6,7 @@ import { Feld, Fehler, Hinweis, Knopf, Laden, Schalter, Seite, useLaden } from '
 import { istDemo } from '../config';
 import { api, speichereSitzung } from '../lib/api';
 import { klassen } from '../lib/helfer';
-import { ROLLEN_NAME, istHelfer, istLeitung, type Mitglied, type PushEinstellungen } from '../lib/model';
+import { ROLLEN_NAME, istAufnahme, istHelfer, istLeitung, type Mitglied, type PushEinstellungen } from '../lib/model';
 import { AusruestungAuswahl } from '../components/Ausruestung';
 import { TierheimAngaben } from '../components/Tierheime';
 import { EQUIPMENT_HANDOUT } from '../lib/einsatz';
@@ -276,7 +276,7 @@ export default function Konto() {
               </div>
             </div>
             <ProfilBereich />
-            {s.rolle === 'tierheim' && <TierheimAngaben />}
+            {istAufnahme(s.rolle) && <TierheimAngaben />}
             <PushBereich helfer={istHelfer(s)} leitung={istLeitung(s)} />
             {istHelfer(s) && <StandortBereich />}
             <PinAendern />

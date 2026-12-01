@@ -14,6 +14,8 @@ function DemoZugaenge({ waehle }: { waehle: (name: string, pin: string) => void 
     ['Max Muster', '111111', 'Mitglied'],
     ['Vera Veterinär', '444444', 'Behörde'],
     ['Tina Tierheim', '666666', 'Tierheim'],
+    ['Petra Pflege', '777777', 'Pflegestelle'],
+    ['Rolf Zweitleiter', '223223', 'Regionalleiter (2.)'],
   ];
   return (
     <Hinweis>

@@ -15,7 +15,7 @@ function Inhalt() {
         <Zeile zu="/anfragen" icon="liste" titel="Meldungen prüfen" text="Öffentliche Meldungen freigeben oder verwerfen" rechts={zahl(daten?.ungeprueft)} />
         <Zeile zu="/verwaltung/zugaenge" icon="einladung" titel="Einladungen & Registrierungen" text="Einladen, freigeben, PIN verschicken" rechts={zahl(daten?.registrierungen)} />
         <Zeile zu="/verwaltung/mitglieder" icon="personen" titel="Zugänge" text={admin ? 'Mitglieder, Regionalleiter, Behörden, Tierheime, Admins' : 'Mitglieder, Behörden und Tierheime deiner Regionen'} />
-        <Zeile zu="/verwaltung/tierheime" icon="pfote" titel="Aufnahmefähige Tierheime" text="Freie Plätze, Tierheime einladen" />
+        <Zeile zu="/verwaltung/tierheime" icon="pfote" titel="Aufnahmefähige Tierheime & Pflegestellen" text="Freie Plätze, Tierheime und Pflegestellen einladen" />
         <Zeile zu="/verwaltung/regionen" icon="karte" titel="Regionen" text={admin ? 'PLZ-Bereiche und Nachbarregionen' : 'Übersicht'} />
         {admin && <Zeile zu="/nachrichten" icon="sprechblase" titel="Nachrichten" text="Von Regionalleitern lesen und beantworten" rechts={zahl(daten?.nachrichten)} />}
         <Zeile zu="/verwaltung/karte" icon="karte" titel={admin ? 'Deutschlandkarte' : 'Karte meiner Region'} text={admin ? 'Regionalleiter und Helfer, vergebene Gebiete und Lücken' : 'Regionalleiter, Helfer und Tierheime deiner Region'} />

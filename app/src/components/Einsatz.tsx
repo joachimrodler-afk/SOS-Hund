@@ -13,6 +13,7 @@ import { TelLink } from './Anfrage';
 import { Icon } from './Icon';
 import { Hinweis, Knopf } from './ui';
 import { TransportZiel } from './Tierheime';
+import { UebernahmeProtokoll } from './Protokoll';
 
 export function RolleMarke({ rolle, klein }: { rolle?: string; klein?: boolean }) {
   const r = rolleInfo(rolle);
@@ -301,8 +302,12 @@ export function EinsatzPlanung({ a, setA }: { a: AnfrageDetail; setA: (a: Anfrag
         </Abschnitt>
       )}
 
-      <Abschnitt titel="Transportziel (Tierheim)">
+      <Abschnitt titel="Transportziel (Tierheim oder Pflegestelle)">
         <TransportZiel a={a} setA={setA} />
+      </Abschnitt>
+
+      <Abschnitt titel="Übernahmeprotokoll">
+        <UebernahmeProtokoll a={a} setA={setA} />
       </Abschnitt>
 
       {rolleOffen && (

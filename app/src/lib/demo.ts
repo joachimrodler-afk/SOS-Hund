@@ -18,7 +18,7 @@ import { sicherSchreiben } from './api';
 import code from '../../../apps-script/Code.gs?raw';
 import { backendLaden, gasDienste, neueTabelle, sha256 } from './gasMock.js';
 
-const KEY = 'sos.demo.v20';
+const KEY = 'sos.demo.v21';
 const KEY_DATEIEN = 'sos.demo.dateien';
 
 export const DEMO_ZUGAENGE = [
@@ -27,6 +27,8 @@ export const DEMO_ZUGAENGE = [
   { name: 'Max Muster', pin: '111111', rolle: 'Mitglied' },
   { name: 'Vera Veterinär', pin: '444444', rolle: 'Behörde' },
   { name: 'Tina Tierheim', pin: '666666', rolle: 'Tierheim' },
+  { name: 'Petra Pflege', pin: '777777', rolle: 'Pflegestelle' },
+  { name: 'Rolf Zweitleiter', pin: '223223', rolle: 'Regionalleiter' },
 ];
 
 /** Ungefähre Koordinaten für die Demo-Karte */
@@ -142,6 +144,17 @@ function beispieldaten() {
   const riem = tierheim('Tina', 'Tierheim', [muc, fs], '666666', 'Tierheim München-Riem', '089 921000-0', { strasse: 'Brukenthalstraße 6', plz: '81829', ort: 'München', plaetze: 3, plaetzeGesamt: 40, hinweis: 'Aufnahme rund um die Uhr, bitte vorher anrufen' });
   tierheim('Frank', 'Freisinger', [fs], '677777', 'Tierheim Freising', '08161 63666', { strasse: 'Erdinger Straße 89', plz: '85356', ort: 'Freising', plaetze: 0, plaetzeGesamt: 18, hinweis: 'Quarantänebox vorhanden' });
   tierheim('Erna', 'Erding', [muc], '688888', 'Tierschutzhof Erding', '08122 99999', { strasse: 'Am Hof 3', plz: '85435', ort: 'Erding', plaetze: 1, plaetzeGesamt: 8, hinweis: 'nur kleine und mittlere Hunde' });
+  // Notfall-Pflegestellen: nehmen einen Hund vorübergehend auf, wenn kein Tierheim frei ist
+  const pflegestelle = (vorname: string, nachname: string, regionen: string[], pin: string, name: string, tel: string, profil: Record<string, unknown>) => {
+    const id = neu(vorname, nachname, 'pflegestelle', regionen, pin, { organisation: name, telefon: tel });
+    intern.aktualisiereZeile_('Mitglieder', 'id', id, (r: Record<string, unknown>) => { r.profil = JSON.stringify({ ...profil, aktualisiert: new Date(Date.now() - 5 * 3600e3).toISOString() }); return r; });
+    return id;
+  };
+  pflegestelle('Petra', 'Pflege', [muc], '777777', 'Notfall-Pflegestelle Pflege', '0176 7777777', { strasse: 'Lindenweg 4', plz: '85748', ort: 'Garching', plaetze: 1, plaetzeGesamt: 2, maxTage: 21, eignung: 'gross,zwinger', qualifikation: 'Sachkunde § 11 TierSchG, 15 Jahre Erfahrung mit Herdenschutzhunden', hinweis: 'Bitte vorher anrufen, abends gut erreichbar' });
+  pflegestelle('Hans', 'Hof', [fs, muc], '788888', 'Pflegehof Hallbergmoos', '0811 888888', { strasse: 'Moosstraße 12', plz: '85399', ort: 'Hallbergmoos', plaetze: 2, plaetzeGesamt: 3, maxTage: 14, eignung: 'auffaellig,zwinger,einzeltier', qualifikation: 'Hundetrainer (IHK), Erfahrung mit Beißvorfällen', hinweis: '' });
+  // Pflegestellen in anderen Teilen Deutschlands für die Karte
+  pflegestelle('Lena', 'Lübeck', [], '799991', 'Pflegestelle an der Trave', '0451 999991', { strasse: 'Am Hafen 2', plz: '23552', ort: 'Lübeck', plaetze: 1, plaetzeGesamt: 1, maxTage: 10, eignung: 'gross', qualifikation: 'Tierpflegerin' });
+  pflegestelle('Kurt', 'Köln', [], '799992', 'Notpflege Rheinland', '0221 999992', { strasse: 'Rheinufer 9', plz: '50667', ort: 'Köln', plaetze: 0, plaetzeGesamt: 2, maxTage: 28, eignung: 'auffaellig', qualifikation: 'Sachkunde § 11' });
 
   // Verteilung für die Deutschlandkarte: rund 20 % der 95 Regionen mit Regionalleitung (Rita in 85 + 18 weitere),
   // davon einige ohne Helfer; dazu einige Regionen nur mit Helfern ohne Regionalleitung.

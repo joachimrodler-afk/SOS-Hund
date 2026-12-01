@@ -40,7 +40,7 @@ function Inhalt() {
 
 export default function Tierheime() {
   return (
-    <Seite titel="Aufnahmefähige Tierheime">
+    <Seite titel="Tierheime & Pflegestellen">
       <NurAngemeldet rollen={['regionalleiter', 'admin']}><Inhalt /></NurAngemeldet>
     </Seite>
   );

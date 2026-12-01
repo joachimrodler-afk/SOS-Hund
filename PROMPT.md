@@ -226,6 +226,19 @@ dürfen, jeder Abruf ins Zugriffsprotokoll, bei der Anonymisierung in den Papier
 - **Klick auf einen Bereich:** genau ein Regionalleiter im Bereich → direkt zu dessen Profil unter
   Zugänge (aufgeklappt und hervorgehoben). Mehrere → Fenster mit der Aufteilung, Namen antippbar.
   Keiner → Fenster mit vergebenen und freien PLZ. Auch in der Liste sind die Namen Links zum Profil.
+- **Reiter Pflegestellen** (Admin: ganz Deutschland; Regionalleiter: eigene Regionen): Notfall-Pflegestellen mit
+  eigenem Zugang als lila Punkte (Lage über den Mittelpunkt der PLZ, Datei `karten/plz5.json`), Bereiche mit
+  Pflegestelle eingefärbt, Zähler Pflegestellen / freie Plätze / Bereiche, Liste je PLZ-Bereich.
+- **Benutzertyp Pflegestelle** (Rolle `pflegestelle`, Einladung durch Regionalleitung oder Admin wie beim
+  Tierheim, Name optional): pflegt Adresse, freie Plätze, Plätze gesamt, höchste Aufenthaltsdauer (Tage),
+  Eignung (große Hunde, auffällige Hunde, sicherer Zwinger/Auslauf, keine anderen Tiere), Qualifikation, Hinweis.
+  Startseite wie Tierheim (− / +), sieht nur Hunde, die zu ihr kommen. Kein Helfer, legt keine Anfragen an.
+  Bei der Transportziel-Wahl eigener Abschnitt „Notfall-Pflegestellen“ unter den Tierheimen, mit Push.
+- **Übernahmeprotokoll im Fall** (Team und Regionalleitung): wer übernimmt (Helfer/in, Pflegestelle, Tierheim),
+  Telefon, Unterbringung, übergeben von, Zeitpunkt, Frist für die Endlösung (Pflicht, Schnellwahl 7/14/28 Tage,
+  Vorschlag 14), Typ, Geschlecht, Alter, Chip, Allgemeinzustand, Verletzungen, Verhalten, Mitgegebenes, Bemerkung.
+  Vorschlag aus Transportziel und Hundedaten. Abgelaufene Frist rot. Druckseite `/anfragen/:id/protokoll`
+  mit Unterschriftsfeldern (Drucken / als PDF speichern). Backend `protokoll_speichern`.
 - **Karte für Regionalleiter:** gleicher Menüpunkt unter Verwaltung („Karte meiner Region“). Zeigt nur die
   eigenen Regionen (grün, Deckkraft = Anteil der PLZ des Bereichs). Reiter Helfer: Zähler Regionalleiter,
   Helfer, einsatzbereit; Liste je Region mit allen Regionalleitern (auch weitere Regionalleiter derselben

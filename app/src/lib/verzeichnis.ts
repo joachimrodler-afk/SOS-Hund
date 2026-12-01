@@ -57,3 +57,25 @@ export function registriertesKonto<K extends { plz?: string; strasse?: string }>
     return !!s && !!t && (s === t || s.startsWith(t) || t.startsWith(s));
   });
 }
+
+let plzCache: Promise<Record<string, [number, number]>> | null = null;
+
+/** Mittelpunkte aller fünfstelligen Postleitzahlen (WZB plz_geocoord) */
+export function plzLageLaden(): Promise<Record<string, [number, number]>> {
+  plzCache ??= fetch(`${import.meta.env.BASE_URL}karten/plz5.json`).then((r) => {
+    if (!r.ok) throw new Error('Postleitzahl-Daten konnten nicht geladen werden');
+    return r.json() as Promise<Record<string, [number, number]>>;
+  }).catch((e) => { plzCache = null; throw e; });
+  return plzCache;
+}
+
+/** Lage einer PLZ; fehlt sie, die nächstgelegene Nummer mit gleichen ersten Stellen */
+export function plzLage(plz: string, lagen: Record<string, [number, number]>): [number, number] | null {
+  if (!/^\d{5}$/.test(plz)) return null;
+  if (lagen[plz]) return lagen[plz];
+  for (const n of [3, 2]) {
+    const kand = Object.keys(lagen).filter((k) => k.startsWith(plz.slice(0, n)));
+    if (kand.length) return lagen[kand.reduce((b, k) => (Math.abs(+k - +plz) < Math.abs(+b - +plz) ? k : b))];
+  }
+  return null;
+}
