@@ -242,7 +242,9 @@ dürfen, jeder Abruf ins Zugriffsprotokoll, bei der Anonymisierung in den Papier
 - **Karte für Regionalleiter:** gleicher Menüpunkt unter Verwaltung („Karte meiner Region“). Zeigt nur die
   eigenen Regionen (grün, Deckkraft = Anteil der PLZ des Bereichs). Reiter Helfer: Zähler Regionalleiter,
   Helfer, einsatzbereit; Liste je Region mit allen Regionalleitern (auch weitere Regionalleiter derselben
-  Region, eigener Name mit „(du)“) und Helfern mit Bereitschaft. Helfer haben keinen Standort, daher nur Liste.
+  Region, eigener Name mit „(du)“) und Helfern mit Bereitschaft. Auf der Karte Punkte in der Mitte der
+  Wohnort-PLZ (freiwilliges Feld „Wohnort-PLZ“ im Konto, Profilfeld `wohnPlz`): Regionalleitung braun,
+  einsatzbereite Helfer blau, nicht bereite grau; Personen ohne PLZ nur in der Liste („ohne PLZ“).
   Reiter Tierheime: Verzeichnis-Tierheime im Gebiet plus registrierte Tierheime der Regionen (blau, freie
   Plätze), Zähler gesamt / mit App-Zugang / noch nicht registriert.
 - **Reiter Tierheime:** Verzeichnis öffentlich bekannter Tierheime (statische Datei

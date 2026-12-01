@@ -347,6 +347,15 @@ ok(aufruf('profil_speichern', { regionen: [muc, ebe] }, max.token));
 assert.deepEqual(ok(aufruf('ich', {}, max.token)).regionen, [muc, ebe], 'Mitglied wählt Regionen selbst');
 ok(aufruf('profil_speichern', { regionen: [] }, rita.token));
 assert.deepEqual(ok(aufruf('ich', {}, rita.token)).regionen, [muc], 'Regionalleiter ändert Regionen nicht selbst');
+// Wohnort-PLZ: freiwillig, fünfstellig, erscheint für die Regionalleitung
+nein(aufruf('profil_speichern', { profil: { wohnPlz: '857' } }, max.token), 'PLZ fünfstellig');
+ok(aufruf('profil_speichern', { profil: { wohnPlz: '85748', fahrzeug: true } }, max.token));
+ok(aufruf('profil_speichern', { profil: { wohnPlz: '85737' } }, rita.token));
+{
+  const r = ok(aufruf('regionen_verwaltung', {}, rita.token)).find((x) => x.id === muc);
+  assert.equal(r.helferListe.find((h) => h.name.startsWith('Max')).plz, '85748');
+  assert.equal(r.leiterPlz[r.leiterIds.indexOf(rita.mitgliedId ?? ok(aufruf('ich', {}, rita.token)).id)], '85737');
+}
 
 // Mitteilung
 pushes.length = 0;

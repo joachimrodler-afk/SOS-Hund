@@ -18,7 +18,7 @@ import { sicherSchreiben } from './api';
 import code from '../../../apps-script/Code.gs?raw';
 import { backendLaden, gasDienste, neueTabelle, sha256 } from './gasMock.js';
 
-const KEY = 'sos.demo.v21';
+const KEY = 'sos.demo.v22';
 const KEY_DATEIEN = 'sos.demo.dateien';
 
 export const DEMO_ZUGAENGE = [
@@ -178,21 +178,31 @@ function beispieldaten() {
     const r = intern.zeilen_('Regionen').find((x) => x.id === regionId);
     return String(r?.nachbarn ?? '').split(',').map((x) => x.trim()).filter(Boolean)[0] ?? '';
   };
-  const helferDazu = (regionId: string, anzahl: number) => {
+  const PLZ_85 = ['85737', '85748', '85716', '85540', '85354', '85221', '85049', '85435', '85399', '85386'];
+  const helferDazu = (regionId: string, anzahl: number, bereichNr: string) => {
     for (let k = 0; k < anzahl; k++, nr++) {
       const regionen = nr % 5 === 0 && nachbar(regionId) ? [regionId, nachbar(regionId)] : [regionId];
       // 16 Vornamen × 12 Nachnamen = 192 verschiedene Namen, jeder mit einer eigenen Nummer
       const vorname = VORNAMEN[nr % VORNAMEN.length], nachname = NACHNAMEN[Math.floor(nr / VORNAMEN.length) % NACHNAMEN.length];
       intern.zeileAnhaengen_('Mitglieder', ['mh' + nr, vorname, nachname, 'mitglied', regionen.join(','),
-        "'0160 " + String(5000000 + nr), '', '', '', '', 'true', nr % 4 === 3 ? 'false' : 'true', '{}', new Date().toISOString(), '']);
+        "'0160 " + String(5000000 + nr), '', '', '', '', 'true', nr % 4 === 3 ? 'false' : 'true',
+        // Wohnort-PLZ für die Karte der Regionalleitung; jeder sechste hat keine eingetragen
+        JSON.stringify(nr % 6 === 5 ? {} : { wohnPlz: bereichNr === '85' ? PLZ_85[nr % PLZ_85.length] : `${bereichNr}${String(100 + ((nr * 37) % 800)).padStart(3, '0')}` }),
+        new Date().toISOString(), '']);
     }
   };
   DEMO_VERTEILUNG.forEach(([b, vorname, nachname, helfer], i) => {
     const id = bereich(b);
     if (vorname) neu(vorname, nachname, 'regionalleiter', [id], String(700000 + i), { telefon: `0151 ${String(4000000 + i * 1111)}` });
-    helferDazu(id, helfer);
+    helferDazu(id, helfer, b);
   });
-  helferDazu(muc, 4); // 85: zu Max und Mia noch einige Helfer
+  helferDazu(muc, 4, '85'); // 85: zu Max und Mia noch einige Helfer
+  // Wohnort-PLZ der Demo-Zugänge im Landkreis München
+  const wohnPlz = (name: string, plz: string) => intern.aktualisiereZeile_('Mitglieder', 'vorname', name, (r: Record<string, unknown>) => {
+    let p: Record<string, unknown> = {}; try { p = JSON.parse(String(r.profil || '{}')); } catch { /* leer */ }
+    r.profil = JSON.stringify({ ...p, wohnPlz: plz }); return r;
+  });
+  wohnPlz('Rita', '85737'); wohnPlz('Rolf', '85386'); wohnPlz('Max', '85748'); wohnPlz('Mia', '85716');
 
   const login = (name: string, pin: string) => ok<{ token: string }>(aufruf('login', { name, pin })).token;
   const vera = login('Vera Veterinär', '444444');

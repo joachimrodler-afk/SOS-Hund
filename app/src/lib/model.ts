@@ -24,6 +24,8 @@ export interface Profil {
   fanggeraet?: boolean;
   /** eigene Ausrüstung (Equipment) mit Anzahl – Auswahl beim Übernehmen eines Falls */
   ausruestung?: { name: string; anzahl: number }[];
+  /** Wohnort-PLZ (freiwillig) – Punkt auf der Karte der Regionalleitung */
+  wohnPlz?: string;
 }
 
 export interface Mitglied {
@@ -54,10 +56,12 @@ export interface Region {
   leiter?: string[];
   /** IDs der Regionalleiter, gleiche Reihenfolge wie leiter */
   leiterIds?: string[];
+  /** Wohnort-PLZ der Regionalleiter, gleiche Reihenfolge (leer = nicht angegeben) */
+  leiterPlz?: string[];
   /** IDs der Helfer (Mitglieder + Regionalleiter) bzw. der einsatzbereiten – für die Helfer-Karte */
   helferIds?: string[];
   bereitIds?: string[];
-  helferListe?: { id: string; name: string; bereit: boolean; leiter: boolean }[];
+  helferListe?: { id: string; name: string; bereit: boolean; leiter: boolean; plz?: string }[];
 }
 
 export interface Hund {

@@ -225,6 +225,10 @@ function ProfilBereich() {
             <p className="text-xs text-slate-500">Was du besitzt und zu Einsätzen mitbringen kannst. Beim Übernehmen eines Falls wählst du daraus, was du mitnimmst.</p>
             <AusruestungAuswahl vorschlaege={EQUIPMENT_HANDOUT} wert={m.profil.ausruestung ?? []} onChange={(neu) => profil('ausruestung', neu)} einklappbar />
           </fieldset>
+          <Feld label="Wohnort-PLZ (freiwillig)">
+            <input className="eingabe" inputMode="numeric" maxLength={5} autoComplete="postal-code" value={m.profil.wohnPlz ?? ''} onChange={(e) => profil('wohnPlz', e.target.value.replace(/\D/g, ''))} placeholder="z. B. 85737" />
+            <span className="mt-1 block text-xs text-slate-500">Deine Regionalleitung sieht dich dann auf ihrer Karte – nur ungefähr (Mitte der Postleitzahl), nicht deine Adresse.</span>
+          </Feld>
           <Feld label="Erfahrung / Qualifikation"><textarea className="eingabe min-h-20" maxLength={300} value={m.profil.qualifikation ?? ''} onChange={(e) => profil('qualifikation', e.target.value)} placeholder="z. B. Hundetrainerin, Sachkunde §11, Erfahrung mit Angsthunden" /></Feld>
         </>
       )}

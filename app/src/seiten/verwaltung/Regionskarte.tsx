@@ -34,6 +34,11 @@ const GEBIET = '#16a34a';
 const TIERHEIM = '#0d9488';
 const REGISTRIERT = '#1d4ed8';
 const PFLEGE = '#7c3aed';
+const LEITUNG = '#b45309';
+const BEREIT = '#2563eb';
+const NICHT_BEREIT = '#94a3b8';
+
+interface Person { id: string; name: string; plz: string; bereit: boolean; leiter: boolean }
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 async function bereicheLaden(): Promise<Bereich[]> {
@@ -58,6 +63,16 @@ export default function Regionskarte() {
   const el = useRef<HTMLDivElement>(null);
 
   const eigene = useMemo(() => (regionen.daten ?? []).filter((r) => s.regionen.includes(r.id) && r.aktiv !== false), [regionen.daten, s.regionen]);
+
+  // Regionalleiter und Helfer der eigenen Regionen (ohne Doppelte bei mehreren Regionen)
+  const personen = useMemo(() => {
+    const m = new Map<string, Person>();
+    for (const r of eigene) {
+      r.leiterIds?.forEach((id, i) => m.set(id, { id, name: r.leiter?.[i] ?? '', plz: r.leiterPlz?.[i] ?? '', bereit: true, leiter: true }));
+      r.helferListe?.forEach((h) => { if (!m.has(h.id)) m.set(h.id, { id: h.id, name: h.name, plz: h.plz ?? '', bereit: h.bereit, leiter: false }); });
+    }
+    return [...m.values()];
+  }, [eigene]);
 
   // welche PLZ gehören zu den eigenen Regionen (gleiche Regel wie im Backend)
   const gebiet = useMemo(() => {
@@ -119,6 +134,20 @@ export default function Regionskarte() {
     if (teile.length) karte.fitBounds(flaeche.getBounds(), { padding: [16, 16], maxZoom: 10 });
     else karte.setView([51.2, 10.4], 5.5);
     flaeche.addTo(karte);
+    if (modus === 'helfer' && lagen.daten) {
+      // mehrere Personen mit gleicher PLZ leicht versetzt, damit alle sichtbar sind
+      const gleich = new Map<string, number>();
+      for (const p of personen) {
+        const lage = p.plz ? plzLage(p.plz, lagen.daten) : null;
+        if (!lage) continue;
+        const n = gleich.get(p.plz) ?? 0; gleich.set(p.plz, n + 1);
+        const w = n * 2.4, r = n ? 0.006 + 0.002 * n : 0;
+        const pos: [number, number] = [lage[0] + r * Math.cos(w), lage[1] + r * 1.5 * Math.sin(w)];
+        L.circleMarker(pos, { radius: p.leiter ? 9 : 7, color: '#ffffff', weight: 2, fillColor: p.leiter ? LEITUNG : p.bereit ? BEREIT : NICHT_BEREIT, fillOpacity: 1 })
+          .bindPopup(`<b>${esc(p.name)}</b><br>${p.leiter ? 'Regionalleitung' : p.bereit ? 'Helfer · einsatzbereit' : 'Helfer · nicht bereit'}<br><span style="color:#64748b">PLZ ${esc(p.plz)}</span><br><a href="#/verwaltung/mitglieder?id=${encodeURIComponent(p.id)}" style="color:#1d4ed8;text-decoration:underline">Profil öffnen</a>`)
+          .addTo(karte);
+      }
+    }
     if (modus === 'pflegestellen') {
       for (const { t, lage } of pflege) {
         if (!lage) continue;
@@ -134,7 +163,7 @@ export default function Regionskarte() {
       }
     }
     return () => { karte.remove(); };
-  }, [laedt, modus, gebiet, tierheime, flaechen.daten, pflege]);
+  }, [laedt, modus, gebiet, tierheime, flaechen.daten, pflege, personen, lagen.daten]);
 
   if (regionen.fehler) return <Fehler fehler={regionen.fehler} nochmal={regionen.neu} />;
   if (laedt) return <Laden />;
@@ -185,7 +214,7 @@ export default function Regionskarte() {
       <div ref={el} className="karte h-[26rem] w-full overflow-hidden" role="region" aria-label="Karte meiner Region" />
       <p className="text-xs text-slate-500">
         Grün: deine Region, je kräftiger, desto mehr Postleitzahlen des Bereichs gehören dazu.
-        {modus === 'pflegestellen' ? ' Lila: Notfall-Pflegestellen deiner Regionen (Mitte der Postleitzahl).' : modus === 'helfer' ? ' Helfer haben keinen Standort in der App, deshalb stehen sie in der Liste unten.' : ' Punkte liegen in der Mitte der Postleitzahl, nicht genau an der Adresse. Blau: mit App-Zugang.'}
+        {modus === 'pflegestellen' ? ' Lila: Notfall-Pflegestellen deiner Regionen (Mitte der Postleitzahl).' : modus === 'helfer' ? hilfeHelfer(personen) : ' Punkte liegen in der Mitte der Postleitzahl, nicht genau an der Adresse. Blau: mit App-Zugang.'}
       </p>
 
       {modus === 'helfer' ? eigene.map((r) => (
@@ -210,6 +239,7 @@ export default function Regionskarte() {
                     <li key={h.id} className="flex items-center gap-2">
                       <span className={`h-2.5 w-2.5 rounded-full ${h.bereit ? 'bg-green-600' : 'bg-slate-300'}`} aria-hidden />
                       {person(h.id, h.name)}
+                      {!h.plz && <span className="text-xs text-amber-700">ohne PLZ</span>}
                       <span className="text-xs text-slate-500">{h.bereit ? 'einsatzbereit' : 'nicht bereit'}</span>
                     </li>
                   ))}
@@ -247,6 +277,11 @@ export default function Regionskarte() {
       )}
     </div>
   );
+}
+
+function hilfeHelfer(personen: Person[]) {
+  const ohne = personen.filter((p) => !p.plz).length;
+  return ` Punkte: Regionalleitung (braun), einsatzbereite Helfer (blau), nicht bereite (grau) – ungefähr in der Mitte ihrer Wohnort-PLZ.${ohne ? ` ${ohne} ${ohne === 1 ? 'Person hat' : 'Personen haben'} noch keine PLZ im Konto eingetragen und ${ohne === 1 ? 'steht' : 'stehen'} nur in der Liste.` : ''}`;
 }
 
 function adresseVon(strasse: string, plz: string, ort: string) {

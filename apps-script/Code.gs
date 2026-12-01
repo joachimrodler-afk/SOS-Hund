@@ -534,6 +534,12 @@ function profilSpeichern_(d, s) {
         alt.qualifikation = String(p.qualifikation || '').slice(0, 300);
         alt.fahrzeug = !!p.fahrzeug;
         if (p.ausruestung !== undefined) alt.ausruestung = materialListe_(p.ausruestung);
+        // Wohnort-PLZ (freiwillig): Punkt auf der Karte der Regionalleitung, keine genaue Adresse
+        if (p.wohnPlz !== undefined) {
+          var wp = String(p.wohnPlz || '').trim();
+          if (wp && !/^\d{5}$/.test(wp)) throw fehler_('Bitte eine fünfstellige Postleitzahl angeben', 400);
+          alt.wohnPlz = wp;
+        }
         delete alt.box; delete alt.fanggeraet;
         r.profil = JSON.stringify(alt);
       }
@@ -807,12 +813,13 @@ function regionenVerwaltung_() {
     var leiter = drin.filter(function (m) { return m.rolle === 'regionalleiter'; });
     r.leiter = leiter.map(function (m) { return (m.vorname + ' ' + m.nachname).trim(); });
     r.leiterIds = leiter.map(function (m) { return m.id; });
+    r.leiterPlz = leiter.map(function (m) { return profil_(m).wohnPlz || ''; });
     // Helfer (nur Mitglieder – Regionalleiter zeigt die eigene Ansicht) für die Helfer-Karte; IDs, damit Mehrfach-Regionen nicht doppelt zählen
     var helfer = drin.filter(function (m) { return m.rolle === 'mitglied'; });
     r.helferIds = helfer.map(function (m) { return m.id; });
     r.bereitIds = helfer.filter(function (m) { return String(m.verfuegbar) !== 'false'; }).map(function (m) { return m.id; });
     r.helferListe = helfer.map(function (m) {
-      return { id: m.id, name: (m.vorname + ' ' + m.nachname).trim(), bereit: String(m.verfuegbar) !== 'false', leiter: m.rolle === 'regionalleiter' };
+      return { id: m.id, name: (m.vorname + ' ' + m.nachname).trim(), bereit: String(m.verfuegbar) !== 'false', leiter: m.rolle === 'regionalleiter', plz: profil_(m).wohnPlz || '' };
     }).sort(function (x, y) { return x.name.localeCompare(y.name, 'de'); });
     return r;
   }).sort(function (a, b) { return a.name.localeCompare(b.name, 'de'); });
