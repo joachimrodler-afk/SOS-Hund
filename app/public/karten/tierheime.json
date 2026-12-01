@@ -1,6 +1,6 @@
 {
  "stand": "2026-12",
- "quelle": "ortsdienst.de, Städte-Websites (ohne Gewähr)",
+ "quelle": "ortsdienst.de, Tierschutzbund, Vereins- und Städte-Websites, Branchenbücher (ohne Gewähr)",
  "bereiche": [
   "80",
   "81",
@@ -165,6 +165,16 @@
    "lon": 12.6511
   },
   {
+   "id": "v-85053-tierheim-ingolstadt",
+   "name": "Tierheim Ingolstadt",
+   "strasse": "Alfred-Brehm-Str. 12",
+   "plz": "85053",
+   "ort": "Ingolstadt",
+   "telefon": "0841 64262",
+   "lat": 48.7506,
+   "lon": 11.4579
+  },
+  {
    "id": "v-85221-tierheim-dachau",
    "name": "Tierheim Dachau",
    "strasse": "Roßwachtstr. 33",
@@ -173,6 +183,36 @@
    "telefon": "08131 53610",
    "lat": 48.2579,
    "lon": 11.453
+  },
+  {
+   "id": "v-85375-tierheim-landkreis-freising",
+   "name": "Tierheim Landkreis Freising",
+   "strasse": "Am Tierheim 1",
+   "plz": "85375",
+   "ort": "Neufahrn-Mintraching",
+   "telefon": "08165 9993760",
+   "lat": 48.3215,
+   "lon": 11.6711
+  },
+  {
+   "id": "v-85461-tierheim-erding-franz-von-assisi",
+   "name": "Tierheim Erding (Franz von Assisi)",
+   "strasse": "Am Jagdhaus 3",
+   "plz": "85461",
+   "ort": "Bockhorn",
+   "telefon": "08122 9597500",
+   "lat": 48.3143,
+   "lon": 11.9871
+  },
+  {
+   "id": "v-85560-tierheim-ebersberg-fundtierauffangstation",
+   "name": "Tierheim Ebersberg (Fundtierauffangstation)",
+   "strasse": "Gewerbepark Nord-Ost 11",
+   "plz": "85560",
+   "ort": "Ebersberg",
+   "telefon": "08092 2470646",
+   "lat": 48.0819,
+   "lon": 11.988
   },
   {
    "id": "v-86152-tierheim-augsburg",
@@ -295,6 +335,16 @@
    "lon": 10.7134
   },
   {
+   "id": "v-88046-tierheim-friedrichshafen",
+   "name": "Tierheim Friedrichshafen",
+   "strasse": "Messestraße 224",
+   "plz": "88046",
+   "ort": "Friedrichshafen",
+   "telefon": "07541 6311",
+   "lat": 47.6423,
+   "lon": 9.4973
+  },
+  {
    "id": "v-88131-tierheim-lindau",
    "name": "Tierheim Lindau",
    "strasse": "Fraunhoferstr. 40",
@@ -303,6 +353,36 @@
    "telefon": "08382 72365",
    "lat": 47.5627,
    "lon": 9.6766
+  },
+  {
+   "id": "v-88276-tierheim-berg-ravensburg-weingarten",
+   "name": "Tierheim Berg (Ravensburg-Weingarten)",
+   "strasse": "Kernen 2",
+   "plz": "88276",
+   "ort": "Berg",
+   "telefon": "0751 41778",
+   "lat": 47.8103,
+   "lon": 9.6009
+  },
+  {
+   "id": "v-88400-tierheim-biberach",
+   "name": "Tierheim Biberach",
+   "strasse": "Hubertusweg 10",
+   "plz": "88400",
+   "ort": "Biberach an der Riß",
+   "telefon": "07351 506700",
+   "lat": 48.0897,
+   "lon": 9.8079
+  },
+  {
+   "id": "v-89081-tierheim-ulm",
+   "name": "Tierheim Ulm",
+   "strasse": "Örlinger-Tal-Weg 40",
+   "plz": "89081",
+   "ort": "Ulm",
+   "telefon": "0731 97923150",
+   "lat": 48.4366,
+   "lon": 9.981
   },
   {
    "id": "v-89312-tierheim-gunzburg",
@@ -355,6 +435,16 @@
    "lon": 10.994
   },
   {
+   "id": "v-91054-tierheim-erlangen",
+   "name": "Tierheim Erlangen",
+   "strasse": "Bayreuther Str. 70",
+   "plz": "91054",
+   "ort": "Erlangen",
+   "telefon": "09131 207788",
+   "lat": 49.6024,
+   "lon": 11.0069
+  },
+  {
    "id": "v-91154-tierheim-roth",
    "name": "Tierheim Roth",
    "strasse": "Norisstr. 20",
@@ -383,6 +473,16 @@
    "telefon": "09841 2830",
    "lat": 49.5199,
    "lon": 10.4006
+  },
+  {
+   "id": "v-91522-tierheim-ansbach",
+   "name": "Tierheim Ansbach",
+   "strasse": "Haldenweg 8",
+   "plz": "91522",
+   "ort": "Ansbach",
+   "telefon": "0981 62170",
+   "lat": 49.2999,
+   "lon": 10.5596
   },
   {
    "id": "v-91710-tierheim-gunzenhausen",
@@ -425,6 +525,16 @@
    "lon": 12.0763
   },
   {
+   "id": "v-93059-tierheim-regensburg",
+   "name": "Tierheim Regensburg",
+   "strasse": "Pettendorfer Str. 10",
+   "plz": "93059",
+   "ort": "Regensburg",
+   "telefon": "0941 85271",
+   "lat": 49.0288,
+   "lon": 12.106
+  },
+  {
    "id": "v-93413-tierheim-cham",
    "name": "Tierheim Cham",
    "strasse": "Am Sandhölzl 27",
@@ -433,6 +543,16 @@
    "telefon": "09971 32155",
    "lat": 49.2082,
    "lon": 12.6742
+  },
+  {
+   "id": "v-94036-tierheim-passau",
+   "name": "Tierheim Passau",
+   "strasse": "Kelberger Weg 13a",
+   "plz": "94036",
+   "ort": "Passau",
+   "telefon": "0160 6375661",
+   "lat": 48.5791,
+   "lon": 13.3833
   },
   {
    "id": "v-94209-tierheim-regen-pometsauer-muhle",
@@ -505,6 +625,16 @@
    "lon": 11.7682
   },
   {
+   "id": "v-95447-tierheim-bayreuth",
+   "name": "Tierheim Bayreuth",
+   "strasse": "Jakobstr. 120",
+   "plz": "95447",
+   "ort": "Bayreuth",
+   "telefon": "0921 62634",
+   "lat": 49.9205,
+   "lon": 11.5618
+  },
+  {
    "id": "v-95632-tierheim-breitenbrunn",
    "name": "Tierheim Breitenbrunn",
    "strasse": "Am Luxbach 40 A",
@@ -553,6 +683,16 @@
    "telefon": "09561 30330",
    "lat": 50.2557,
    "lon": 10.9551
+  },
+  {
+   "id": "v-97074-tierheim-wurzburg",
+   "name": "Tierheim Würzburg",
+   "strasse": "Elferweg 30",
+   "plz": "97074",
+   "ort": "Würzburg",
+   "telefon": "0931 84324",
+   "lat": 49.7801,
+   "lon": 9.9647
   },
   {
    "id": "v-97318-tierheim-kitzingen",
@@ -605,6 +745,16 @@
    "lon": 9.8421
   },
   {
+   "id": "v-98527-tierauffangstation-suhl-am-tierpark",
+   "name": "Tierauffangstation Suhl (am Tierpark)",
+   "strasse": "Carl-Fiedler-Str. 58",
+   "plz": "98527",
+   "ort": "Suhl",
+   "telefon": "0162 7754935",
+   "lat": 50.5936,
+   "lon": 10.6973
+  },
+  {
    "id": "v-98574-tierheim-eichelbach",
    "name": "Tierheim Eichelbach",
    "strasse": "Eichelbach 30",
@@ -625,6 +775,36 @@
    "lon": 10.9066
   },
   {
+   "id": "v-99089-tierheim-erfurt-andreasried-katzen-kleintiere",
+   "name": "Tierheim Erfurt „Andreasried“ (Katzen, Kleintiere)",
+   "strasse": "Hinter der Rennbahn 14",
+   "plz": "99089",
+   "ort": "Erfurt",
+   "telefon": "0361 5644400",
+   "lat": 50.9977,
+   "lon": 11.0138
+  },
+  {
+   "id": "v-99095-tierheim-erfurt-am-lutherstein-hunde",
+   "name": "Tierheim Erfurt „Am Lutherstein“ (Hunde)",
+   "strasse": "Stotternheimer Chaussee 52",
+   "plz": "99095",
+   "ort": "Erfurt-Schwerborn",
+   "telefon": "0361 5644400",
+   "lat": 50.946,
+   "lon": 10.9755
+  },
+  {
+   "id": "v-99425-tierheim-weimar",
+   "name": "Tierheim Weimar",
+   "strasse": "Berkaer Str. 16",
+   "plz": "99425",
+   "ort": "Weimar",
+   "telefon": "03643 850705",
+   "lat": 50.9726,
+   "lon": 11.3558
+  },
+  {
    "id": "v-99610-tierheim-sommerda",
    "name": "Tierheim Sömmerda",
    "strasse": "An der Weißenburg 7",
@@ -643,6 +823,16 @@
    "telefon": "03632 759720",
    "lat": 51.3658,
    "lon": 10.8994
+  },
+  {
+   "id": "v-99734-tierheim-nordhausen",
+   "name": "Tierheim Nordhausen",
+   "strasse": "An der Alten Schäferei 1",
+   "plz": "99734",
+   "ort": "Nordhausen",
+   "telefon": "03631 900101",
+   "lat": 51.4991,
+   "lon": 10.8372
   },
   {
    "id": "v-99817-tierheim-eisenach",
