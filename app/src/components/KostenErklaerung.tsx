@@ -32,7 +32,7 @@ export function KostenErklaerung({ e }: { e: Partial<Einstellungen> }) {
         <p className="rounded-xl bg-himmel-50 p-3 font-semibold dark:bg-slate-800">
           (Stunden + Stauzeit) × {euro(k.stunde)} + gefahrene km × {euro(k.km)}{k.pauschale ? ` + ${euro(k.pauschale)}` : ''}
         </p>
-        <p>Die Summe aller Helfer ergibt den Rechnungsbetrag. Die Kilometer zählen vom Startort des Helfers zum Einsatzort, gegebenenfalls weiter zum Tierheim, und zurück.</p>
+        <p>Die Summe aller Helfer ergibt den Rechnungsbetrag. Die Kilometer zählen vom Startort des Helfers zum Einsatzort, gegebenenfalls weiter zum Tierheim oder zur Pflegestelle, und zurück.</p>
       </section>
 
       <section className="space-y-2">

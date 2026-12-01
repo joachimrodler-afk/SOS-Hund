@@ -14,11 +14,11 @@ function Inhalt() {
       <div className="karte divide-y divide-himmel-100 overflow-hidden dark:divide-slate-700">
         <Zeile zu="/anfragen" icon="liste" titel="Meldungen prüfen" text="Öffentliche Meldungen freigeben oder verwerfen" rechts={zahl(daten?.ungeprueft)} />
         <Zeile zu="/verwaltung/zugaenge" icon="einladung" titel="Einladungen & Registrierungen" text="Einladen, freigeben, PIN verschicken" rechts={zahl(daten?.registrierungen)} />
-        <Zeile zu="/verwaltung/mitglieder" icon="personen" titel="Zugänge" text={admin ? 'Mitglieder, Regionalleiter, Behörden, Tierheime, Admins' : 'Mitglieder, Behörden und Tierheime deiner Regionen'} />
+        <Zeile zu="/verwaltung/mitglieder" icon="personen" titel="Zugänge" text={admin ? 'Mitglieder, Regionalleiter, Behörden, Tierheime, Pflegestellen, Admins' : 'Mitglieder, Behörden, Tierheime und Pflegestellen deiner Regionen'} />
         <Zeile zu="/verwaltung/tierheime" icon="pfote" titel="Aufnahmefähige Tierheime & Pflegestellen" text="Freie Plätze, Tierheime und Pflegestellen einladen" />
         <Zeile zu="/verwaltung/regionen" icon="karte" titel="Regionen" text={admin ? 'PLZ-Bereiche und Nachbarregionen' : 'Übersicht'} />
         {admin && <Zeile zu="/nachrichten" icon="sprechblase" titel="Nachrichten" text="Von Regionalleitern lesen und beantworten" rechts={zahl(daten?.nachrichten)} />}
-        <Zeile zu="/verwaltung/karte" icon="karte" titel={admin ? 'Deutschlandkarte' : 'Karte meiner Region'} text={admin ? 'Regionalleiter und Helfer, vergebene Gebiete und Lücken' : 'Regionalleiter, Helfer und Tierheime deiner Region'} />
+        <Zeile zu="/verwaltung/karte" icon="karte" titel={admin ? 'Deutschlandkarte' : 'Karte meiner Region'} text={admin ? 'Regionalleiter, Helfer, Tierheime, Pflegestellen, Lücken' : 'Regionalleiter, Helfer, Tierheime und Pflegestellen deiner Region'} />
         <Zeile zu="/verwaltung/mitteilung" icon="glocke" titel="Mitteilung senden" text={admin ? 'Push an alle oder einzelne Regionen' : 'Push an deine Regionen'} />
         <Zeile zu="/export" icon="download" titel="Export" text="Anfragen als CSV oder PDF" />
         {admin && <Zeile zu="/verwaltung/einstellungen" icon="zahnrad" titel="Einstellungen" text="Texte, Eskalation, Datenschutz" />}
