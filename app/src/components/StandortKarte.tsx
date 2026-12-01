@@ -3,11 +3,12 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { api } from '../lib/api';
 import { vorZeit } from '../lib/helfer';
-import type { Adresse, AnfrageDetail } from '../lib/model';
+import type { Adresse, AnfrageDetail, KartenZiel } from '../lib/model';
 import { standortBeenden, standortTeilen, useStandortTeilen } from '../lib/standort';
 import { plzLage, plzLageLaden } from '../lib/verzeichnis';
 import { Icon } from './Icon';
-import { Hinweis, Schalter } from './ui';
+import { TelLink } from './Anfrage';
+import { Hinweis, Knopf, Schalter } from './ui';
 
 interface Standort { mitgliedId: string; name: string; lat: number; lon: number; genau: number; zeit: string; rolle: string; ich: boolean }
 
@@ -36,13 +37,19 @@ const ZIEL_FARBE = { tierheim: '#7c3aed', pflegestelle: '#db2777', gewaehlt: '#1
 const zielIcon = (farbe: string) => L.divIcon({ className: '', html: `<div style="width:28px;height:28px;border-radius:8px;background:${farbe};border:3px solid #fff;box-shadow:0 1px 4px #0006;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg></div>`, iconSize: [28, 28], iconAnchor: [14, 14] });
 
 /** Karte mit Einsatzort, den Live-Standorten des Teams und markierten Transportzielen (für Team, Regionalleitung und Admins) */
-export function StandortKarte({ a }: { a: AnfrageDetail }) {
+export function StandortKarte({ a, setA }: { a: AnfrageDetail; setA?: (a: AnfrageDetail) => void }) {
   const darfSehen = !!a.rechte.imTeam || a.rechte.leiten;
   const aktivFall = AKTIV.includes(a.status) && !a.anonymisiert;
   // Vorauswahl nur, solange noch kein Ziel feststeht
   const ziele = a.details.transport ? [] : (a.details.kartenZiele ?? []);
   const tr = a.details.transport;
   const [trLage, setTrLage] = useState<[number, number] | null>(null);
+  // Ziel aus der Vorauswahl direkt auf der Karte wählen (gleiche Rechte wie unter „Transportziel“)
+  const darfWaehlen = !!setA && a.rechte.bearbeiten && !a.anonymisiert;
+  const [auswahl, setAuswahl] = useState<KartenZiel | null>(null);
+  const [waehltGerade, setWaehltGerade] = useState(false);
+  const waehlenRef = useRef(setAuswahl);
+  waehlenRef.current = setAuswahl;
   const { aktiv: ichTeile, fehler: gpsFehler, auto } = useStandortTeilen(a.id);
   const [liste, setListe] = useState<Standort[]>([]);
   const [fehler, setFehler] = useState('');
@@ -107,8 +114,9 @@ export function StandortKarte({ a }: { a: AnfrageDetail }) {
     }
     for (const z of ziele) {
       punkte.push([z.lat, z.lon]);
-      L.marker([z.lat, z.lon], { icon: zielIcon(ZIEL_FARBE[z.art] ?? ZIEL_FARBE.tierheim) })
-        .bindTooltip(zielText(z, z.art === 'pflegestelle' ? 'Mögliche Pflegestelle' : 'Mögliches Tierheim'), { direction: 'top' }).addTo(g);
+      L.marker([z.lat, z.lon], { icon: zielIcon(ZIEL_FARBE[z.art] ?? ZIEL_FARBE.tierheim), keyboard: true, title: z.name })
+        .bindTooltip(zielText(z, z.art === 'pflegestelle' ? 'Mögliche Pflegestelle' : 'Mögliches Tierheim'), { direction: 'top' })
+        .on('click', () => waehlenRef.current(z)).addTo(g);
     }
     // Ausschnitt nur anpassen, wenn etwas dazukommt – sonst springt die Karte beim Verschieben zurück
     const zielSchluessel = (tr && trLage ? 'T:' + tr.name : '') + ziele.map((z) => z.schluessel).join('|');
@@ -120,6 +128,15 @@ export function StandortKarte({ a }: { a: AnfrageDetail }) {
   }, [liste, ad.lat, ad.lon, ziele, tr, trLage]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!darfSehen || !aktivFall) return null;
+
+  async function alsZielWaehlen(z: KartenZiel) {
+    setWaehltGerade(true); setFehler('');
+    try {
+      const v = z.schluessel.startsWith('v:') ? { id: z.schluessel.slice(2), name: z.name, strasse: z.strasse, plz: z.plz, ort: z.ort, telefon: z.telefon } : null;
+      setA?.(await api<AnfrageDetail>('transport_setzen', v ? { id: a.id, verzeichnis: v } : { id: a.id, tierheimId: z.schluessel }));
+      setAuswahl(null);
+    } catch (e) { setFehler((e as Error).message); } finally { setWaehltGerade(false); }
+  }
 
   async function schalten(an: boolean) {
     setLaedt(true); setFehler('');
@@ -139,6 +156,17 @@ export function StandortKarte({ a }: { a: AnfrageDetail }) {
       )}
       {(fehler || (ichTeile && gpsFehler)) && <Hinweis art="fehler">{fehler || gpsFehler}</Hinweis>}
       <div ref={el} className="h-72 w-full overflow-hidden rounded-2xl ring-1 ring-himmel-200 dark:ring-slate-700" role="region" aria-label="Karte mit Einsatzort und Standorten des Teams" />
+      {auswahl && ziele.some((z) => z.schluessel === auswahl.schluessel) && (
+        <div className="space-y-1 rounded-xl p-3 text-sm ring-2" style={{ ['--tw-ring-color' as string]: ZIEL_FARBE[auswahl.art] }}>
+          <p className="font-bold">{auswahl.name} <span className="font-normal text-slate-500">· {auswahl.art === 'pflegestelle' ? 'mögliche Pflegestelle' : 'mögliches Tierheim'}</span></p>
+          {(auswahl.strasse || auswahl.ort) && <p>{[auswahl.strasse, `${auswahl.plz} ${auswahl.ort}`.trim()].filter(Boolean).join(', ')}</p>}
+          {auswahl.telefon && <p><TelLink nummer={auswahl.telefon} /></p>}
+          <div className="flex gap-2 pt-1">
+            {darfWaehlen && <Knopf className="flex-1" laedt={waehltGerade} onClick={() => void alsZielWaehlen(auswahl)}>Als Transportziel wählen</Knopf>}
+            <Knopf art="leise" onClick={() => setAuswahl(null)}>Schließen</Knopf>
+          </div>
+        </div>
+      )}
       {tr && (tr.strasse || tr.ort) ? (
         <>
           <a href={zielRouteLink(tr)} target="_blank" rel="noopener noreferrer" className="nicht-drucken flex min-h-12 items-center justify-center gap-2 rounded-xl bg-green-700 px-3 text-center font-semibold text-white">
@@ -168,11 +196,11 @@ export function StandortKarte({ a }: { a: AnfrageDetail }) {
         {ziele.map((z) => (
           <li key={z.schluessel} className="flex flex-wrap items-center gap-2">
             <span className="inline-block h-3 w-3 rounded" style={{ background: ZIEL_FARBE[z.art] ?? ZIEL_FARBE.tierheim }} aria-hidden="true" />
-            <b>{z.name}</b><span className="text-slate-500">{z.art === 'pflegestelle' ? 'mögliche Pflegestelle' : 'mögliches Tierheim'}</span>
+            <button type="button" className="font-bold underline decoration-dotted underline-offset-2" onClick={() => setAuswahl(z)}>{z.name}</button><span className="text-slate-500">{z.art === 'pflegestelle' ? 'mögliche Pflegestelle' : 'mögliches Tierheim'}</span>
           </li>
         ))}
       </ul>
-      <p className="text-xs text-slate-500">Aktualisiert alle 20 Sekunden. Steht ein Standort lange still, hat die Person die App vermutlich geschlossen. Tierheime und Pflegestellen per Häkchen unter „Transportziel“ einblenden (Lage genähert).</p>
+      <p className="text-xs text-slate-500">Aktualisiert alle 20 Sekunden. Steht ein Standort lange still, hat die Person die App vermutlich geschlossen. Tierheime und Pflegestellen per Häkchen unter „Transportziel“ einblenden (Lage genähert) und zum Wählen auf das Haus-Symbol tippen.</p>
     </section>
   );
 }

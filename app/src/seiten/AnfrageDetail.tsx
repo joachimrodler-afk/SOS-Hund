@@ -236,7 +236,7 @@ function Inhalt({ id }: { id: string }) {
       <KostenAngabeKarte a={a} setA={setDaten} />
       <KostenAbschnitt a={a} setA={setDaten} />
 
-      <StandortKarte a={a} />
+      <StandortKarte a={a} setA={setDaten} />
 
       {s.rolle !== 'behoerde' && !istAufnahme(s.rolle) && a.team.length === 0 && a.status !== 'ungeprueft' && a.status !== 'angebot' && <AmpelAnzeige e={a.details.einsatz} />}
       {s.rolle !== 'behoerde' && a.team.length > 0 && <EinsatzPlanung a={a} setA={setDaten} />}

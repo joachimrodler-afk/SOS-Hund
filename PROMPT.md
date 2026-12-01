@@ -187,6 +187,8 @@ dürfen, jeder Abruf ins Zugriffsprotokoll, bei der Anonymisierung in den Papier
   Verzeichnis bzw. PLZ-Mittelpunkt). Sobald ein Ziel gewählt ist, verschwindet die Vorauswahl; die Karte
   zeigt nur noch das gewählte Ziel, der Knopf wird zu **„Route zum Tierheim / zur Pflegestelle starten“**,
   darunter „Route zum Einsatzort“.
+- **Ziel auf der Karte wählen:** Tippen auf ein Haus-Symbol der Vorauswahl (oder auf den Namen darunter)
+  zeigt Name, Anschrift, Telefon und den Knopf **„Als Transportziel wählen“** (wie „Wählen“ in der Liste).
 
 ## Kosten und Abrechnung
 - Einsätze sind kostenpflichtig, die Rechnung geht an den Melder (Auftraggeber). Sätze in den
