@@ -171,6 +171,8 @@ dürfen, jeder Abruf ins Zugriffsprotokoll, bei der Anonymisierung in den Papier
   bekommt einen Push.
   Darunter zusätzlich Tierheime aus dem Verzeichnis (ohne App-Zugang), nach Luftlinie zum Einsatzort
   sortiert; diese werden mit Name, Anschrift und Telefon übernommen, ohne Push (vorher anrufen).
+  Lange Listen stückweise: Tierheime und Pflegestellen je 20, Verzeichnis zuerst 5, dann Knopf
+  „Nächste 20 (… weitere)“ und „Zuklappen“.
 
 ## Live-Standorte („Wer ist wo?“)
 - Im Fall der Schalter **„Standort teilen“**; in Mein Konto kann man den Standort bei Einsätzen dauerhaft

@@ -162,6 +162,20 @@ export function TierheimAngaben({ gespeichert }: { gespeichert?: (t: Tierheim) =
   );
 }
 
+const SCHRITT = 20;
+
+/** Lange Listen stückweise zeigen: „Nächste 20 zeigen“ und „Zuklappen“ */
+function useStueckweise<T>(liste: T[], start = SCHRITT) {
+  const [n, setN] = useState(start);
+  const knoepfe = liste.length > start ? (
+    <div className="flex gap-2">
+      {n < liste.length && <Knopf art="leise" className="flex-1" onClick={() => setN(n + SCHRITT)}>Nächste {Math.min(SCHRITT, liste.length - n)} ({liste.length - n} weitere)</Knopf>}
+      {n > start && <Knopf art="leise" className="flex-1" onClick={() => setN(start)}>Zuklappen</Knopf>}
+    </div>
+  ) : null;
+  return { zeigen: liste.slice(0, n), knoepfe };
+}
+
 /** Transportziel im Fall: Tierheim aus Region und Nachbarregionen wählen */
 export function TransportZiel({ a, setA }: { a: AnfrageDetail; setA: (a: AnfrageDetail) => void }) {
   const tr = a.details.transport;
@@ -207,14 +221,19 @@ function TierheimAuswahl({ a, aktuell, laedt, waehlen, abbrechen }: { a: Anfrage
   const liste = useLaden(() => api<Tierheim[]>('tierheime_liste', { anfrageId }), [anfrageId]);
   const heime = (liste.daten ?? []).filter((t) => t.art !== 'pflegestelle');
   const pflege = (liste.daten ?? []).filter((t) => t.art === 'pflegestelle');
-  const zeilen = (l: Tierheim[]) => (
-    <ul className="divide-y divide-himmel-100 rounded-xl bg-white dark:divide-slate-700 dark:bg-slate-900">
-      {l.map((t) => (
-        <li key={t.id}>
-          <TierheimZeile t={t} rechts={<Knopf className="min-h-10 px-3 text-sm" disabled={t.id === aktuell} laedt={laedt === t.id} onClick={() => waehlen(t.id)}>{t.id === aktuell ? 'gewählt' : 'Wählen'}</Knopf>} />
-        </li>
-      ))}
-    </ul>
+  const h = useStueckweise(heime);
+  const p = useStueckweise(pflege);
+  const zeilen = (l: Tierheim[], knoepfe: React.ReactNode) => (
+    <>
+      <ul className="divide-y divide-himmel-100 rounded-xl bg-white dark:divide-slate-700 dark:bg-slate-900">
+        {l.map((t) => (
+          <li key={t.id}>
+            <TierheimZeile t={t} rechts={<Knopf className="min-h-10 px-3 text-sm" disabled={t.id === aktuell} laedt={laedt === t.id} onClick={() => waehlen(t.id)}>{t.id === aktuell ? 'gewählt' : 'Wählen'}</Knopf>} />
+          </li>
+        ))}
+      </ul>
+      {knoepfe}
+    </>
   );
   return (
     <div className="space-y-2 rounded-xl bg-himmel-50 p-2 dark:bg-slate-800">
@@ -222,9 +241,9 @@ function TierheimAuswahl({ a, aktuell, laedt, waehlen, abbrechen }: { a: Anfrage
       {liste.laedt && !liste.daten ? <Laden /> : liste.fehler ? <Fehler fehler={liste.fehler} nochmal={liste.neu} /> : (
         <>
           <p className="px-1 pt-1 text-sm font-semibold">Tierheime mit App-Zugang</p>
-          {heime.length ? zeilen(heime) : <p className="p-2 text-sm">In dieser Gegend hat noch kein Tierheim einen App-Zugang. Die Regionalleitung kann Tierheime einladen – unten stehen Tierheime aus dem Verzeichnis.</p>}
+          {heime.length ? zeilen(h.zeigen, h.knoepfe) : <p className="p-2 text-sm">In dieser Gegend hat noch kein Tierheim einen App-Zugang. Die Regionalleitung kann Tierheime einladen – unten stehen Tierheime aus dem Verzeichnis.</p>}
           <p className="px-1 pt-1 text-sm font-semibold">Notfall-Pflegestellen</p>
-          {pflege.length ? zeilen(pflege) : <p className="p-2 text-sm">In dieser Gegend ist noch keine Pflegestelle eingetragen.</p>}
+          {pflege.length ? zeilen(p.zeigen, p.knoepfe) : <p className="p-2 text-sm">In dieser Gegend ist noch keine Pflegestelle eingetragen.</p>}
         </>
       )}
       <VerzeichnisAuswahl a={a} konten={heime} aktuell={aktuell} laedt={laedt} waehlen={(t) => waehlen('', t)} />
@@ -236,7 +255,6 @@ function TierheimAuswahl({ a, aktuell, laedt, waehlen, abbrechen }: { a: Anfrage
 /** Weitere Tierheime aus dem Verzeichnis (ohne App-Zugang), nach Entfernung zum Einsatzort */
 function VerzeichnisAuswahl({ a, konten, aktuell, laedt, waehlen }: { a: AnfrageDetail; konten: Tierheim[]; aktuell?: string; laedt: string; waehlen: (t: VerzeichnisTierheim) => void }) {
   const v = useLaden(verzeichnisLaden);
-  const [alle, setAlle] = useState(false);
   const plz = String(a.details.adresse?.plz ?? '');
   const sortiert = useMemo(() => {
     // registrierte Tierheime stehen oben in der eigenen Liste, ihr Verzeichnis-Eintrag entfällt
@@ -249,15 +267,15 @@ function VerzeichnisAuswahl({ a, konten, aktuell, laedt, waehlen }: { a: Anfrage
     return l.map((t) => ({ t, km: null as number | null })).sort((x, y) =>
       Math.abs(Number(x.t.plz.slice(0, 2)) - n) - Math.abs(Number(y.t.plz.slice(0, 2)) - n) || x.t.plz.localeCompare(y.t.plz));
   }, [v.daten, a.lat, a.lon, plz, konten]);
+  const st = useStueckweise(sortiert, 5);
   if (v.fehler) return null;
   if (!v.daten) return <Laden />;
-  const zeigen = alle ? sortiert : sortiert.slice(0, 5);
   return (
     <div className="space-y-2">
       <p className="px-1 pt-1 text-sm font-semibold">Weitere Tierheime (Verzeichnis, ohne App-Zugang)</p>
       <p className="px-1 text-xs text-slate-500">Öffentliches Verzeichnis, ohne Gewähr. Sortiert nach Luftlinie zum Einsatzort (genähert). Unbedingt vorher anrufen.</p>
       <ul className="divide-y divide-himmel-100 rounded-xl bg-white dark:divide-slate-700 dark:bg-slate-900">
-        {zeigen.map(({ t, km }) => (
+        {st.zeigen.map(({ t, km }) => (
           <li key={t.id} className="flex items-start gap-3 p-3 text-sm">
             <div className="flex-1">
               <p className="font-semibold">{t.name}{km != null && <span className="font-normal text-slate-500"> · ca. {Math.round(km)} km</span>}</p>
@@ -268,7 +286,7 @@ function VerzeichnisAuswahl({ a, konten, aktuell, laedt, waehlen }: { a: Anfrage
           </li>
         ))}
       </ul>
-      {sortiert.length > 5 && <Knopf art="leise" className="w-full" onClick={() => setAlle(!alle)}>{alle ? 'Weniger zeigen' : `Alle ${sortiert.length} zeigen`}</Knopf>}
+      {st.knoepfe}
     </div>
   );
 }
