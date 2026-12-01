@@ -17,7 +17,7 @@ import { sicherSchreiben } from './api';
 import code from '../../../apps-script/Code.gs?raw';
 import { backendLaden, gasDienste, neueTabelle, sha256 } from './gasMock.js';
 
-const KEY = 'sos.demo.v18';
+const KEY = 'sos.demo.v19';
 const KEY_DATEIEN = 'sos.demo.dateien';
 
 export const DEMO_ZUGAENGE = [
@@ -137,7 +137,7 @@ function beispieldaten() {
     intern.aktualisiereZeile_('Mitglieder', 'id', id, (r: Record<string, unknown>) => { r.profil = JSON.stringify({ ...profil, aktualisiert: new Date(Date.now() - 2 * 3600e3).toISOString() }); return r; });
     return id;
   };
-  const riem = tierheim('Tina', 'Tierheim', [muc, fs], '666666', 'Tierheim München-Riem', '089 921000-0', { strasse: 'Riemer Straße 270', plz: '81829', ort: 'München', plaetze: 3, plaetzeGesamt: 40, hinweis: 'Aufnahme rund um die Uhr, bitte vorher anrufen' });
+  const riem = tierheim('Tina', 'Tierheim', [muc, fs], '666666', 'Tierheim München-Riem', '089 921000-0', { strasse: 'Brukenthalstraße 6', plz: '81829', ort: 'München', plaetze: 3, plaetzeGesamt: 40, hinweis: 'Aufnahme rund um die Uhr, bitte vorher anrufen' });
   tierheim('Frank', 'Freisinger', [fs], '677777', 'Tierheim Freising', '08161 63666', { strasse: 'Erdinger Straße 89', plz: '85356', ort: 'Freising', plaetze: 0, plaetzeGesamt: 18, hinweis: 'Quarantänebox vorhanden' });
   tierheim('Erna', 'Erding', [muc], '688888', 'Tierschutzhof Erding', '08122 99999', { strasse: 'Am Hof 3', plz: '85435', ort: 'Erding', plaetze: 1, plaetzeGesamt: 8, hinweis: 'nur kleine und mittlere Hunde' });
 

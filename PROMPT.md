@@ -230,7 +230,11 @@ dürfen, jeder Abruf ins Zugriffsprotokoll, bei der Anonymisierung in den Papier
   `karten/tierheime.json` mit Name, Straße, PLZ, Ort, Telefon, Quelle und Stand, Lage genähert über den
   PLZ-Mittelpunkt). Punkte auf der Karte, Bereiche mit Tierheim eingefärbt, Zahl je Bereich; Bereich
   oder Punkt antippen zeigt Adresse und Telefon. Oben zwei Zahlen: Tierheime im Verzeichnis und
-  Tierheime mit App-Zugang (registriert). Darunter Liste je 2-stelligem PLZ-Bereich. Zunächst
+  Tierheime mit App-Zugang (registriert)
+  und noch nicht registrierte. Registriert sich ein Tierheim aus dem Verzeichnis (gleiche PLZ und Straße,
+  Schreibweise „Str.“/„Straße“ egal), ersetzt sein Zugang automatisch den Verzeichnis-Eintrag: blauer Punkt,
+  Kennzeichen „App-Zugang“, und bei der Transportziel-Wahl erscheint es nur noch oben in der Liste mit
+  Push-Nachricht. Darunter Liste je 2-stelligem PLZ-Bereich. Zunächst
   erfasst: ganz Deutschland (Quellen: Verzeichnis des Deutschen Tierschutzbunds, ortsdienst.de,
   Vereins- und Städte-Websites, ohne Gewähr).
 

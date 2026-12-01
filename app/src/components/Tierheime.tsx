@@ -5,7 +5,7 @@ import type { AnfrageDetail, Tierheim } from '../lib/model';
 import { TelLink } from './Anfrage';
 import { Icon } from './Icon';
 import { Feld, Fehler, Hinweis, Knopf, Laden, useLaden } from './ui';
-import { entfernungKm, verzeichnisLaden, type VerzeichnisTierheim } from '../lib/verzeichnis';
+import { entfernungKm, istRegistriert, verzeichnisLaden, type VerzeichnisTierheim } from '../lib/verzeichnis';
 
 export function PlaetzeMarke({ t }: { t: Tierheim }) {
   return (
@@ -180,19 +180,20 @@ function TierheimAuswahl({ a, aktuell, laedt, waehlen, abbrechen }: { a: Anfrage
           ))}
         </ul>
       )}
-      <VerzeichnisAuswahl a={a} aktuell={aktuell} laedt={laedt} waehlen={(t) => waehlen('', t)} />
+      <VerzeichnisAuswahl a={a} konten={liste.daten ?? []} aktuell={aktuell} laedt={laedt} waehlen={(t) => waehlen('', t)} />
       <Knopf art="leise" className="w-full" onClick={abbrechen}>Abbrechen</Knopf>
     </div>
   );
 }
 
 /** Weitere Tierheime aus dem Verzeichnis (ohne App-Zugang), nach Entfernung zum Einsatzort */
-function VerzeichnisAuswahl({ a, aktuell, laedt, waehlen }: { a: AnfrageDetail; aktuell?: string; laedt: string; waehlen: (t: VerzeichnisTierheim) => void }) {
+function VerzeichnisAuswahl({ a, konten, aktuell, laedt, waehlen }: { a: AnfrageDetail; konten: Tierheim[]; aktuell?: string; laedt: string; waehlen: (t: VerzeichnisTierheim) => void }) {
   const v = useLaden(verzeichnisLaden);
   const [alle, setAlle] = useState(false);
   const plz = String(a.details.adresse?.plz ?? '');
   const sortiert = useMemo(() => {
-    const l = v.daten?.tierheime ?? [];
+    // registrierte Tierheime stehen oben in der eigenen Liste, ihr Verzeichnis-Eintrag entfällt
+    const l = (v.daten?.tierheime ?? []).filter((t) => !istRegistriert(t, konten));
     if (a.lat != null && a.lon != null) {
       return l.map((t) => ({ t, km: entfernungKm(a.lat!, a.lon!, t.lat, t.lon) })).sort((x, y) => x.km - y.km);
     }
@@ -200,7 +201,7 @@ function VerzeichnisAuswahl({ a, aktuell, laedt, waehlen }: { a: AnfrageDetail; 
     const n = Number(plz.slice(0, 2)) || 0;
     return l.map((t) => ({ t, km: null as number | null })).sort((x, y) =>
       Math.abs(Number(x.t.plz.slice(0, 2)) - n) - Math.abs(Number(y.t.plz.slice(0, 2)) - n) || x.t.plz.localeCompare(y.t.plz));
-  }, [v.daten, a.lat, a.lon, plz]);
+  }, [v.daten, a.lat, a.lon, plz, konten]);
   if (v.fehler) return null;
   if (!v.daten) return <Laden />;
   const zeigen = alle ? sortiert : sortiert.slice(0, 5);

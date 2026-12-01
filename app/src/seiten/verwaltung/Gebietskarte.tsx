@@ -7,7 +7,7 @@ import { Fehler, Hinweis, Laden, Seite, useLaden } from '../../components/ui';
 import { api } from '../../lib/api';
 import type { Region, Tierheim } from '../../lib/model';
 import { zuordnen } from '../../lib/plz';
-import { istRegistriert, verzeichnisLaden, type VerzeichnisTierheim } from '../../lib/verzeichnis';
+import { istRegistriert, registriertesKonto, verzeichnisLaden, type VerzeichnisTierheim } from '../../lib/verzeichnis';
 
 interface Bereich {
   type: 'Feature';
@@ -51,10 +51,11 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const prozent = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 const FREI = '#94a3b8';
 const TIERHEIM = '#0d9488';
+const REGISTRIERT = '#1d4ed8';
 
 const adresse = (t: VerzeichnisTierheim) => [t.strasse, `${t.plz} ${t.ort}`].filter(Boolean).join(', ');
 const tierheimHtml = (t: VerzeichnisTierheim) =>
-  `<div style="padding:3px 0"><b>${esc(t.name)}</b><br>${esc(adresse(t))}${t.telefon ? `<br><a href="tel:${esc(t.telefon.replace(/\s/g, ''))}" style="color:#1d4ed8;text-decoration:underline">${esc(t.telefon)}</a>` : ''}</div>`;
+  `<div style="padding:3px 0"><b>${esc(t.name)}</b>${t.registriert ? ' <span style="color:#1d4ed8;font-size:12px">· App-Zugang</span>' : ''}<br>${esc(adresse(t))}${t.telefon ? `<br><a href="tel:${esc(t.telefon.replace(/\s/g, ''))}" style="color:#1d4ed8;text-decoration:underline">${esc(t.telefon)}</a>` : ''}</div>`;
 
 async function bereicheLaden(): Promise<Bereich[]> {
   const r = await fetch(`${import.meta.env.BASE_URL}karten/plz2.json`);
@@ -74,11 +75,17 @@ function Inhalt() {
   const verzeichnis = useLaden(verzeichnisLaden);
   const registriert = useLaden(() => api<Tierheim[]>('tierheime_liste'));
   const nachBereich = useMemo(() => {
+    const konten = registriert.daten ?? [];
     const m = new Map<string, VerzeichnisTierheim[]>();
-    for (const t of verzeichnis.daten?.tierheime ?? []) m.set(t.plz.slice(0, 2), [...(m.get(t.plz.slice(0, 2)) ?? []), t]);
+    for (const v of verzeichnis.daten?.tierheime ?? []) {
+      // registrierte Tierheime ersetzen ihren Verzeichnis-Eintrag
+      const k = registriertesKonto(v, konten);
+      const t: VerzeichnisTierheim = k ? { ...v, name: k.name || v.name, telefon: k.telefon || v.telefon, strasse: k.strasse || v.strasse, ort: k.ort || v.ort, registriert: true } : v;
+      m.set(t.plz.slice(0, 2), [...(m.get(t.plz.slice(0, 2)) ?? []), t]);
+    }
     for (const l of m.values()) l.sort((x, y) => x.plz.localeCompare(y.plz) || x.name.localeCompare(y.name, 'de'));
     return m;
-  }, [verzeichnis.daten]);
+  }, [verzeichnis.daten, registriert.daten]);
 
   const alle = useMemo(() => regionen.daten ?? [], [regionen.daten]);
   const name = (id: string) => (id ? alle.find((r) => r.id === id)?.name ?? '?' : 'nicht vergeben');
@@ -158,8 +165,8 @@ function Inhalt() {
           layer.bindTooltip(liste.length ? `${b}<br>${liste.length}` : b, { permanent: true, direction: 'center', className: 'plz-marke' });
         },
       }).addTo(karte);
-      const punkte = L.layerGroup(verzeichnis.daten.tierheime.map((t) =>
-        L.circleMarker([t.lat, t.lon], { radius: 7, color: '#ffffff', weight: 2, fillColor: TIERHEIM, fillOpacity: 1 })
+      const punkte = L.layerGroup([...nachBereich.values()].flat().map((t) =>
+        L.circleMarker([t.lat, t.lon], { radius: t.registriert ? 8 : 7, color: '#ffffff', weight: 2, fillColor: t.registriert ? REGISTRIERT : TIERHEIM, fillOpacity: 1 })
           .bindPopup(`<div style="min-width:200px">${tierheimHtml(t)}</div>`, { maxWidth: 300 }))).addTo(karte);
       // auf die erfassten Tierheime zoomen
       if (verzeichnis.daten.tierheime.length) karte.fitBounds(L.latLngBounds(verzeichnis.daten.tierheime.map((t) => [t.lat, t.lon] as [number, number])), { padding: [30, 30], maxZoom: 9 });
@@ -366,6 +373,7 @@ function TierheimListe({ bereiche, nachBereich, fehler, nochmal }: { bereiche: s
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
         <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3 rounded-full" style={{ background: TIERHEIM }} />Tierheim (Lage genähert)</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3 rounded-full" style={{ background: REGISTRIERT }} />mit App-Zugang</span>
         <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3 rounded" style={{ background: TIERHEIM, opacity: 0.5 }} />PLZ-Bereich mit Tierheim</span>
         <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3 rounded" style={{ background: FREI, opacity: 0.5 }} />ohne Eintrag / noch nicht erfasst</span>
       </div>
@@ -382,7 +390,7 @@ function TierheimListe({ bereiche, nachBereich, fehler, nochmal }: { bereiche: s
               <ul className="divide-y divide-himmel-100 border-t border-himmel-100 dark:divide-slate-700 dark:border-slate-700">
                 {liste.map((t) => (
                   <li key={t.id} className="px-4 py-2 text-sm">
-                    <p className="font-semibold">{t.name}</p>
+                    <p className="font-semibold">{t.name}{t.registriert && <span className="ml-1.5 rounded bg-himmel-100 px-1.5 py-0.5 text-xs font-medium text-himmel-800 dark:bg-slate-700 dark:text-himmel-200">App-Zugang</span>}</p>
                     <p className="text-slate-600 dark:text-slate-300">{adresse(t)}</p>
                     {t.telefon && <a href={`tel:${t.telefon.replace(/\s/g, '')}`} className="font-medium text-himmel-700 underline dark:text-himmel-300">{t.telefon}</a>}
                   </li>

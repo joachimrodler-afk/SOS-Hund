@@ -9,6 +9,8 @@ export interface VerzeichnisTierheim {
   /** genähert über den Mittelpunkt der Postleitzahl */
   lat: number;
   lon: number;
+  /** nur in der Anzeige: Tierheim hat sich inzwischen mit eigenem Zugang registriert */
+  registriert?: boolean;
 }
 
 export interface Verzeichnis {
@@ -43,8 +45,13 @@ export function strasseNorm(s: string): string {
 
 /** Gehört der Verzeichnis-Eintrag zu einem registrierten Tierheim (gleiche PLZ und Straße)? */
 export function istRegistriert(v: VerzeichnisTierheim, konten: { plz?: string; strasse?: string }[]): boolean {
+  return !!registriertesKonto(v, konten);
+}
+
+/** passender registrierter Zugang zu einem Verzeichnis-Eintrag */
+export function registriertesKonto<K extends { plz?: string; strasse?: string }>(v: VerzeichnisTierheim, konten: K[]): K | undefined {
   const s = strasseNorm(v.strasse);
-  return konten.some((k) => {
+  return konten.find((k) => {
     if (!k.plz || k.plz !== v.plz || !k.strasse) return false;
     const t = strasseNorm(k.strasse);
     return !!s && !!t && (s === t || s.startsWith(t) || t.startsWith(s));
