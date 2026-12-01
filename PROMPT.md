@@ -234,6 +234,9 @@ dürfen, jeder Abruf ins Zugriffsprotokoll, bei der Anonymisierung in den Papier
   Eignung (große Hunde, auffällige Hunde, sicherer Zwinger/Auslauf, keine anderen Tiere), Qualifikation, Hinweis.
   Startseite wie Tierheim (− / +), sieht nur Hunde, die zu ihr kommen. Kein Helfer, legt keine Anfragen an.
   Bei der Transportziel-Wahl eigener Abschnitt „Notfall-Pflegestellen“ unter den Tierheimen, mit Push.
+  Verwaltungsseite „Tierheime & Pflegestellen“: Knöpfe „Tierheim einladen“ und „Pflegestelle einladen“,
+  getrennte Listen Tierheime / Notfall-Pflegestellen mit Anzahl und freien Plätzen. Menütexte unter
+  Verwaltung nennen Pflegestellen (Zugänge, Karte), Kostenerklärung „zum Tierheim oder zur Pflegestelle“.
 - **Übernahmeprotokoll im Fall** (Team und Regionalleitung): wer übernimmt (Helfer/in, Pflegestelle, Tierheim),
   Telefon, Unterbringung, übergeben von, Zeitpunkt, Frist für die Endlösung (Pflicht, Schnellwahl 7/14/28 Tage,
   Vorschlag 14), Typ, Geschlecht, Alter, Chip, Allgemeinzustand, Verletzungen, Verhalten, Mitgegebenes, Bemerkung.
