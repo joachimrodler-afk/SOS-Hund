@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { api } from '../lib/api';
 import { Icon } from './Icon';
+import { KlappKarte } from './KlappKarte';
 import { Hinweis, Laden } from './ui';
 
 interface FotoDaten { id: string; mime?: string; data?: string; fehlt?: boolean }
@@ -33,8 +34,7 @@ export function AnfrageFotos({ id, anzahl }: { id: string; anzahl: number }) {
   const sichtbar = (fotos ?? []).filter((f) => !f.fehlt);
 
   return (
-    <section className="karte p-4">
-      <h3 className="mb-2 flex items-center gap-2 font-bold"><Icon name="kamera" className="h-5 w-5 text-sos-rot" /> Fotos ({anzahl})</h3>
+    <KlappKarte id="fotos" titel={`Fotos (${anzahl})`} icon="kamera">
       {fehler && <Hinweis art="fehler">{fehler}</Hinweis>}
       {!fotos && !fehler && <Laden text="Fotos laden …" />}
       {fotos && (
@@ -59,6 +59,6 @@ export function AnfrageFotos({ id, anzahl }: { id: string; anzahl: number }) {
         </div>,
         document.body,
       )}
-    </section>
+    </KlappKarte>
   );
 }

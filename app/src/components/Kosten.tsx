@@ -46,7 +46,10 @@ export function KostenAngabeKarte({ a, setA }: { a: AnfrageDetail; setA: (a: Anf
             <label className="text-xs"><span className="label">Stau (Min.)</span><input className="eingabe" inputMode="numeric" value={w.stauMin} onChange={(e) => setW({ ...w, stauMin: e.target.value })} placeholder="0" /></label>
           </div>
           {!zuZahl(w.stunden) && <p className="text-center text-sm font-semibold text-amber-700 dark:text-amber-300">Bitte zuerst die Stunden eintragen, z. B. 2,5.</p>}
-          <Knopf className="w-full" laedt={laedt === 'speichern'} disabled={!zuZahl(w.stunden)} onClick={speichern}>Speichern</Knopf>
+          <div className="flex gap-2">
+            <Knopf className="flex-1" laedt={laedt === 'speichern'} disabled={!zuZahl(w.stunden)} onClick={speichern}>Speichern</Knopf>
+            {vorhanden && <Knopf art="leise" onClick={() => setEdit(false)}>Abbrechen</Knopf>}
+          </div>
         </div>
       )}
     </section>

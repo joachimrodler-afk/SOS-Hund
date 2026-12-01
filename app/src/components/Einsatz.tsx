@@ -11,6 +11,7 @@ import { AusruestungAuswahl } from './Ausruestung';
 import { useSitzung } from '../lib/sitzung';
 import { TelLink } from './Anfrage';
 import { Icon } from './Icon';
+import { KlappKarte } from './KlappKarte';
 import { Hinweis, Knopf } from './ui';
 import { TransportZiel } from './Tierheime';
 import { UebernahmeProtokoll } from './Protokoll';
@@ -191,11 +192,20 @@ export function AmpelAnzeige({ e }: { e?: Einsatz }) {
   );
 }
 
-function Abschnitt({ titel, children, aktion }: { titel: string; children: React.ReactNode; aktion?: React.ReactNode }) {
+/** Abschnitt der Einsatzplanung – per Tipp auf die Überschrift auf- und zuklappbar */
+function Abschnitt({ titel, children, aktion, zu = false, kurz }: { titel: string; children: React.ReactNode; aktion?: React.ReactNode; zu?: boolean; kurz?: React.ReactNode }) {
+  const [offen, setOffen] = useState(!zu);
   return (
     <div className="space-y-2 border-t border-himmel-100 pt-3 first:border-0 first:pt-0 dark:border-slate-700">
-      <div className="flex items-center justify-between gap-2"><h4 className="font-semibold">{titel}</h4>{aktion}</div>
-      {children}
+      <div className="flex items-center justify-between gap-2">
+        <button type="button" className="flex min-h-9 flex-1 items-center gap-2 text-left" aria-expanded={offen} onClick={() => setOffen(!offen)}>
+          <Icon name="rechts" className={klassen('h-4 w-4 shrink-0 text-slate-500 transition-transform', offen && 'rotate-90')} />
+          <span className="font-semibold">{titel}</span>
+          {!offen && kurz && <span className="truncate text-sm text-slate-500">· {kurz}</span>}
+        </button>
+        {offen && aktion}
+      </div>
+      {offen && children}
     </div>
   );
 }
@@ -242,19 +252,16 @@ export function EinsatzPlanung({ a, setA }: { a: AnfrageDetail; setA: (a: Anfrag
   const pack = packliste(e);
 
   return (
-    <section className="karte space-y-4 p-4">
-      <h3 className="flex items-center gap-2 font-bold">
-        <Icon name="liste" className="h-5 w-5 text-sos-rot" /> Einsatzplanung
-        {ges && <span className={klassen('ml-auto rounded-full px-2 py-0.5 text-xs font-bold', AMPEL_KLASSE[ges])}>Gesamt: {AMPEL_NAME[ges]}</span>}
-      </h3>
+    <KlappKarte id="einsatz" titel="Einsatzplanung" icon="liste"
+      rechts={ges && <span className={klassen('shrink-0 rounded-full px-2 py-0.5 text-xs font-bold', AMPEL_KLASSE[ges])}>{AMPEL_NAME[ges]}</span>}>
       {fehler && <Hinweis art="fehler">{fehler}</Hinweis>}
 
-      <Abschnitt titel="Gefahrenbeurteilung (Ampel)">
+      <Abschnitt titel="Gefahrenbeurteilung (Ampel)" kurz={ges ? AMPEL_NAME[ges] : undefined}>
         {!a.rechte.leiten && <p className="text-xs text-slate-500">Eingeschätzt von der Regionalleitung – ändern kann sie nur die Regionalleitung.</p>}
         <AmpelFelder werte={alleAmpel()} darf={darf && !!a.rechte.leiten} laedt={arbeitet === 'ampel'} aendern={(neu) => speichern('ampel', { ampel: neu })} />
       </Abschnitt>
 
-      <Abschnitt titel="Rollen und Material" aktion={imTeam && darf && (
+      <Abschnitt titel="Rollen und Material" kurz={a.team.map((t) => t.einsatzRolle || '–').join(' · ')} aktion={imTeam && darf && (
         <Knopf art="leise" className="min-h-9 px-2 text-sm" onClick={() => setRolleOffen(true)}>{ich?.einsatzRolle ? 'Rolle ändern' : 'Rolle wählen'}</Knopf>
       )}>
         {a.team.length === 0 ? <p className="text-sm text-slate-500">Noch niemand im Einsatz-Team.</p> : (
@@ -286,7 +293,7 @@ export function EinsatzPlanung({ a, setA }: { a: AnfrageDetail; setA: (a: Anfrag
       </Abschnitt>
 
       {pack.length > 0 && (
-        <Abschnitt titel="Equipment im Einsatz (alle Helfer)">
+        <Abschnitt titel="Equipment im Einsatz (alle Helfer)" zu kurz={`${pack.length} Positionen`}>
           <table className="w-full text-sm">
             <thead><tr className="border-b border-himmel-200 text-left text-xs text-slate-500 dark:border-slate-600"><th className="py-1 font-semibold">Material</th><th className="py-1 text-right font-semibold">Anzahl</th><th className="py-1 pl-3 font-semibold">bringt mit</th></tr></thead>
             <tbody>
@@ -302,11 +309,11 @@ export function EinsatzPlanung({ a, setA }: { a: AnfrageDetail; setA: (a: Anfrag
         </Abschnitt>
       )}
 
-      <Abschnitt titel="Transportziel (Tierheim oder Pflegestelle)">
+      <Abschnitt titel="Transportziel (Tierheim oder Pflegestelle)" kurz={a.details.transport?.name ?? 'noch offen'}>
         <TransportZiel a={a} setA={setA} />
       </Abschnitt>
 
-      <Abschnitt titel="Übernahmeprotokoll">
+      <Abschnitt titel="Übernahmeprotokoll" kurz={a.details.protokoll ? 'angelegt' : 'noch keins'}>
         <UebernahmeProtokoll a={a} setA={setA} />
       </Abschnitt>
 
@@ -314,6 +321,6 @@ export function EinsatzPlanung({ a, setA }: { a: AnfrageDetail; setA: (a: Anfrag
         <RolleWahl titel="Deine Rolle im Einsatz" text="Welche Aufgabe übernimmst du?" belegt={belegteRollen(a)} vergeben={andereRollen(a, s.mitgliedId)} onAbbrechen={() => setRolleOffen(false)}
           onWahl={async (r) => { setRolleOffen(false); await speichern('rolle', { rolle: r }); }} />
       )}
-    </section>
+    </KlappKarte>
   );
 }

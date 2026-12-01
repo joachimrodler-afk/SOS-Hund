@@ -174,6 +174,15 @@ dürfen, jeder Abruf ins Zugriffsprotokoll, bei der Anonymisierung in den Papier
   Lange Listen stückweise: Tierheime und Pflegestellen je 20, Verzeichnis zuerst 5, dann Knopf
   „Nächste 20 (… weitere)“ und „Zuklappen“.
 
+## Anfrageseite übersichtlich
+- Alle Karten der Anfrageseite (Wer ist wo?, Einsatzplanung, Ort, Fotos, Hund, Auftraggeber, Verlauf) und die
+  Abschnitte der Einsatzplanung sind per Tipp auf die Überschrift auf- und zuklappbar; zugeklappt steht eine
+  Kurzinfo daneben. Der Zustand wird pro Gerät gemerkt. Alles, was aufgeht, lässt sich wieder schließen.
+- „Equipment im Einsatz“ startet zugeklappt; im laufenden Einsatz starten auch Auftraggeber und Verlauf
+  zugeklappt.
+- Unter der Kopfkarte eine Sprungleiste (Karte · Einsatz · Ort · Hund · Kontakt · Verlauf), die die Karte
+  öffnet und hinscrollt. Die Team-Liste steht nur noch unter „Rollen und Material“ (außer für Behörden).
+
 ## Live-Standorte („Wer ist wo?“)
 - Im Fall der Schalter **„Standort teilen“**; in Mein Konto kann man den Standort bei Einsätzen dauerhaft
   freigeben (wird dann bei jedem eigenen Fall automatisch geteilt, im Fall einzeln abschaltbar).

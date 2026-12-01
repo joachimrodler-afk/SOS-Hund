@@ -16,6 +16,7 @@ import { KostenAbschnitt, KostenAngabeKarte } from '../components/Kosten';
 import { routeLink, StandortKarte, standortKarteSichtbar } from '../components/StandortKarte';
 import { standortAbgleichen } from '../lib/standort';
 import { StatusLinkBox } from '../components/StatusLink';
+import { KlappKarte, klappKarteZeigen } from '../components/KlappKarte';
 import { euro, KATEGORIEN, kategorieRahmen } from '../lib/kosten';
 import type { Einstellungen, Kategorie } from '../lib/model';
 
@@ -96,6 +97,15 @@ function Inhalt({ id }: { id: string }) {
   const ichHelfe = a.helfer.some((x) => x.id === s.mitgliedId);
   const ichVerantwortlich = a.uebernommenVon === s.mitgliedId;
   const naechste = a.rechte.bearbeiten && s.rolle !== 'behoerde' ? NAECHSTER[a.status] ?? [] : [];
+  // im laufenden Einsatz zählen Karte und Planung – Auftraggeber und Verlauf starten zugeklappt
+  const laufend = ['uebernommen', 'vor_ort', 'gesichert'].includes(a.status);
+  const mitPlanung = s.rolle !== 'behoerde' && a.team.length > 0;
+  const adresseText = [ad.strasse, `${ad.plz ?? ''} ${ad.ort ?? ''}`.trim()].filter(Boolean).join(', ');
+  const sprung: [string, string][] = [
+    ...(standortKarteSichtbar(a) ? [['werIstWo', 'Karte'] as [string, string]] : []),
+    ...(mitPlanung ? [['einsatz', 'Einsatz'] as [string, string]] : []),
+    ['ort', 'Ort'], ['hund', 'Hund'], ['kontakte', 'Kontakt'], ['verlauf', 'Verlauf'],
+  ];
 
   return (
     <div className="space-y-4">
@@ -117,6 +127,13 @@ function Inhalt({ id }: { id: string }) {
           </p>
         )}
       </div>
+
+      <nav className="nicht-drucken flex gap-1" aria-label="Springen zu">
+        {sprung.map(([id, text]) => (
+          <button key={id} type="button" onClick={() => klappKarteZeigen(id)}
+            className="min-w-0 flex-1 truncate rounded-full bg-white px-1 py-1.5 text-[13px] font-semibold text-himmel-800 ring-1 ring-himmel-200 dark:bg-slate-800 dark:text-himmel-200 dark:ring-slate-600">{text}</button>
+        ))}
+      </nav>
 
       {meldung && <Hinweis art="ok">{meldung}</Hinweis>}
       {fehler2 && <Hinweis art="fehler">{fehler2}</Hinweis>}
@@ -239,13 +256,12 @@ function Inhalt({ id }: { id: string }) {
       <StandortKarte a={a} setA={setDaten} />
 
       {s.rolle !== 'behoerde' && !istAufnahme(s.rolle) && a.team.length === 0 && a.status !== 'ungeprueft' && a.status !== 'angebot' && <AmpelAnzeige e={a.details.einsatz} />}
-      {s.rolle !== 'behoerde' && a.team.length > 0 && <EinsatzPlanung a={a} setA={setDaten} />}
+      {mitPlanung && <EinsatzPlanung a={a} setA={setDaten} />}
 
 
 
       {/* Ort */}
-      <section className="karte p-4">
-        <h3 className="mb-2 flex items-center gap-2 font-bold"><Icon name="ort" className="h-5 w-5 text-sos-rot" /> Ort</h3>
+      <KlappKarte id="ort" titel="Ort" icon="ort" kurz={adresseText}>
         <dl>
           <Zeile label="Halter">{ad.halter}</Zeile>
           <Zeile label="Telefon Halter">{ad.halterTelefon && <TelLink nummer={ad.halterTelefon} />}</Zeile>
@@ -254,22 +270,21 @@ function Inhalt({ id }: { id: string }) {
           <Zeile label="Hinweis">{ad.hinweis}</Zeile>
         </dl>
         {!a.anonymisiert && (
-          <a href={routeLink(a)} target="_blank" rel="noopener noreferrer" className="nicht-drucken mt-2 flex min-h-12 items-center justify-center gap-2 rounded-xl bg-himmel-700 font-semibold text-white">
+          <a href={routeLink(a)} target="_blank" rel="noopener noreferrer" className="nicht-drucken flex min-h-12 items-center justify-center gap-2 rounded-xl bg-himmel-700 font-semibold text-white">
             <Icon name="route" className="h-5 w-5" /> Route starten
           </a>
         )}
         {ad.lat && ad.lon && !standortKarteSichtbar(a) && (
-          <div className="nicht-drucken mt-3">
+          <div className="nicht-drucken">
             <Suspense fallback={<Laden text="Karte lädt …" />}><Karte anfragen={[a]} hoehe="h-56" /></Suspense>
           </div>
         )}
-      </section>
+      </KlappKarte>
 
       <AnfrageFotos id={a.id} anzahl={a.fotos ?? 0} />
 
       {/* Hund & Vorfall */}
-      <section className="karte p-4">
-        <h3 className="mb-2 flex items-center gap-2 font-bold"><Icon name="pfote" className="h-5 w-5 text-sos-rot" /> Hund</h3>
+      <KlappKarte id="hund" titel="Hund" icon="pfote" kurz={[h.rasse, h.name].filter(Boolean).join(' · ')}>
         <dl>
           <Zeile label="Rasse / Typ">{h.rasse}</Zeile>
           <Zeile label="Name">{h.name}</Zeile>
@@ -285,15 +300,14 @@ function Inhalt({ id }: { id: string }) {
         </dl>
         {d.vorfall && (
           <>
-            <h4 className="mb-1 mt-3 font-semibold">Was ist passiert?</h4>
+            <h4 className="mb-1 font-semibold">Was ist passiert?</h4>
             <p className="whitespace-pre-line text-sm">{d.vorfall}</p>
           </>
         )}
-      </section>
+      </KlappKarte>
 
       {/* Kontakte */}
-      <section className="karte p-4">
-        <h3 className="mb-2 flex items-center gap-2 font-bold"><Icon name="telefon" className="h-5 w-5 text-sos-rot" /> Auftraggeber</h3>
+      <KlappKarte id="kontakte" titel="Auftraggeber" icon="telefon" zu={laufend} kurz={ag.organisation || ag.name}>
         <dl>
           <Zeile label="Name">{ag.name}</Zeile>
           <Zeile label="Organisation">{ag.organisation}</Zeile>
@@ -305,9 +319,9 @@ function Inhalt({ id }: { id: string }) {
           <Zeile label="Erreichbar">{ag.erreichbar}</Zeile>
           <Zeile label="Hundehalter">{ag.istHalter ? 'ja – der Auftraggeber ist selbst der Halter' : ''}</Zeile>
         </dl>
-        {a.team.length > 0 && (
+        {a.team.length > 0 && !mitPlanung && (
           <>
-            <h4 className="mb-1 mt-3 font-semibold">Team</h4>
+            <h4 className="mb-1 font-semibold">Team</h4>
             <ul className="space-y-1 text-sm">
               {a.team.map((t) => (
                 <li key={t.id} className="flex flex-wrap items-center gap-2"><RolleMarke rolle={t.einsatzRolle} klein /><b>{t.name}</b><span className="text-slate-500">({t.rolle})</span><TelLink nummer={t.telefon} /></li>
@@ -316,11 +330,10 @@ function Inhalt({ id }: { id: string }) {
           </>
         )}
         {a.rechte.bearbeiten && s.rolle !== 'behoerde' && !istAufnahme(s.rolle) && !a.anonymisiert && <LinkFuerAuftraggeber a={a} />}
-      </section>
+      </KlappKarte>
 
       {/* Verlauf */}
-      <section className="karte p-4">
-        <h3 className="mb-2 flex items-center gap-2 font-bold"><Icon name="uhr" className="h-5 w-5 text-sos-rot" /> Verlauf</h3>
+      <KlappKarte id="verlauf" titel="Verlauf" icon="uhr" zu={laufend} kurz={`${a.verlauf.length} Einträge`}>
         <ol className="relative space-y-3 border-l-2 border-himmel-200 pl-4 dark:border-slate-700">
           {a.verlauf.map((v, i) => (
             <li key={i} className="text-sm">
@@ -332,12 +345,12 @@ function Inhalt({ id }: { id: string }) {
           ))}
         </ol>
         {a.rechte.bearbeiten && !['abgeschlossen', 'abgebrochen', 'verworfen'].includes(a.status) && (
-          <form className="nicht-drucken mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); void aktion('notiz', 'anfrage_status', { notiz }); }}>
+          <form className="nicht-drucken flex gap-2" onSubmit={(e) => { e.preventDefault(); void aktion('notiz', 'anfrage_status', { notiz }); }}>
             <input className="eingabe" value={notiz} onChange={(e) => setNotiz(e.target.value)} placeholder="Notiz hinzufügen …" maxLength={500} />
             <Knopf type="submit" art="sekundaer" laedt={arbeitet === 'notiz'} disabled={!notiz.trim()} aria-label="Notiz speichern"><Icon name="plus" className="h-5 w-5" /></Knopf>
           </form>
         )}
-      </section>
+      </KlappKarte>
     </div>
   );
 }
@@ -346,7 +359,7 @@ export default function AnfrageDetail() {
   const { id = '' } = useParams();
   return (
     <Seite titel="Anfrage">
-      <NurAngemeldet><Inhalt id={id} /></NurAngemeldet>
+      <NurAngemeldet><Inhalt key={id} id={id} /></NurAngemeldet>
     </Seite>
   );
 }
@@ -422,6 +435,7 @@ function LinkFuerAuftraggeber({ a }: { a: Detail }) {
           <p className="text-sm text-slate-500">Mit diesem Link sieht der Auftraggeber Status, Verlauf und Rechnung – ohne Namen der Helfer und ohne Notizen. Zum Beispiel per SMS oder Messenger schicken.</p>
           {fehler && <Hinweis art="fehler">{fehler}</Hinweis>}
           {laedt ? <Laden /> : token && <StatusLinkBox token={token} nummer={a.nummer} fuerAuftraggeber />}
+          <Knopf art="leise" className="w-full" onClick={() => setOffen(false)}>Zuklappen</Knopf>
         </div>
       )}
     </div>

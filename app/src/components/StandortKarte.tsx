@@ -9,6 +9,7 @@ import { plzLage, plzLageLaden } from '../lib/verzeichnis';
 import { Icon } from './Icon';
 import { TelLink } from './Anfrage';
 import { Hinweis, Knopf, Schalter } from './ui';
+import { KlappKarte } from './KlappKarte';
 
 interface Standort { mitgliedId: string; name: string; lat: number; lon: number; genau: number; zeit: string; rolle: string; ich: boolean }
 
@@ -26,6 +27,12 @@ export function routeLink(a: AnfrageDetail) {
 /** Google-Maps-Navigation zum gewählten Tierheim bzw. zur Pflegestelle */
 export function zielRouteLink(t: { strasse?: string; plz?: string; ort?: string }) {
   return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent([t.strasse, `${t.plz ?? ''} ${t.ort ?? ''}`.trim()].filter(Boolean).join(', '))}`;
+}
+
+/** Ausschnitt auf alle Punkte – ohne Animation: Neuzeichnen während des Zooms bringt Leaflet sonst durcheinander */
+function ausschnitt(k: L.Map, punkte: L.LatLngExpression[]) {
+  if (!punkte.length) return;
+  if (punkte.length === 1) k.setView(punkte[0], 14, { animate: false }); else k.fitBounds(L.latLngBounds(punkte), { padding: [40, 40], maxZoom: 16, animate: false });
 }
 
 /** Wird die Karte „Wer ist wo?“ gezeigt? Dann entfällt die zweite Karte im Abschnitt „Ort“. */
@@ -60,6 +67,7 @@ export function StandortKarte({ a, setA }: { a: AnfrageDetail; setA?: (a: Anfrag
   const ebene = useRef<L.LayerGroup | null>(null);
   const gezeigt = useRef(-1); // Zahl der Personen beim letzten Zoomen
   const gezeigteZiele = useRef(''); // Transportziele beim letzten Zoomen
+  const letztePunkte = useRef<L.LatLngExpression[]>([]);
   const ad: Partial<Adresse> = a.details.adresse ?? {};
 
   // alle 20 Sekunden neu laden, solange der Fall offen ist
@@ -124,9 +132,9 @@ export function StandortKarte({ a, setA }: { a: AnfrageDetail; setA?: (a: Anfrag
     const zielSchluessel = (tr && trLage ? 'T:' + tr.name : '') + ziele.map((z) => z.schluessel).join('|');
     if (punkte.length && (liste.length > gezeigt.current || zielSchluessel !== gezeigteZiele.current)) {
       gezeigt.current = liste.length; gezeigteZiele.current = zielSchluessel;
-      // ohne Animation: Neuzeichnen während des Zooms bringt Leaflet sonst durcheinander
-      if (punkte.length === 1) k.setView(punkte[0], 14, { animate: false }); else k.fitBounds(L.latLngBounds(punkte), { padding: [40, 40], maxZoom: 16, animate: false });
+      ausschnitt(k, punkte);
     }
+    letztePunkte.current = punkte;
   }, [liste, ad.lat, ad.lon, ziele, tr, trLage]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!darfSehen || !aktivFall) return null;
@@ -178,10 +186,15 @@ export function StandortKarte({ a, setA }: { a: AnfrageDetail; setA?: (a: Anfrag
     );
   }
 
+  // nach dem Aufklappen kennt Leaflet die Größe erst jetzt
+  function aufgeklappt() {
+    window.setTimeout(() => { const k = karte.current; if (k) { k.invalidateSize(); ausschnitt(k, letztePunkte.current); } }, 30);
+  }
+
   const ohneRolle = a.team.filter((t) => !liste.some((p) => p.mitgliedId === t.id));
   return (
-    <section className="karte space-y-3 p-4">
-      <h3 className="flex items-center gap-2 font-bold"><Icon name="ort" className="h-5 w-5 text-sos-rot" /> Wer ist wo?</h3>
+    <KlappKarte id="werIstWo" titel="Wer ist wo?" icon="ort" behalten onAuf={aufgeklappt}
+      kurz={liste.length ? `${liste.length} ${liste.length === 1 ? 'Person' : 'Personen'} auf der Karte` : 'Karte'}>
       {a.rechte.imTeam && (
         <div className="-mx-4 border-y border-himmel-100 dark:border-slate-700">
           <Schalter an={ichTeile} onChange={(v) => { if (!laedt) void schalten(v); }} label={ichTeile ? 'Ich teile meinen Standort' : 'Meinen Standort teilen'}
@@ -214,7 +227,7 @@ export function StandortKarte({ a, setA }: { a: AnfrageDetail; setA?: (a: Anfrag
           </li>
         ))}
       </ul>
-      <p className="text-xs text-slate-500">Aktualisiert alle 20 Sekunden. Steht ein Standort lange still, hat die Person die App vermutlich geschlossen. Für die Route auf den Einsatzort oder ein Ziel in der Karte (oder hier in der Liste) tippen. Tierheime und Pflegestellen per Häkchen unter „Transportziel“ einblenden (Lage genähert).</p>
-    </section>
+      <p className="text-xs text-slate-500">Für die Route auf einen Punkt tippen. Standorte alle 20 s aktuell; Tierheime und Pflegestellen per Häkchen unter „Transportziel“.</p>
+    </KlappKarte>
   );
 }
