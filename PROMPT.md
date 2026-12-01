@@ -244,7 +244,10 @@ dürfen, jeder Abruf ins Zugriffsprotokoll, bei der Anonymisierung in den Papier
 - **Übernahmeprotokoll im Fall** (Team und Regionalleitung): wer übernimmt (Helfer/in, Pflegestelle, Tierheim),
   Telefon, Unterbringung, übergeben von, Zeitpunkt, Frist für die Endlösung (Pflicht, Schnellwahl 7/14/28 Tage,
   Vorschlag 14), Typ, Geschlecht, Alter, Chip, Allgemeinzustand, Verletzungen, Verhalten, Mitgegebenes, Bemerkung.
-  Vorschlag aus Transportziel und Hundedaten. Abgelaufene Frist rot. Druckseite `/anfragen/:id/protokoll`
+  Vorschlag aus Transportziel und Hundedaten. Reiter „Wer übernimmt“ füllt die Felder: Helfer/in → eigener
+  Name und Telefon (Adresse leer zum Ergänzen), Tierheim/Pflegestelle → Angaben des Transportziels dieser
+  Art, sonst leer mit Hinweis; Feldname passt sich an (Name / Name des Tierheims / Name der Pflegestelle).
+  Abgelaufene Frist rot. Druckseite `/anfragen/:id/protokoll`
   mit Unterschriftsfeldern (Drucken / als PDF speichern). Backend `protokoll_speichern`.
 - **Karte für Regionalleiter:** gleicher Menüpunkt unter Verwaltung („Karte meiner Region“). Zeigt nur die
   eigenen Regionen (grün, Deckkraft = Anteil der PLZ des Bereichs). Reiter Helfer: Zähler Regionalleiter,

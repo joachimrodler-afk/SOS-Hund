@@ -26,6 +26,19 @@ function vorschlag(a: AnfrageDetail, name: string): Protokoll {
   };
 }
 
+/** Angaben zum Übernehmer je Reiter: Helfer/in = eigener Name und Telefon, Pflegestelle/Tierheim = Transportziel dieser Art */
+function uebernehmerFuer(a: AnfrageDetail, art: Protokoll['uebernehmerArt'], mitgliedId: string, name: string): Partial<Protokoll> {
+  if (art === 'helfer') {
+    const ich = a.team.find((t) => t.id === mitgliedId);
+    return { uebernehmerArt: art, uebernehmer: ich?.name || name, uebernehmerTelefon: ich?.telefon ?? '', uebernehmerAdresse: '' };
+  }
+  const tr = a.details.transport;
+  if (tr && (tr.art ?? 'tierheim') === art) {
+    return { uebernehmerArt: art, uebernehmer: tr.name, uebernehmerTelefon: tr.telefon ?? '', uebernehmerAdresse: [tr.strasse, `${tr.plz} ${tr.ort}`.trim()].filter(Boolean).join(', ') };
+  }
+  return { uebernehmerArt: art, uebernehmer: '', uebernehmerTelefon: '', uebernehmerAdresse: '' };
+}
+
 /** Übernahmeprotokoll im Fall: wer übernimmt den Hund, bis wann muss eine Endlösung gefunden sein, Befund */
 export function UebernahmeProtokoll({ a, setA }: { a: AnfrageDetail; setA: (a: AnfrageDetail) => void }) {
   const s = useSitzung()!;
@@ -55,11 +68,16 @@ export function UebernahmeProtokoll({ a, setA }: { a: AnfrageDetail; setA: (a: A
         <p className="text-sm font-semibold">Wer übernimmt den Hund?</p>
         <div className="grid grid-cols-3 gap-1 rounded-xl bg-himmel-50 p-1 dark:bg-slate-800">
           {(Object.keys(ART_NAME) as Protokoll['uebernehmerArt'][]).map((k) => (
-            <button type="button" key={k} onClick={() => setze({ uebernehmerArt: k })}
+            <button type="button" key={k} onClick={() => k !== form.uebernehmerArt && setze(uebernehmerFuer(a, k, s.mitgliedId, s.name))}
               className={`min-h-10 rounded-lg text-xs font-semibold ${form.uebernehmerArt === k ? 'bg-white shadow dark:bg-slate-700' : 'text-slate-600 dark:text-slate-300'}`}>{ART_NAME[k]}</button>
           ))}
         </div>
-        {text('uebernehmer', 'Name (Person oder Stelle) *', { required: true, maxLength: 120 })}
+        <p className="text-xs text-slate-500">
+          {form.uebernehmerArt === 'helfer' ? 'Du nimmst den Hund vorübergehend selbst – dein Name und deine Telefonnummer sind eingetragen, bitte die Adresse der Unterbringung ergänzen.'
+            : a.details.transport && (a.details.transport.art ?? 'tierheim') === form.uebernehmerArt ? 'Angaben aus dem gewählten Transportziel übernommen.'
+              : `${form.uebernehmerArt === 'tierheim' ? 'Kein Tierheim' : 'Keine Pflegestelle'} als Transportziel gewählt – bitte Angaben eintragen.`}
+        </p>
+        {text('uebernehmer', form.uebernehmerArt === 'helfer' ? 'Name *' : form.uebernehmerArt === 'tierheim' ? 'Name des Tierheims *' : 'Name der Pflegestelle *', { required: true, maxLength: 120 })}
         <div className="grid grid-cols-2 gap-2">
           {text('uebernehmerTelefon', 'Telefon', { type: 'tel', maxLength: 40 })}
           {text('uebergebenVon', 'Übergeben von', { maxLength: 120 })}
