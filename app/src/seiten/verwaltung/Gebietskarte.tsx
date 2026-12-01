@@ -369,7 +369,7 @@ function TierheimListe({ bereiche, nachBereich, fehler, nochmal }: { bereiche: s
         <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3 rounded" style={{ background: FREI, opacity: 0.5 }} />ohne Eintrag / noch nicht erfasst</span>
       </div>
       <p className="text-xs text-slate-500">
-        Verzeichnis öffentlich bekannter Tierheime, bisher für die PLZ-Bereiche {bereiche.join(', ')}. Die Punkte liegen in der Mitte der jeweiligen Postleitzahl, nicht exakt an der Adresse.
+        Verzeichnis öffentlich bekannter Tierheime in ganz Deutschland ({bereiche.length} PLZ-Bereiche). Die Punkte liegen in der Mitte der jeweiligen Postleitzahl, nicht exakt an der Adresse.
         Bereich oder Punkt antippen zeigt Adresse und Telefon. Diese Tierheime können bei einer Anfrage auch ohne eigenen Zugang als Transportziel gewählt werden – vorher anrufen. Angaben ohne Gewähr.
       </p>
       {bereiche.map((b) => {

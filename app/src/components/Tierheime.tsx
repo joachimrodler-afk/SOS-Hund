@@ -207,7 +207,7 @@ function VerzeichnisAuswahl({ a, aktuell, laedt, waehlen }: { a: AnfrageDetail; 
   return (
     <div className="space-y-2">
       <p className="px-1 pt-1 text-sm font-semibold">Weitere Tierheime (Verzeichnis, ohne App-Zugang)</p>
-      <p className="px-1 text-xs text-slate-500">Bisher erfasst: PLZ-Bereiche {v.daten.bereiche.join(', ')}. Sortiert nach Luftlinie zum Einsatzort (genähert). Unbedingt vorher anrufen.</p>
+      <p className="px-1 text-xs text-slate-500">Öffentliches Verzeichnis, ohne Gewähr. Sortiert nach Luftlinie zum Einsatzort (genähert). Unbedingt vorher anrufen.</p>
       <ul className="divide-y divide-himmel-100 rounded-xl bg-white dark:divide-slate-700 dark:bg-slate-900">
         {zeigen.map(({ t, km }) => (
           <li key={t.id} className="flex items-start gap-3 p-3 text-sm">

@@ -231,7 +231,8 @@ dürfen, jeder Abruf ins Zugriffsprotokoll, bei der Anonymisierung in den Papier
   PLZ-Mittelpunkt). Punkte auf der Karte, Bereiche mit Tierheim eingefärbt, Zahl je Bereich; Bereich
   oder Punkt antippen zeigt Adresse und Telefon. Oben zwei Zahlen: Tierheime im Verzeichnis und
   Tierheime mit App-Zugang (registriert). Darunter Liste je 2-stelligem PLZ-Bereich. Zunächst
-  erfasst: PLZ 70–99 (Quelle ortsdienst.de und Städte-Websites, ohne Gewähr), weitere Bereiche folgen.
+  erfasst: ganz Deutschland (Quellen: Verzeichnis des Deutschen Tierschutzbunds, ortsdienst.de,
+  Vereins- und Städte-Websites, ohne Gewähr).
 
 ### Nachrichten zwischen Regionalleitern und Admins
 - **Regionalleiter:** Verwaltung → **Admin kontaktieren**: Telefon und E-Mail aller Admins zum Antippen,
