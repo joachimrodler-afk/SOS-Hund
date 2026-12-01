@@ -298,6 +298,8 @@ export interface Tierheim {
 
 export interface Transport {
   tierheimId: string;
+  /** gesetzt, wenn das Ziel aus dem Tierheim-Verzeichnis stammt (ohne eigenen Zugang) */
+  verzeichnisId?: string;
   name: string;
   telefon: string;
   strasse: string;

@@ -494,6 +494,15 @@ const mitChip = behoerdeAnlegen({ ...anfrage, hund: { ...anfrage.hund, chip: '27
   ok(aufruf('anfrage_bearbeiten', { ...anfrage, id: tA.id }, rita.token));
   assert.equal(ok(aufruf('anfrage_detail', { id: tA.id }, th.token)).details.transport.tierheimId, th.mitgliedId, 'Transport bleibt beim Bearbeiten');
   assert.equal(ok(aufruf('regionen_verwaltung', {}, admin.token)).find((r) => r.id === muc).helferIds.includes(th.mitgliedId), false, 'Tierheim ist kein Helfer');
+  // Tierheim aus dem Verzeichnis (ohne Zugang) als Ziel
+  const vz = { id: 'v-85221-tierheim-dachau', name: 'Tierheim Dachau', strasse: 'Roßwachtstr. 33', plz: '85221', ort: 'Dachau', telefon: '08131 53610' };
+  nein(aufruf('transport_setzen', { id: tA.id, verzeichnis: { ...vz, plz: '852' } }, max.token), 'PLZ wird geprüft');
+  nein(aufruf('transport_setzen', { id: tA.id, verzeichnis: { ...vz, name: '' } }, max.token), 'Name ist Pflicht');
+  const vd = ok(aufruf('transport_setzen', { id: tA.id, verzeichnis: vz }, max.token)).details.transport;
+  assert.equal(vd.name, 'Tierheim Dachau');
+  assert.equal(vd.tierheimId, '');
+  assert.equal(vd.verzeichnisId, vz.id);
+  assert.equal(ok(aufruf('anfragen_liste', {}, th.token)).length, 0, 'bisheriges Tierheim sieht den Hund nicht mehr');
 }
 
 // Behörden: nur eigene Fälle, Aktenzeichen, Helfer anonym

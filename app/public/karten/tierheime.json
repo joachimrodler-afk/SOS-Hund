@@ -1,0 +1,286 @@
+{
+ "stand": "2026-12",
+ "quelle": "ortsdienst.de, Städte-Websites (ohne Gewähr)",
+ "bereiche": [
+  "80",
+  "81",
+  "82",
+  "83",
+  "84",
+  "85",
+  "86",
+  "87"
+ ],
+ "tierheime": [
+  {
+   "id": "v-81829-tierheim-munchen-tierschutzverein-munchen",
+   "name": "Tierheim München (Tierschutzverein München)",
+   "strasse": "Brukenthalstr. 6",
+   "plz": "81829",
+   "ort": "München",
+   "telefon": "089 921000",
+   "lat": 48.1383,
+   "lon": 11.6876
+  },
+  {
+   "id": "v-82256-tierheim-oase-fur-viecherl",
+   "name": "Tierheim „Oase für Viecherl“",
+   "strasse": "Zellhofstr.",
+   "plz": "82256",
+   "ort": "Fürstenfeldbruck",
+   "telefon": "08141 17910",
+   "lat": 48.1787,
+   "lon": 11.2368
+  },
+  {
+   "id": "v-82319-tierheim-starnberg",
+   "name": "Tierheim Starnberg",
+   "strasse": "Franziskusweg 34",
+   "plz": "82319",
+   "ort": "Starnberg",
+   "telefon": "08151 8782",
+   "lat": 48.0091,
+   "lon": 11.3259
+  },
+  {
+   "id": "v-82467-tierheim-garmisch-partenkirchen",
+   "name": "Tierheim Garmisch-Partenkirchen",
+   "strasse": "Schmalenau 2",
+   "plz": "82467",
+   "ort": "Garmisch-Partenkirchen",
+   "telefon": "08821 55967",
+   "lat": 47.4821,
+   "lon": 11.103
+  },
+  {
+   "id": "v-82538-josefa-burger-tierheim",
+   "name": "Josefa-Burger-Tierheim",
+   "strasse": "Leitenstr. 67",
+   "plz": "82538",
+   "ort": "Geretsried-Gelting",
+   "telefon": "08171 27818",
+   "lat": 47.8759,
+   "lon": 11.4548
+  },
+  {
+   "id": "v-83059-tierheim-rosenheim",
+   "name": "Tierheim Rosenheim",
+   "strasse": "Am Gangsteig 54",
+   "plz": "83059",
+   "ort": "Kolbermoor",
+   "telefon": "",
+   "lat": 47.8394,
+   "lon": 12.0495
+  },
+  {
+   "id": "v-83362-tierheim-trenkmoos",
+   "name": "Tierheim Trenkmoos",
+   "strasse": "Trenkmoos 8",
+   "plz": "83362",
+   "ort": "Surberg",
+   "telefon": "0861 3949",
+   "lat": 47.862,
+   "lon": 12.7062
+  },
+  {
+   "id": "v-83395-tierheim-freilassing",
+   "name": "Tierheim Freilassing",
+   "strasse": "Saalachwehr 17",
+   "plz": "83395",
+   "ort": "Freilassing",
+   "telefon": "08654 2212",
+   "lat": 47.848,
+   "lon": 12.9708
+  },
+  {
+   "id": "v-83435-tierheim-bad-reichenhall",
+   "name": "Tierheim Bad Reichenhall",
+   "strasse": "Teisendorfer Str. 52",
+   "plz": "83435",
+   "ort": "Bad Reichenhall",
+   "telefon": "08651 2665",
+   "lat": 47.7273,
+   "lon": 12.8417
+  },
+  {
+   "id": "v-83700-tierheim-rottach-egern",
+   "name": "Tierheim Rottach-Egern",
+   "strasse": "Weissachausstr. 46",
+   "plz": "83700",
+   "ort": "Rottach-Egern",
+   "telefon": "08022 5466",
+   "lat": 47.6597,
+   "lon": 11.8092
+  },
+  {
+   "id": "v-84174-tierheim-heinzelwinkl-landshut",
+   "name": "Tierheim Heinzelwinkl (Landshut)",
+   "strasse": "Heinzelwinkl 3",
+   "plz": "84174",
+   "ort": "Eching (Niederbayern)",
+   "telefon": "08709 1723",
+   "lat": 48.4792,
+   "lon": 12.0515
+  },
+  {
+   "id": "v-84478-tierheim-purten",
+   "name": "Tierheim Pürten",
+   "strasse": "Pürten 45 A",
+   "plz": "84478",
+   "ort": "Waldkraiburg",
+   "telefon": "08638 1460",
+   "lat": 48.2017,
+   "lon": 12.4202
+  },
+  {
+   "id": "v-84489-tierheim-arche-noah",
+   "name": "Tierheim „Arche Noah“",
+   "strasse": "Raitenhaslach 14",
+   "plz": "84489",
+   "ort": "Burghausen",
+   "telefon": "08677 64242",
+   "lat": 48.1671,
+   "lon": 12.8217
+  },
+  {
+   "id": "v-84543-tierheim-winhoring",
+   "name": "Tierheim Winhöring",
+   "strasse": "Am Tierheim 1",
+   "plz": "84543",
+   "ort": "Winhöring",
+   "telefon": "08671 2286",
+   "lat": 48.2655,
+   "lon": 12.6511
+  },
+  {
+   "id": "v-85221-tierheim-dachau",
+   "name": "Tierheim Dachau",
+   "strasse": "Roßwachtstr. 33",
+   "plz": "85221",
+   "ort": "Dachau",
+   "telefon": "08131 53610",
+   "lat": 48.2579,
+   "lon": 11.453
+  },
+  {
+   "id": "v-86152-tierheim-augsburg",
+   "name": "Tierheim Augsburg",
+   "strasse": "Holzbachstr. 4 C",
+   "plz": "86152",
+   "ort": "Augsburg",
+   "telefon": "0821 4552900",
+   "lat": 48.3719,
+   "lon": 10.895
+  },
+  {
+   "id": "v-86316-tierheim-lechleite",
+   "name": "Tierheim Lechleite",
+   "strasse": "Neue Bergstr. 101",
+   "plz": "86316",
+   "ort": "Friedberg",
+   "telefon": "0821 793030",
+   "lat": 48.3611,
+   "lon": 11.0204
+  },
+  {
+   "id": "v-86643-tierheim-neuburg",
+   "name": "Tierheim Neuburg",
+   "strasse": "Tierheim 1",
+   "plz": "86643",
+   "ort": "Rennertshofen",
+   "telefon": "08431 44288",
+   "lat": 48.7638,
+   "lon": 11.0465
+  },
+  {
+   "id": "v-86663-tierheim-hamlar-donauworth",
+   "name": "Tierheim Hamlar (Donauwörth)",
+   "strasse": "Unterfeldstr. 1",
+   "plz": "86663",
+   "ort": "Asbach-Bäumenheim",
+   "telefon": "0906 2138",
+   "lat": 48.6885,
+   "lon": 10.825
+  },
+  {
+   "id": "v-86860-tierheim-beckstetten",
+   "name": "Tierheim Beckstetten",
+   "strasse": "Bahnhofstr. 16",
+   "plz": "86860",
+   "ort": "Jengen-Beckstetten",
+   "telefon": "08241 3912",
+   "lat": 47.9942,
+   "lon": 10.7029
+  },
+  {
+   "id": "v-86899-tierheim-landsberg-am-lech",
+   "name": "Tierheim Landsberg am Lech",
+   "strasse": "Schongauer Str. 88",
+   "plz": "86899",
+   "ort": "Landsberg am Lech",
+   "telefon": "08191 50110",
+   "lat": 48.0253,
+   "lon": 10.8507
+  },
+  {
+   "id": "v-86956-tierheim-weilheim-schongau",
+   "name": "Tierheim Weilheim-Schongau",
+   "strasse": "Wielenbachstr. 15",
+   "plz": "86956",
+   "ort": "Schongau",
+   "telefon": "08861 9854",
+   "lat": 47.8161,
+   "lon": 10.8927
+  },
+  {
+   "id": "v-87437-tierheim-kempten",
+   "name": "Tierheim Kempten",
+   "strasse": "Dieselstr. 37",
+   "plz": "87437",
+   "ort": "Kempten",
+   "telefon": "0831 75999",
+   "lat": 47.7424,
+   "lon": 10.346
+  },
+  {
+   "id": "v-87509-tierheim-immenstadt",
+   "name": "Tierheim Immenstadt",
+   "strasse": "Unterzollbrücke 2",
+   "plz": "87509",
+   "ort": "Immenstadt",
+   "telefon": "08323 7808",
+   "lat": 47.5779,
+   "lon": 10.1847
+  },
+  {
+   "id": "v-87561-tierheim-oberstdorf",
+   "name": "Tierheim Oberstdorf",
+   "strasse": "Kornau 32",
+   "plz": "87561",
+   "ort": "Oberstdorf",
+   "telefon": "08322 80492",
+   "lat": 47.3599,
+   "lon": 10.2947
+  },
+  {
+   "id": "v-87616-tierheim-marktoberdorf",
+   "name": "Tierheim Marktoberdorf",
+   "strasse": "Engratsrieder Str. 2",
+   "plz": "87616",
+   "ort": "Marktoberdorf",
+   "telefon": "08342 5676",
+   "lat": 47.7583,
+   "lon": 10.6072
+  },
+  {
+   "id": "v-87669-tierheim-rieden",
+   "name": "Tierheim Rieden",
+   "strasse": "Bachtalstr. 38",
+   "plz": "87669",
+   "ort": "Rieden",
+   "telefon": "08362 3390",
+   "lat": 47.6167,
+   "lon": 10.7134
+  }
+ ]
+}

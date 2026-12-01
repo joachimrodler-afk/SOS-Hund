@@ -7,6 +7,7 @@ import { Fehler, Hinweis, Laden, Seite, useLaden } from '../../components/ui';
 import { api } from '../../lib/api';
 import type { Region } from '../../lib/model';
 import { zuordnen } from '../../lib/plz';
+import { verzeichnisLaden, type VerzeichnisTierheim } from '../../lib/verzeichnis';
 
 interface Bereich {
   type: 'Feature';
@@ -32,7 +33,7 @@ interface Auswertung {
   leer: boolean;
 }
 
-type Modus = 'leiter' | 'helfer';
+type Modus = 'leiter' | 'helfer' | 'tierheime';
 
 /** Farbstufen der Helfer-Karte: 0 (Lücke), 1–2, 3–5, 6–10, mehr als 10 */
 const HELFER_STUFEN = [
@@ -49,6 +50,11 @@ const helferFarbe = (n: number) => HELFER_STUFEN.find((x) => n >= x.ab)?.farbe ?
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const prozent = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 const FREI = '#94a3b8';
+const TIERHEIM = '#0d9488';
+
+const adresse = (t: VerzeichnisTierheim) => [t.strasse, `${t.plz} ${t.ort}`].filter(Boolean).join(', ');
+const tierheimHtml = (t: VerzeichnisTierheim) =>
+  `<div style="padding:3px 0"><b>${esc(t.name)}</b><br>${esc(adresse(t))}${t.telefon ? `<br><a href="tel:${esc(t.telefon.replace(/\s/g, ''))}" style="color:#1d4ed8;text-decoration:underline">${esc(t.telefon)}</a>` : ''}</div>`;
 
 async function bereicheLaden(): Promise<Bereich[]> {
   const r = await fetch(`${import.meta.env.BASE_URL}karten/plz2.json`);
@@ -63,8 +69,15 @@ function Inhalt() {
   const karteRef = useRef<L.Map | null>(null);
   const nav = useNavigate();
   const [params, setParams] = useSearchParams();
-  const modus: Modus = params.get('modus') === 'helfer' ? 'helfer' : 'leiter';
-  const setModus = (m: Modus) => setParams(m === 'helfer' ? { modus: 'helfer' } : {}, { replace: true });
+  const modus: Modus = params.get('modus') === 'helfer' ? 'helfer' : params.get('modus') === 'tierheime' ? 'tierheime' : 'leiter';
+  const setModus = (m: Modus) => setParams(m === 'leiter' ? {} : { modus: m }, { replace: true });
+  const verzeichnis = useLaden(verzeichnisLaden);
+  const nachBereich = useMemo(() => {
+    const m = new Map<string, VerzeichnisTierheim[]>();
+    for (const t of verzeichnis.daten?.tierheime ?? []) m.set(t.plz.slice(0, 2), [...(m.get(t.plz.slice(0, 2)) ?? []), t]);
+    for (const l of m.values()) l.sort((x, y) => x.plz.localeCompare(y.plz) || x.name.localeCompare(y.name, 'de'));
+    return m;
+  }, [verzeichnis.daten]);
 
   const alle = useMemo(() => regionen.daten ?? [], [regionen.daten]);
   const name = (id: string) => (id ? alle.find((r) => r.id === id)?.name ?? '?' : 'nicht vergeben');
@@ -128,6 +141,29 @@ function Inhalt() {
   useEffect(() => {
     const karte = karteRef.current;
     if (!karte || !flaechen.daten) return;
+    if (modus === 'tierheime') {
+      if (!verzeichnis.daten) return;
+      const erfasst = new Set(verzeichnis.daten.bereiche);
+      const flaeche = L.geoJSON(flaechen.daten as unknown as GeoJSON.FeatureCollection, {
+        style: (f) => {
+          const n = nachBereich.get(f!.properties.bereich)?.length ?? 0;
+          return { color: '#ffffff', weight: 1, fillColor: n ? TIERHEIM : FREI, fillOpacity: n ? 0.35 : erfasst.has(f!.properties.bereich) ? 0.3 : 0.12 };
+        },
+        onEachFeature: (f, layer) => {
+          const b = f.properties.bereich as string;
+          const liste = nachBereich.get(b) ?? [];
+          const inhalt = `<div style="min-width:220px"><b style="font-size:15px">PLZ-Bereich ${b}xxx</b><br><span style="color:#64748b">${liste.length ? `${liste.length} Tierheim${liste.length > 1 ? 'e' : ''}` : erfasst.has(b) ? 'kein Tierheim eingetragen' : 'noch nicht erfasst'}</span>${liste.length ? `<div style="margin-top:6px;max-height:240px;overflow:auto;border-top:1px solid #e2e8f0;padding-top:4px">${liste.map(tierheimHtml).join('')}</div>` : ''}</div>`;
+          layer.on('click', (e: L.LeafletMouseEvent) => { L.popup({ maxWidth: 320 }).setLatLng(e.latlng).setContent(inhalt).openOn(karte); });
+          layer.bindTooltip(liste.length ? `${b}<br>${liste.length}` : b, { permanent: true, direction: 'center', className: 'plz-marke' });
+        },
+      }).addTo(karte);
+      const punkte = L.layerGroup(verzeichnis.daten.tierheime.map((t) =>
+        L.circleMarker([t.lat, t.lon], { radius: 7, color: '#ffffff', weight: 2, fillColor: TIERHEIM, fillOpacity: 1 })
+          .bindPopup(`<div style="min-width:200px">${tierheimHtml(t)}</div>`, { maxWidth: 300 }))).addTo(karte);
+      // auf die erfassten Tierheime zoomen
+      if (verzeichnis.daten.tierheime.length) karte.fitBounds(L.latLngBounds(verzeichnis.daten.tierheime.map((t) => [t.lat, t.lon] as [number, number])), { padding: [30, 30], maxZoom: 9 });
+      return () => { flaeche.remove(); punkte.remove(); karte.closePopup(); };
+    }
     const leiterLink = (r: Region) => r.leiter?.length
       ? r.leiter.map((n, i) => r.leiterIds?.[i]
         ? `<a href="#/verwaltung/mitglieder?id=${encodeURIComponent(r.leiterIds[i])}" style="color:#1d4ed8;text-decoration:underline">${esc(n)}</a>`
@@ -200,15 +236,15 @@ function Inhalt() {
       },
     }).addTo(karte);
     return () => { ebene.remove(); karte.closePopup(); };
-  }, [modus, flaechen.daten, auswertung, alle, nav]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [modus, flaechen.daten, auswertung, alle, nav, verzeichnis.daten, nachBereich]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (regionen.fehler || flaechen.fehler) return <Fehler fehler={regionen.fehler || flaechen.fehler} nochmal={() => { void regionen.neu(); void flaechen.neu(); }} />;
   if (!regionen.daten || !flaechen.daten) return <Laden text="Karte laden …" />;
   const a = auswertung;
 
   const umschalter = (
-    <div className="grid grid-cols-2 gap-1 rounded-2xl bg-himmel-100 p-1 dark:bg-slate-800" role="tablist" aria-label="Kartenansicht">
-      {([['leiter', 'Regionalleiter'], ['helfer', 'Helfer']] as const).map(([m, t]) => (
+    <div className="grid grid-cols-3 gap-1 rounded-2xl bg-himmel-100 p-1 dark:bg-slate-800" role="tablist" aria-label="Kartenansicht">
+      {([['leiter', 'Regionalleiter'], ['helfer', 'Helfer'], ['tierheime', 'Tierheime']] as const).map(([m, t]) => (
         <button key={m} type="button" role="tab" aria-selected={modus === m} onClick={() => setModus(m)}
           className={`rounded-xl py-2 text-sm font-semibold ${modus === m ? 'bg-white text-himmel-800 shadow dark:bg-slate-700 dark:text-white' : 'text-slate-600 dark:text-slate-300'}`}>{t}</button>
       ))}
@@ -222,7 +258,13 @@ function Inhalt() {
   return (
     <div className="space-y-4">
       {umschalter}
-      {modus === 'leiter' ? (
+      {modus === 'tierheime' ? (
+        <div className="grid grid-cols-3 gap-2 text-center">
+          {kachel(verzeichnis.daten?.tierheime.length ?? '…', 'Tierheime im Verzeichnis')}
+          {kachel([...nachBereich.keys()].length, 'PLZ-Bereiche mit Tierheim')}
+          {kachel(verzeichnis.daten?.bereiche.length ?? '…', 'PLZ-Bereiche erfasst')}
+        </div>
+      ) : modus === 'leiter' ? (
         <div className="grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
           {kachel(alle.filter((r) => r.aktiv !== false).length, 'Regionen')}
           {kachel(new Set(alle.filter((r) => r.aktiv !== false).flatMap((r) => r.leiterIds ?? [])).size, 'Regionalleiter')}
@@ -238,9 +280,11 @@ function Inhalt() {
         </div>
       )}
 
-      <div ref={el} className="h-[70vh] w-full overflow-hidden rounded-2xl ring-1 ring-himmel-200 dark:ring-slate-700" role="region" aria-label={modus === 'helfer' ? 'Deutschlandkarte der Helfer' : 'Deutschlandkarte der Regionalleiter'} />
+      <div ref={el} className="h-[70vh] w-full overflow-hidden rounded-2xl ring-1 ring-himmel-200 dark:ring-slate-700" role="region" aria-label={modus === 'helfer' ? 'Deutschlandkarte der Helfer' : modus === 'tierheime' ? 'Deutschlandkarte der Tierheime' : 'Deutschlandkarte der Regionalleiter'} />
 
-      {modus === 'leiter' ? (
+      {modus === 'tierheime' ? (
+        <TierheimListe bereiche={verzeichnis.daten?.bereiche ?? []} nachBereich={nachBereich} fehler={verzeichnis.fehler} nochmal={verzeichnis.neu} />
+      ) : modus === 'leiter' ? (
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
             <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3 rounded" style={{ background: MIT_LEITUNG }} />mit Regionalleitung</span>
@@ -278,7 +322,7 @@ function Inhalt() {
         </Hinweis>
       )}
 
-      <section className="karte divide-y divide-himmel-100 overflow-hidden dark:divide-slate-700">
+      {modus !== 'tierheime' && <section className="karte divide-y divide-himmel-100 overflow-hidden dark:divide-slate-700">
         <h3 className="px-4 py-3 font-bold">{modus === 'helfer' ? 'Regionen nach Helfern' : 'Regionen'}</h3>
         {!alle.length && <p className="px-4 py-3 text-sm text-slate-500">Noch keine Regionen angelegt.</p>}
         {(modus === 'helfer' ? nachHelfern : alle).map((r) => {
@@ -309,8 +353,44 @@ function Inhalt() {
             <p className="flex-1 text-sm">Nicht vergeben: {a.gesamt - a.vergeben} von {a.gesamt} PLZ</p>
           </div>
         )}
-      </section>
-      <p className="text-xs text-slate-400">PLZ-Daten: WZB plz_geocoord (Apache-2.0), Landesgrenze: Natural Earth.</p>
+      </section>}
+      <p className="text-xs text-slate-400">PLZ-Daten: WZB plz_geocoord (Apache-2.0), Landesgrenze: Natural Earth.{modus === 'tierheime' && verzeichnis.daten && <> Tierheime: {verzeichnis.daten.quelle}, Stand {verzeichnis.daten.stand}.</>}</p>
+    </div>
+  );
+}
+
+function TierheimListe({ bereiche, nachBereich, fehler, nochmal }: { bereiche: string[]; nachBereich: Map<string, VerzeichnisTierheim[]>; fehler?: string; nochmal: () => void }) {
+  if (fehler) return <Fehler fehler={fehler} nochmal={nochmal} />;
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
+        <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3 rounded-full" style={{ background: TIERHEIM }} />Tierheim (Lage genähert)</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3 rounded" style={{ background: TIERHEIM, opacity: 0.5 }} />PLZ-Bereich mit Tierheim</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3 rounded" style={{ background: FREI, opacity: 0.5 }} />ohne Eintrag / noch nicht erfasst</span>
+      </div>
+      <p className="text-xs text-slate-500">
+        Verzeichnis öffentlich bekannter Tierheime, bisher für die PLZ-Bereiche {bereiche.join(', ')}. Die Punkte liegen in der Mitte der jeweiligen Postleitzahl, nicht exakt an der Adresse.
+        Bereich oder Punkt antippen zeigt Adresse und Telefon. Diese Tierheime können bei einer Anfrage auch ohne eigenen Zugang als Transportziel gewählt werden – vorher anrufen. Angaben ohne Gewähr.
+      </p>
+      {bereiche.map((b) => {
+        const liste = nachBereich.get(b) ?? [];
+        return (
+          <section key={b} className="karte overflow-hidden">
+            <h3 className="flex items-center justify-between px-4 py-3 font-bold"><span>PLZ-Bereich {b}xxx</span><span className="text-sm font-normal text-slate-500">{liste.length ? `${liste.length} Tierheim${liste.length === 1 ? '' : 'e'}` : 'kein Tierheim eingetragen'}</span></h3>
+            {liste.length > 0 && (
+              <ul className="divide-y divide-himmel-100 border-t border-himmel-100 dark:divide-slate-700 dark:border-slate-700">
+                {liste.map((t) => (
+                  <li key={t.id} className="px-4 py-2 text-sm">
+                    <p className="font-semibold">{t.name}</p>
+                    <p className="text-slate-600 dark:text-slate-300">{adresse(t)}</p>
+                    {t.telefon && <a href={`tel:${t.telefon.replace(/\s/g, '')}`} className="font-medium text-himmel-700 underline dark:text-himmel-300">{t.telefon}</a>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        );
+      })}
     </div>
   );
 }

@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { api } from '../lib/api';
 import { klassen, vorZeit } from '../lib/helfer';
 import type { AnfrageDetail, Tierheim } from '../lib/model';
 import { TelLink } from './Anfrage';
 import { Icon } from './Icon';
 import { Feld, Fehler, Hinweis, Knopf, Laden, useLaden } from './ui';
+import { entfernungKm, verzeichnisLaden, type VerzeichnisTierheim } from '../lib/verzeichnis';
 
 export function PlaetzeMarke({ t }: { t: Tierheim }) {
   return (
@@ -131,9 +132,9 @@ export function TransportZiel({ a, setA }: { a: AnfrageDetail; setA: (a: Anfrage
   const [laedt, setLaedt] = useState('');
   const [fehler, setFehler] = useState('');
 
-  async function setzen(tierheimId: string) {
-    setLaedt(tierheimId || 'weg'); setFehler('');
-    try { setA(await api<AnfrageDetail>('transport_setzen', { id: a.id, tierheimId })); setAuswahl(false); } catch (e) { setFehler((e as Error).message); } finally { setLaedt(''); }
+  async function setzen(tierheimId: string, verzeichnis?: VerzeichnisTierheim) {
+    setLaedt(verzeichnis?.id || tierheimId || 'weg'); setFehler('');
+    try { setA(await api<AnfrageDetail>('transport_setzen', verzeichnis ? { id: a.id, verzeichnis } : { id: a.id, tierheimId })); setAuswahl(false); } catch (e) { setFehler((e as Error).message); } finally { setLaedt(''); }
   }
 
   return (
@@ -144,6 +145,7 @@ export function TransportZiel({ a, setA }: { a: AnfrageDetail; setA: (a: Anfrage
           <p className="font-bold">{tr.name}</p>
           <p>{[tr.strasse, `${tr.plz} ${tr.ort}`.trim()].filter(Boolean).join(', ')}</p>
           <p className="flex flex-wrap items-center gap-2">{tr.telefon && <TelLink nummer={tr.telefon} />}<span className="text-xs text-slate-500">gewählt von {tr.gewaehltVon}</span></p>
+          {tr.verzeichnisId && <p className="text-xs text-slate-500">Aus dem Tierheim-Verzeichnis, ohne App-Zugang – bitte telefonisch ankündigen.</p>}
           {(tr.strasse || tr.ort) && (
             <a className="mt-1 inline-flex items-center gap-1 font-semibold text-himmel-700 underline dark:text-himmel-300" target="_blank" rel="noopener noreferrer"
               href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent([tr.strasse, `${tr.plz} ${tr.ort}`].join(', '))}`}><Icon name="route" className="h-4 w-4" /> Route zum Tierheim</a>
@@ -156,18 +158,19 @@ export function TransportZiel({ a, setA }: { a: AnfrageDetail; setA: (a: Anfrage
           {tr && <Knopf art="leise" laedt={laedt === 'weg'} onClick={() => setzen('')}>Entfernen</Knopf>}
         </div>
       )}
-      {auswahl && <TierheimAuswahl anfrageId={a.id} aktuell={tr?.tierheimId} laedt={laedt} waehlen={setzen} abbrechen={() => setAuswahl(false)} />}
+      {auswahl && <TierheimAuswahl a={a} aktuell={tr?.verzeichnisId || tr?.tierheimId} laedt={laedt} waehlen={setzen} abbrechen={() => setAuswahl(false)} />}
     </div>
   );
 }
 
-function TierheimAuswahl({ anfrageId, aktuell, laedt, waehlen, abbrechen }: { anfrageId: string; aktuell?: string; laedt: string; waehlen: (id: string) => void; abbrechen: () => void }) {
+function TierheimAuswahl({ a, aktuell, laedt, waehlen, abbrechen }: { a: AnfrageDetail; aktuell?: string; laedt: string; waehlen: (id: string, v?: VerzeichnisTierheim) => void; abbrechen: () => void }) {
+  const anfrageId = a.id;
   const liste = useLaden(() => api<Tierheim[]>('tierheime_liste', { anfrageId }), [anfrageId]);
   return (
     <div className="space-y-2 rounded-xl bg-himmel-50 p-2 dark:bg-slate-800">
       <p className="px-1 text-sm text-slate-500">Tierheime in der Region und den Nachbarregionen – mit freien Plätzen zuerst. Bitte vorher anrufen.</p>
       {liste.laedt && !liste.daten ? <Laden /> : liste.fehler ? <Fehler fehler={liste.fehler} nochmal={liste.neu} /> : !liste.daten?.length ? (
-        <p className="p-2 text-sm">In dieser Gegend ist noch kein Tierheim eingetragen. Die Regionalleitung kann Tierheime einladen.</p>
+        <p className="p-2 text-sm">In dieser Gegend hat noch kein Tierheim einen App-Zugang. Die Regionalleitung kann Tierheime einladen – unten stehen Tierheime aus dem Verzeichnis.</p>
       ) : (
         <ul className="divide-y divide-himmel-100 rounded-xl bg-white dark:divide-slate-700 dark:bg-slate-900">
           {liste.daten.map((t) => (
@@ -177,7 +180,47 @@ function TierheimAuswahl({ anfrageId, aktuell, laedt, waehlen, abbrechen }: { an
           ))}
         </ul>
       )}
+      <VerzeichnisAuswahl a={a} aktuell={aktuell} laedt={laedt} waehlen={(t) => waehlen('', t)} />
       <Knopf art="leise" className="w-full" onClick={abbrechen}>Abbrechen</Knopf>
+    </div>
+  );
+}
+
+/** Weitere Tierheime aus dem Verzeichnis (ohne App-Zugang), nach Entfernung zum Einsatzort */
+function VerzeichnisAuswahl({ a, aktuell, laedt, waehlen }: { a: AnfrageDetail; aktuell?: string; laedt: string; waehlen: (t: VerzeichnisTierheim) => void }) {
+  const v = useLaden(verzeichnisLaden);
+  const [alle, setAlle] = useState(false);
+  const plz = String(a.details.adresse?.plz ?? '');
+  const sortiert = useMemo(() => {
+    const l = v.daten?.tierheime ?? [];
+    if (a.lat != null && a.lon != null) {
+      return l.map((t) => ({ t, km: entfernungKm(a.lat!, a.lon!, t.lat, t.lon) })).sort((x, y) => x.km - y.km);
+    }
+    // ohne Koordinaten: gleicher PLZ-Bereich zuerst, dann nach PLZ-Nähe
+    const n = Number(plz.slice(0, 2)) || 0;
+    return l.map((t) => ({ t, km: null as number | null })).sort((x, y) =>
+      Math.abs(Number(x.t.plz.slice(0, 2)) - n) - Math.abs(Number(y.t.plz.slice(0, 2)) - n) || x.t.plz.localeCompare(y.t.plz));
+  }, [v.daten, a.lat, a.lon, plz]);
+  if (v.fehler) return null;
+  if (!v.daten) return <Laden />;
+  const zeigen = alle ? sortiert : sortiert.slice(0, 5);
+  return (
+    <div className="space-y-2">
+      <p className="px-1 pt-1 text-sm font-semibold">Weitere Tierheime (Verzeichnis, ohne App-Zugang)</p>
+      <p className="px-1 text-xs text-slate-500">Bisher erfasst: PLZ-Bereiche {v.daten.bereiche.join(', ')}. Sortiert nach Luftlinie zum Einsatzort (genähert). Unbedingt vorher anrufen.</p>
+      <ul className="divide-y divide-himmel-100 rounded-xl bg-white dark:divide-slate-700 dark:bg-slate-900">
+        {zeigen.map(({ t, km }) => (
+          <li key={t.id} className="flex items-start gap-3 p-3 text-sm">
+            <div className="flex-1">
+              <p className="font-semibold">{t.name}{km != null && <span className="font-normal text-slate-500"> · ca. {Math.round(km)} km</span>}</p>
+              <p className="text-slate-600 dark:text-slate-300">{[t.strasse, `${t.plz} ${t.ort}`].filter(Boolean).join(', ')}</p>
+              {t.telefon && <TelLink nummer={t.telefon} />}
+            </div>
+            <Knopf className="min-h-10 px-3 text-sm" disabled={t.id === aktuell} laedt={laedt === t.id} onClick={() => waehlen(t)}>{t.id === aktuell ? 'gewählt' : 'Wählen'}</Knopf>
+          </li>
+        ))}
+      </ul>
+      {sortiert.length > 5 && <Knopf art="leise" className="w-full" onClick={() => setAlle(!alle)}>{alle ? 'Weniger zeigen' : `Alle ${sortiert.length} zeigen`}</Knopf>}
     </div>
   );
 }

@@ -167,6 +167,8 @@ dürfen, jeder Abruf ins Zugriffsprotokoll, bei der Anonymisierung in den Papier
   Sicherheitsschuhe, Vollschutzanzug, Helm, Kabelbinder, Abwehrspray, Maulkörbe, Schlingstange,
   Funkgeräte. Im Fall die Gesamtliste **„Equipment im Einsatz“** mit Anzahl und wer es mitbringt.
 - **Transportziel:** aufnahmefähiges Tierheim aus der Liste wählen, das Tierheim bekommt einen Push.
+  Darunter zusätzlich Tierheime aus dem Verzeichnis (ohne App-Zugang), nach Luftlinie zum Einsatzort
+  sortiert; diese werden mit Name, Anschrift und Telefon übernommen, ohne Push (vorher anrufen).
 
 ## Live-Standorte („Wer ist wo?“)
 - Im Fall der Schalter **„Standort teilen“**; in Mein Konto kann man den Standort bei Einsätzen dauerhaft
@@ -224,6 +226,11 @@ dürfen, jeder Abruf ins Zugriffsprotokoll, bei der Anonymisierung in den Papier
 - **Klick auf einen Bereich:** genau ein Regionalleiter im Bereich → direkt zu dessen Profil unter
   Zugänge (aufgeklappt und hervorgehoben). Mehrere → Fenster mit der Aufteilung, Namen antippbar.
   Keiner → Fenster mit vergebenen und freien PLZ. Auch in der Liste sind die Namen Links zum Profil.
+- **Reiter Tierheime:** Verzeichnis öffentlich bekannter Tierheime (statische Datei
+  `karten/tierheime.json` mit Name, Straße, PLZ, Ort, Telefon, Quelle und Stand, Lage genähert über den
+  PLZ-Mittelpunkt). Punkte auf der Karte, Bereiche mit Tierheim eingefärbt, Zahl je Bereich; Bereich
+  oder Punkt antippen zeigt Adresse und Telefon. Darunter Liste je 2-stelligem PLZ-Bereich. Zunächst
+  erfasst: PLZ 80–87 (Quelle ortsdienst.de und Städte-Websites, ohne Gewähr), weitere Bereiche folgen.
 
 ### Nachrichten zwischen Regionalleitern und Admins
 - **Regionalleiter:** Verwaltung → **Admin kontaktieren**: Telefon und E-Mail aller Admins zum Antippen,

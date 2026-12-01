@@ -1944,7 +1944,13 @@ function transportSetzen_(d, s) {
   var a = anfrageHolen_(d.id);
   if (!darfBearbeiten_(a, s) || s.rolle === 'behoerde' || s.rolle === 'tierheim') throw fehler_('Keine Berechtigung', 403);
   var th = null;
-  if (d.tierheimId) {
+  if (d.verzeichnis) {
+    // Tierheim aus dem öffentlichen Verzeichnis (ohne eigenen Zugang): Angaben übernehmen, keine Push-Nachricht
+    var v = d.verzeichnis;
+    if (!txtFeld_(v.name, 120)) throw fehler_('Tierheim nicht gefunden', 404);
+    if (v.plz && !/^\d{5}$/.test(String(v.plz))) throw fehler_('Bitte eine gültige Postleitzahl angeben', 400);
+    th = { id: '', verzeichnisId: txtFeld_(v.id, 80), name: txtFeld_(v.name, 120), telefon: txtFeld_(v.telefon, 40), strasse: txtFeld_(v.strasse, 120), plz: txtFeld_(v.plz, 5), ort: txtFeld_(v.ort, 80) };
+  } else if (d.tierheimId) {
     var m = mitgliedNachId_(d.tierheimId);
     if (!m || m.rolle !== 'tierheim' || String(m.aktiv) !== 'true') throw fehler_('Tierheim nicht gefunden', 404);
     th = tierheimDaten_(m);
@@ -1952,7 +1958,7 @@ function transportSetzen_(d, s) {
   mitSperre_(function () {
     aktualisiereZeile_('Anfragen', 'id', a.id, function (r) {
       var j = details_(r);
-      j.transport = th ? { tierheimId: th.id, name: th.name, telefon: th.telefon, strasse: th.strasse, plz: th.plz, ort: th.ort,
+      j.transport = th ? { tierheimId: th.id, verzeichnisId: th.verzeichnisId || '', name: th.name, telefon: th.telefon, strasse: th.strasse, plz: th.plz, ort: th.ort,
         gewaehltVon: s.name, gewaehltAm: jetzt_(), notiz: txtFeld_(d.notiz, 200) } : null;
       r.json = JSON.stringify(j);
       r.geaendert = txt_(jetzt_());
@@ -1960,7 +1966,7 @@ function transportSetzen_(d, s) {
     });
     verlauf_(a.id, s, th ? 'Transportziel: ' + th.name : 'Transportziel entfernt', '', d.notiz);
   });
-  if (th) pushSenden_('uebernahme', 'Hund kommt zu Ihnen', a.nummer + ': ' + (details_(a).beschreibung || '') + ' – bitte Platz bereithalten.', '#/anfragen/' + a.id, null, [th.id]);
+  if (th && th.id) pushSenden_('uebernahme', 'Hund kommt zu Ihnen', a.nummer + ': ' + (details_(a).beschreibung || '') + ' – bitte Platz bereithalten.', '#/anfragen/' + a.id, null, [th.id]);
   return anfrageDetail_({ id: d.id }, s);
 }
 
