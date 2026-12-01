@@ -7,6 +7,8 @@ import { Fehler, Hinweis, Laden, Seite, useLaden } from '../../components/ui';
 import { api } from '../../lib/api';
 import type { Region, Tierheim } from '../../lib/model';
 import { zuordnen } from '../../lib/plz';
+import { useSitzung } from '../../lib/sitzung';
+import Regionskarte from './Regionskarte';
 import { istRegistriert, registriertesKonto, verzeichnisLaden, type VerzeichnisTierheim } from '../../lib/verzeichnis';
 
 interface Bereich {
@@ -404,10 +406,17 @@ function TierheimListe({ bereiche, nachBereich, fehler, nochmal }: { bereiche: s
   );
 }
 
+/** Admin: Deutschlandkarte; Regionalleiter: Karte der eigenen Region(en) */
+function NachRolle() {
+  const s = useSitzung();
+  return s?.rolle === 'admin' ? <Inhalt /> : <Regionskarte />;
+}
+
 export default function Gebietskarte() {
+  const s = useSitzung();
   return (
-    <Seite titel="Deutschlandkarte">
-      <NurAngemeldet rollen={['admin']}><Inhalt /></NurAngemeldet>
+    <Seite titel={s?.rolle === 'regionalleiter' ? 'Karte meiner Region' : 'Deutschlandkarte'}>
+      <NurAngemeldet rollen={['admin', 'regionalleiter']}><NachRolle /></NurAngemeldet>
     </Seite>
   );
 }

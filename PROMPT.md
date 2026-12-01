@@ -226,6 +226,12 @@ dürfen, jeder Abruf ins Zugriffsprotokoll, bei der Anonymisierung in den Papier
 - **Klick auf einen Bereich:** genau ein Regionalleiter im Bereich → direkt zu dessen Profil unter
   Zugänge (aufgeklappt und hervorgehoben). Mehrere → Fenster mit der Aufteilung, Namen antippbar.
   Keiner → Fenster mit vergebenen und freien PLZ. Auch in der Liste sind die Namen Links zum Profil.
+- **Karte für Regionalleiter:** gleicher Menüpunkt unter Verwaltung („Karte meiner Region“). Zeigt nur die
+  eigenen Regionen (grün, Deckkraft = Anteil der PLZ des Bereichs). Reiter Helfer: Zähler Regionalleiter,
+  Helfer, einsatzbereit; Liste je Region mit allen Regionalleitern (auch weitere Regionalleiter derselben
+  Region, eigener Name mit „(du)“) und Helfern mit Bereitschaft. Helfer haben keinen Standort, daher nur Liste.
+  Reiter Tierheime: Verzeichnis-Tierheime im Gebiet plus registrierte Tierheime der Regionen (blau, freie
+  Plätze), Zähler gesamt / mit App-Zugang / noch nicht registriert.
 - **Reiter Tierheime:** Verzeichnis öffentlich bekannter Tierheime (statische Datei
   `karten/tierheime.json` mit Name, Straße, PLZ, Ort, Telefon, Quelle und Stand, Lage genähert über den
   PLZ-Mittelpunkt). Punkte auf der Karte, Bereiche mit Tierheim eingefärbt, Zahl je Bereich; Bereich

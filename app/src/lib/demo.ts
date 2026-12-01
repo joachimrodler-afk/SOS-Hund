@@ -8,6 +8,7 @@
  * Demo-Zugänge (Name / PIN):
  *   Demo Admin       123456   Admin
  *   Rita Regional    222222   Regionalleiterin LK München
+ *   Rolf Zweitleiter 223223   zweiter Regionalleiter LK München
  *   Max Muster       111111   Mitglied LK München
  *   Mia Helfer       333333   Mitglied LK München + LK Freising
  *   Vera Veterinär   444444   Veterinäramt LK München
@@ -17,7 +18,7 @@ import { sicherSchreiben } from './api';
 import code from '../../../apps-script/Code.gs?raw';
 import { backendLaden, gasDienste, neueTabelle, sha256 } from './gasMock.js';
 
-const KEY = 'sos.demo.v19';
+const KEY = 'sos.demo.v20';
 const KEY_DATEIEN = 'sos.demo.dateien';
 
 export const DEMO_ZUGAENGE = [
@@ -126,6 +127,7 @@ function beispieldaten() {
   const neu = (vorname: string, nachname: string, rolle: string, regionen: string[], pin: string, extra: Record<string, string> = {}) =>
     intern.mitgliedSchreiben_({ vorname, nachname, rolle, regionen: regionen.join(','), telefon: extra.telefon ?? '0170 0000000', email: extra.email ?? '', organisation: extra.organisation ?? '' }, pin);
   neu('Rita', 'Regional', 'regionalleiter', [muc], '222222', { telefon: '0170 2222222' });
+  neu('Rolf', 'Zweitleiter', 'regionalleiter', [muc], '223223', { telefon: '0170 2232232' }); // zweite Regionalleitung derselben Region
   neu('Max', 'Muster', 'mitglied', [muc], '111111', { telefon: '0171 1111111' });
   neu('Maximilian', 'Muster', 'mitglied', [fs], '119119', { telefon: '+49 171 1111111' }); // doppelt registriert – zum Ausprobieren „Zusammenführen“
   neu('Mia', 'Helfer', 'mitglied', [muc, fs], '333333', { telefon: '0172 3333333' });

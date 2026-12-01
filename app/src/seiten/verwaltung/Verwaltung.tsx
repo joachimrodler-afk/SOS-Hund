@@ -18,7 +18,7 @@ function Inhalt() {
         <Zeile zu="/verwaltung/tierheime" icon="pfote" titel="Aufnahmefähige Tierheime" text="Freie Plätze, Tierheime einladen" />
         <Zeile zu="/verwaltung/regionen" icon="karte" titel="Regionen" text={admin ? 'PLZ-Bereiche und Nachbarregionen' : 'Übersicht'} />
         {admin && <Zeile zu="/nachrichten" icon="sprechblase" titel="Nachrichten" text="Von Regionalleitern lesen und beantworten" rechts={zahl(daten?.nachrichten)} />}
-        {admin && <Zeile zu="/verwaltung/karte" icon="karte" titel="Deutschlandkarte" text="Regionalleiter und Helfer, vergebene Gebiete und Lücken" />}
+        <Zeile zu="/verwaltung/karte" icon="karte" titel={admin ? 'Deutschlandkarte' : 'Karte meiner Region'} text={admin ? 'Regionalleiter und Helfer, vergebene Gebiete und Lücken' : 'Regionalleiter, Helfer und Tierheime deiner Region'} />
         <Zeile zu="/verwaltung/mitteilung" icon="glocke" titel="Mitteilung senden" text={admin ? 'Push an alle oder einzelne Regionen' : 'Push an deine Regionen'} />
         <Zeile zu="/export" icon="download" titel="Export" text="Anfragen als CSV oder PDF" />
         {admin && <Zeile zu="/verwaltung/einstellungen" icon="zahnrad" titel="Einstellungen" text="Texte, Eskalation, Datenschutz" />}
