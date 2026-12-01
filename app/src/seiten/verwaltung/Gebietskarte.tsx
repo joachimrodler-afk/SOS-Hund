@@ -7,7 +7,7 @@ import { Fehler, Hinweis, Laden, Seite, useLaden } from '../../components/ui';
 import { api } from '../../lib/api';
 import type { Region, Tierheim } from '../../lib/model';
 import { zuordnen } from '../../lib/plz';
-import { verzeichnisLaden, type VerzeichnisTierheim } from '../../lib/verzeichnis';
+import { istRegistriert, verzeichnisLaden, type VerzeichnisTierheim } from '../../lib/verzeichnis';
 
 interface Bereich {
   type: 'Feature';
@@ -260,9 +260,10 @@ function Inhalt() {
     <div className="space-y-4">
       {umschalter}
       {modus === 'tierheime' ? (
-        <div className="grid grid-cols-2 gap-2 text-center">
+        <div className="grid grid-cols-3 gap-2 text-center">
           {kachel(verzeichnis.daten?.tierheime.length ?? '…', 'Tierheime im Verzeichnis')}
-          {kachel(registriert.daten?.length ?? (registriert.fehler ? '–' : '…'), 'Tierheime mit App-Zugang')}
+          {kachel(registriert.daten?.length ?? (registriert.fehler ? '–' : '…'), 'mit App-Zugang (registriert)')}
+          {kachel(verzeichnis.daten && registriert.daten ? verzeichnis.daten.tierheime.filter((t) => !istRegistriert(t, registriert.daten!)).length : '…', 'noch nicht registriert')}
         </div>
       ) : modus === 'leiter' ? (
         <div className="grid grid-cols-2 gap-2 text-center sm:grid-cols-4">

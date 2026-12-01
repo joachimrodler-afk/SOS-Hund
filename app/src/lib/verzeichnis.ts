@@ -35,3 +35,18 @@ export function entfernungKm(lat1: number, lon1: number, lat2: number, lon2: num
   const a = Math.sin(((lat2 - lat1) * r) / 2) ** 2 + Math.cos(lat1 * r) * Math.cos(lat2 * r) * Math.sin(((lon2 - lon1) * r) / 2) ** 2;
   return 12742 * Math.asin(Math.sqrt(a));
 }
+
+/** Straße vergleichbar machen („Hauptstraße 5“ = „Hauptstr. 5“) */
+export function strasseNorm(s: string): string {
+  return s.toLowerCase().replace(/ß/g, 'ss').replace(/stra?sse/g, 'str').replace(/[^a-z0-9äöü]/g, '');
+}
+
+/** Gehört der Verzeichnis-Eintrag zu einem registrierten Tierheim (gleiche PLZ und Straße)? */
+export function istRegistriert(v: VerzeichnisTierheim, konten: { plz?: string; strasse?: string }[]): boolean {
+  const s = strasseNorm(v.strasse);
+  return konten.some((k) => {
+    if (!k.plz || k.plz !== v.plz || !k.strasse) return false;
+    const t = strasseNorm(k.strasse);
+    return !!s && !!t && (s === t || s.startsWith(t) || t.startsWith(s));
+  });
+}
