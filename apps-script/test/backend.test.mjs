@@ -550,6 +550,25 @@ const mitChip = behoerdeAnlegen({ ...anfrage, hund: { ...anfrage.hund, chip: '27
   assert.equal(ok(aufruf('anfrage_detail', { id: tA.id }, ps.token)).details.protokoll.uebernehmer, 'Pflegestelle Pflege', 'Pflegestelle sieht das Protokoll');
 }
 
+// Anfrage → Auftrag: freigegebene Meldungen sind bestätigt, Mitglieder-Anfragen erst nach Bestätigung durch die Regionalleitung
+{
+  const behoerdenFall = ok(aufruf('anfragen_liste', {}, admin.token)).find((x) => x.quelle === 'behoerde' && !['ungeprueft', 'angebot', 'verworfen'].includes(x.status));
+  if (behoerdenFall) assert.equal(behoerdenFall.bestaetigt, true, 'freigegebene Behörden-Meldung ist ein Auftrag');
+  const mA = ok(aufruf('anfrage_anlegen', { ...anfrage, beschreibung: 'Bestätigungs-Test' }, max.token));
+  const vorher = ok(aufruf('anfrage_detail', { id: mA.id }, rita.token));
+  assert.equal(vorher.bestaetigt, false, 'Mitglieder-Anfrage ist noch kein Auftrag');
+  assert.equal(vorher.rechte.bestaetigen, true, 'Regionalleitung darf bestätigen');
+  assert.equal(ok(aufruf('anfrage_detail', { id: mA.id }, max.token)).rechte.bestaetigen, false, 'Mitglied darf nicht bestätigen');
+  nein(aufruf('anfrage_bestaetigen', { id: mA.id }, max.token), 'Mitglied bestätigt nicht');
+  const nachher = ok(aufruf('anfrage_bestaetigen', { id: mA.id }, rita.token));
+  assert.equal(nachher.bestaetigt, true);
+  assert.equal(nachher.rechte.bestaetigen, false);
+  assert.ok(nachher.verlauf.some((v) => v.aktion === 'Als Auftrag bestätigt'));
+  assert.equal(ok(aufruf('anfrage_detail', { id: mA.id }, max.token)).bestaetigt, true, 'Helfer sieht den Auftrag');
+  const rA = ok(aufruf('anfrage_anlegen', { ...anfrage, beschreibung: 'von der Regionalleitung' }, rita.token));
+  assert.equal(ok(aufruf('anfrage_detail', { id: rA.id }, max.token)).bestaetigt, true, 'von der Regionalleitung angelegt = sofort Auftrag');
+}
+
 // Behörden: nur eigene Fälle, Aktenzeichen, Helfer anonym
 {
   const vet2 = neu('behoerde', [muc], 'Otto', 'Ordnung', { organisation: 'Ordnungsamt' });

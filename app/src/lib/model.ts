@@ -122,6 +122,8 @@ export interface AnfrageKurz {
   id: string;
   /** Einsatz beendet, eigene Zeit/km fehlen noch */
   angabeFehlt?: boolean;
+  /** vom Netzwerk bestätigt (freigegeben bzw. von der Regionalleitung bestätigt) – dann heißt der Fall „Auftrag“ */
+  bestaetigt?: boolean;
   /** Gesamtampel der Gefahrenbeurteilung (höchste Gefahr) */
   ampel?: '' | 'rot' | 'gelb' | 'gruen';
   nummer: string;
@@ -159,7 +161,7 @@ export interface VerlaufEintrag {
 export interface AnfrageDetail extends AnfrageKurz {
   details: Partial<Omit<AnfrageEingabe, 'dringlichkeit'>> & { hund?: Partial<Hund>; adresse?: Partial<Adresse>; auftraggeber?: Partial<Auftraggeber>; einsatz?: Einsatz; transport?: Transport | null; kartenZiele?: KartenZiel[]; kosten?: Kosten; angebot?: Angebot; protokoll?: Protokoll };
   verlauf: VerlaufEintrag[];
-  rechte: { bearbeiten: boolean; leiten: boolean; uebernehmen: boolean; helfen: boolean; zurueckgeben: boolean; aendern: boolean; eigene: boolean; imTeam?: boolean; abrechnen?: boolean; kostenAngabe?: boolean };
+  rechte: { bearbeiten: boolean; leiten: boolean; uebernehmen: boolean; helfen: boolean; zurueckgeben: boolean; aendern: boolean; eigene: boolean; imTeam?: boolean; bestaetigen?: boolean; abrechnen?: boolean; kostenAngabe?: boolean };
   team: { id: string; name: string; telefon: string; rolle: string; einsatzRolle?: EinsatzRolle | ''; material?: MaterialPosten[] }[];
 }
 

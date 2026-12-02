@@ -129,6 +129,7 @@ var AKTIONEN = {
   transport_setzen: { recht: 'angemeldet', fn: transportSetzen_ },
   karte_ziel: { recht: 'angemeldet', fn: karteZiel_ },
   protokoll_speichern: { recht: 'angemeldet', fn: protokollSpeichern_ },
+  anfrage_bestaetigen: { recht: 'angemeldet', fn: anfrageBestaetigen_ },
   kosten_abrechnen: { recht: 'angemeldet', fn: kostenAbrechnen_ },
   kosten_angabe: { recht: 'helfer', fn: kostenAngabe_ },
   standort_senden: { recht: 'helfer', fn: standortSenden_ },
@@ -1230,6 +1231,7 @@ function anfrageKurz_(a, s) {
     anonymisiert: String(a.anonymisiert) === 'true',
     fotos: (d.fotos || []).length,
     ampel: s && (s.rolle === 'behoerde' || istAufnahme_(s.rolle)) ? '' : ampelGesamt_((d.einsatz || {}).ampel),
+    bestaetigt: istBestaetigt_(a, d),
     angabeFehlt: !!s && KOSTEN_ANGABE_STATUS.indexOf(a.status) >= 0 && imTeam_(a, s.mitgliedId) && !((d.kosten || {}).angaben || {})[s.mitgliedId],
   };
   return o;
@@ -1287,6 +1289,7 @@ function anfrageDetail_(d, s) {
     aendern: leitetRegion_(s, a.region) || (a.erstelltVon === s.mitgliedId && ['ungeprueft', 'angebot', 'offen'].indexOf(a.status) >= 0),
     eigene: a.erstelltVon === s.mitgliedId,
     imTeam: imTeam_(a, s.mitgliedId),
+    bestaetigen: leitetRegion_(s, a.region) && !istBestaetigt_(a, details_(a)) && ['offen', 'uebernommen', 'vor_ort', 'gesichert'].indexOf(a.status) >= 0,
     abrechnen: leitetRegion_(s, a.region) && KOSTEN_ANGABE_STATUS.indexOf(a.status) >= 0,
     kostenAngabe: imTeam_(a, s.mitgliedId) && KOSTEN_ANGABE_STATUS.indexOf(a.status) >= 0,
   };
@@ -1349,6 +1352,8 @@ function anfrageAnlegen_(d, s) {
     else pushAnLeitung_([], 'Anfrage ohne Region', b.nummer + ': PLZ ' + daten.adresse.plz + ' gehört zu keiner Region.', '#/anfragen/' + b.id);
     return b;
   }
+  // legt die Regionalleitung der Region (oder ein Admin) selbst an, ist es sofort ein bestätigter Auftrag
+  if (leitetRegion_(s, regionFuerPlz_(daten.adresse.plz))) daten.bestaetigt = { von: s.name, am: jetzt_() };
   var erg = anfrageSpeichern_(daten, dringlichkeit_(d.dringlichkeit), 'mitglied', 'offen', s, d.fotos);
   erg.benachrichtigt = sosPush_(anfrageHolen_(erg.id), 'neu', s.mitgliedId);
   if (!erg.region) pushAnLeitung_([], 'Anfrage ohne Region', erg.nummer + ': PLZ ' + daten.adresse.plz + ' gehört zu keiner Region.', '#/anfragen/' + erg.id);
@@ -2025,6 +2030,28 @@ function karteZiel_(d, s) {
  * Übernahmeprotokoll: wer den Hund übernimmt (Helfer, Pflegestelle oder Tierheim), bis wann eine Endlösung
  * gefunden sein muss, kurzer Befund zu Typ und Zustand. Druckbar als PDF (Seite /anfragen/:id/protokoll).
  */
+/** Vom Netzwerk bestätigt = Auftrag: freigegebene Meldungen (öffentlich, Behörde) oder von der Regionalleitung bestätigte Mitglieder-Anfragen */
+function istBestaetigt_(a, d) {
+  if (['ungeprueft', 'angebot', 'verworfen'].indexOf(a.status) >= 0) return false;
+  return a.quelle !== 'mitglied' || !!(d && d.bestaetigt);
+}
+
+/** Regionalleitung bestätigt eine von einem Mitglied angelegte Anfrage als Auftrag */
+function anfrageBestaetigen_(d, s) {
+  var a = anfrageHolen_(d.id);
+  if (!leitetRegion_(s, a.region)) throw fehler_('Nur die Regionalleitung kann bestätigen', 403);
+  if (istBestaetigt_(a, details_(a))) return anfrageDetail_({ id: d.id }, s);
+  if (['offen', 'uebernommen', 'vor_ort', 'gesichert'].indexOf(a.status) < 0) throw fehler_('Diese Anfrage kann nicht mehr bestätigt werden', 400);
+  mitSperre_(function () {
+    aktualisiereZeile_('Anfragen', 'id', a.id, function (r) {
+      var j = details_(r); j.bestaetigt = { von: s.name, am: jetzt_() }; r.json = JSON.stringify(j); r.geaendert = txt_(jetzt_()); return r;
+    });
+    verlauf_(a.id, s, 'Als Auftrag bestätigt', '', '');
+  });
+  protokoll_(s, 'als Auftrag bestätigt', a.id);
+  return anfrageDetail_({ id: d.id }, s);
+}
+
 function protokollSpeichern_(d, s) {
   var a = anfrageHolen_(d.id);
   if (!darfBearbeiten_(a, s) || s.rolle === 'behoerde' || istAufnahme_(s.rolle)) throw fehler_('Keine Berechtigung', 403);

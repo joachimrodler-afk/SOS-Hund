@@ -18,7 +18,7 @@ import { sicherSchreiben } from './api';
 import code from '../../../apps-script/Code.gs?raw';
 import { backendLaden, gasDienste, neueTabelle, sha256 } from './gasMock.js';
 
-const KEY = 'sos.demo.v22';
+const KEY = 'sos.demo.v23';
 const KEY_DATEIEN = 'sos.demo.dateien';
 
 export const DEMO_ZUGAENGE = [
@@ -269,7 +269,7 @@ function beispieldaten() {
     hund: { rasse: 'Podenco', groesse: 'mittel', farbe: 'rot-weiß', alter: '2 Jahre', geschlecht: 'Hündin', merkmale: 'Sicherheitsgeschirr', name: 'Luna', anzahl: 1, chip: '642093400123456', impfstatus: 'geimpft', bezugsperson: 'nein' },
     adresse: basis('85716', 'Unterschleißheim', 'Feldweg am Lohhofer See'),
     auftraggeber: { name: 'Tierschutzverein Nord', organisation: 'Tierschutzverein', telefon: '089 3333333', email: '', erreichbar: '' },
-  }, rita)).id;
+  }, max)).id; // von einem Mitglied angelegt – noch nicht von der Regionalleitung bestätigt (heißt „Anfrage“)
   ok(aufruf('anfrage_uebernehmen', { id: a3, notiz: 'Falle ist im Auto', rolle: 'P1' }, max));
   ok(aufruf('anfrage_helfen', { id: a3, rolle: 'P2' }, mia));
   // Einsatzplanung wie im Handout: Ampel und Material je Helfer

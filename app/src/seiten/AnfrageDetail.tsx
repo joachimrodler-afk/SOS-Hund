@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { NurAngemeldet } from '../components/Anmelden';
 import { DringlichkeitMarke, StatusMarke, TelLink } from '../components/Anfrage';
@@ -40,9 +40,11 @@ const NAECHSTER: Partial<Record<Status, Status[]>> = {
   gesichert: ['abgeschlossen'],
 };
 
-function Inhalt({ id }: { id: string }) {
+function Inhalt({ id, setTitel }: { id: string; setTitel: (t: string) => void }) {
   const s = useSitzung()!;
   const { daten: a, setDaten, fehler, laedt, neu } = useLaden(() => api<Detail>('anfrage_detail', { id }), [id]);
+  // Auftrag erst, wenn das Netzwerk den Fall bestätigt hat (Freigabe bzw. Bestätigung durch die Regionalleitung)
+  useEffect(() => { setTitel(a?.bestaetigt ? 'Auftrag' : 'Anfrage'); }, [a?.bestaetigt, setTitel]);
   const [arbeitet, setArbeitet] = useState('');
   const [fehler2, setFehler2] = useState('');
   const [meldung, setMeldung] = useState('');
@@ -191,6 +193,15 @@ function Inhalt({ id }: { id: string }) {
                 Verwerfen und Nummer sperren
               </Knopf>
             )}
+          </div>
+        )}
+        {a.rechte.bestaetigen && (
+          <div className="karte space-y-2 p-4">
+            <p className="font-semibold">Anfrage eines Mitglieds bestätigen</p>
+            <p className="text-sm text-slate-500">Ein Mitglied hat diese Anfrage angelegt. Mit der Bestätigung durch die Regionalleitung wird daraus ein Auftrag.</p>
+            <Knopf className="w-full" laedt={arbeitet === 'bestaetigen'} onClick={() => aktion('bestaetigen', 'anfrage_bestaetigen')}>
+              <Icon name="haken" className="h-5 w-5" /> Als Auftrag bestätigen
+            </Knopf>
           </div>
         )}
         {a.rechte.uebernehmen && (
@@ -357,9 +368,10 @@ function Inhalt({ id }: { id: string }) {
 
 export default function AnfrageDetail() {
   const { id = '' } = useParams();
+  const [titel, setTitel] = useState('Anfrage');
   return (
-    <Seite titel="Auftrag">
-      <NurAngemeldet><Inhalt key={id} id={id} /></NurAngemeldet>
+    <Seite titel={titel}>
+      <NurAngemeldet><Inhalt key={id} id={id} setTitel={setTitel} /></NurAngemeldet>
     </Seite>
   );
 }

@@ -180,7 +180,11 @@ dürfen, jeder Abruf ins Zugriffsprotokoll, bei der Anonymisierung in den Papier
   Kurzinfo daneben. Der Zustand wird pro Gerät gemerkt. Alles, was aufgeht, lässt sich wieder schließen.
 - „Equipment im Einsatz“ startet zugeklappt; im laufenden Einsatz starten auch Auftraggeber und Verlauf
   zugeklappt.
-- Die Seite eines einzelnen Falls heißt oben „Auftrag“ (die Liste bleibt „Anfragen“).
+- Titel der Seite eines einzelnen Falls: „Auftrag“, sobald das Netzwerk den Fall bestätigt hat, sonst
+  „Anfrage“ (die Liste bleibt „Anfragen“). Bestätigt = freigegebene öffentliche/Behörden-Meldung, oder bei
+  Anfragen von Mitgliedern die Bestätigung durch die Regionalleitung (Karte „Anfrage eines Mitglieds
+  bestätigen“ mit Knopf „Als Auftrag bestätigen“, Aktion `anfrage_bestaetigen`, Verlaufseintrag „Als Auftrag
+  bestätigt“). Legt die Regionalleitung der Region oder ein Admin selbst an, ist es sofort ein Auftrag.
 - Unter der Kopfkarte eine Sprungleiste (Karte · Einsatz · Ort · Hund · Kontakt · Verlauf), die die Karte
   öffnet und hinscrollt. Die Team-Liste steht nur noch unter „Rollen und Material“ (außer für Behörden).
 
