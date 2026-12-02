@@ -195,7 +195,8 @@ dürfen, jeder Abruf ins Zugriffsprotokoll, bei der Anonymisierung in den Papier
   und „Abbrechen“ (wer nicht übernehmen darf, sieht nur „Abbrechen“).
   Bereiche: Prüfen & Angebot = Prüf-Karte und Angebot-Karte („Am Telefon angenommen“ usw.); Unterbringung =
   Karte Transportziel; Abrechnung = Kosten/Abrechnen. Das Backend prüft dasselbe (409). Ist niemand
-  zuständig, wird automatisch zuständig, wer handelt. Hinweis „Unterbringung: <Name> (<Rolle>) kümmert sich“ auch in der Einsatz-Ansicht.
+  zuständig, wird automatisch zuständig, wer handelt. In der Karte Unterbringung bzw. beim Transportziel der Einsatz-Ansicht steht
+  „Du kümmerst dich um die Unterbringung“ oder – bei jemand anderem – nur der Sperr-Hinweis (keine Doppelung).
   Lange Listen stückweise: Tierheime und Pflegestellen je 20, Verzeichnis zuerst 5, dann Knopf
   „Nächste 20 (… weitere)“ und „Zuklappen“.
 

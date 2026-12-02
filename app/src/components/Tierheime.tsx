@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { api } from '../lib/api';
 import { klassen, vorZeit } from '../lib/helfer';
 import { AufgabeSperre } from './Aufgaben';
-import { EIGNUNG, ROLLEN_NAME, ZUSAGE_KLASSE, ZUSAGE_NAME, type AnfrageDetail, type KartenZiel, type Tierheim, type Transport } from '../lib/model';
+import { useSitzung } from '../lib/sitzung';
+import { EIGNUNG, ZUSAGE_KLASSE, ZUSAGE_NAME, type AnfrageDetail, type KartenZiel, type Tierheim, type Transport } from '../lib/model';
 import { TelLink } from './Anfrage';
 import { Icon } from './Icon';
 import { Feld, Fehler, Hinweis, Knopf, Laden, useLaden } from './ui';
@@ -206,12 +207,14 @@ export function ZusageStand({ tr }: { tr: Transport }) {
 
 /** Hinweis, wer sich um die Unterbringung kümmert (Aufgabe der Leitung bzw. vom Helfer übernommen) */
 export function UnterbringungHinweis({ a }: { a: AnfrageDetail }) {
+  const s = useSitzung()!;
   const z = a.details.aufgaben?.unterbringung;
-  if (!z) return null;
+  // Kümmert sich jemand anderes, steht das schon im Sperr-Hinweis darunter
+  if (!z || z.id !== s.mitgliedId) return null;
   return (
     <p className="flex items-start gap-2 rounded-xl bg-indigo-50 px-3 py-2 text-sm font-semibold text-indigo-900 ring-1 ring-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-100 dark:ring-indigo-800">
       <Icon name="personen" className="mt-0.5 h-4 w-4 shrink-0" />
-      <span>Unterbringung: {z.name} ({ROLLEN_NAME[z.rolle] ?? z.rolle}) kümmert sich</span>
+      <span>Du kümmerst dich um die Unterbringung</span>
     </p>
   );
 }
