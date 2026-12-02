@@ -221,7 +221,7 @@ function Inhalt({ id, setTitel }: { id: string; setTitel: (t: string) => void })
         )}
         {!mitPlanung && a.rechte.leiten && s.rolle !== 'behoerde' && !a.anonymisiert && !['abgeschlossen', 'abgebrochen', 'verworfen'].includes(a.status) && (
           <div className="karte space-y-2 p-4">
-            <p className="font-semibold">Transportziel vorab anfragen</p>
+            <p className="font-semibold">Unterbringung</p>
             <p className="text-sm text-slate-500">Schon vor der Übernahme klären, wer den Hund aufnimmt. Tierheime und Pflegestellen mit App-Zugang sagen in der App zu; das Team kann das Ziel später noch ändern.</p>
             <TransportZiel a={a} setA={setDaten} />
           </div>

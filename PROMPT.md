@@ -177,7 +177,7 @@ dürfen, jeder Abruf ins Zugriffsprotokoll, bei der Anonymisierung in den Papier
   Verzeichnis (ohne App) trägt das Team nach dem Anruf ein („Telefonisch zugesagt“ / „Kein Platz“). Ziel mit
   Zusage-Stand steht oben im Fall und in der Anfragen-Liste („Ziel: … · ✓ Aufnahme zugesagt“), also schon vor
   „Ich übernehme“. Die Regionalleitung kann das Ziel schon vor der Übernahme bzw. beim Prüfen/Freigeben
-  anfragen (Karte „Transportziel vorab anfragen“, solange noch kein Team da ist).
+  anfragen (Karte „Unterbringung“, solange noch kein Team da ist).
   Zuordnen in zwei Wegen: „In der App anfragen“ (Push, „angefragt“, Zusage/„Kein Platz“) oder „Telefonisch
   geklärt“ = direkt zuordnen ohne Rückmeldung (Stand „Zugeordnet (telefonisch geklärt)“, Ziel mit App bekommt
   Info-Push „Hund kommt zu Ihnen“, keine Zusage-Knöpfe). Verzeichnis-Ziele immer direkt. Parameter `modus`.
