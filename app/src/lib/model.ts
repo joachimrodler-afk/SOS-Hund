@@ -124,6 +124,8 @@ export interface AnfrageKurz {
   angabeFehlt?: boolean;
   /** vom Netzwerk bestätigt (freigegeben bzw. von der Regionalleitung bestätigt) – dann heißt der Fall „Auftrag“ */
   bestaetigt?: boolean;
+  /** Transportziel mit Stand der Aufnahme-Zusage – schon vor der Übernahme sichtbar */
+  ziel?: { name: string; art: 'tierheim' | 'pflegestelle'; zusage: Zusage | '' } | null;
   /** Gesamtampel der Gefahrenbeurteilung (höchste Gefahr) */
   ampel?: '' | 'rot' | 'gelb' | 'gruen';
   nummer: string;
@@ -161,7 +163,7 @@ export interface VerlaufEintrag {
 export interface AnfrageDetail extends AnfrageKurz {
   details: Partial<Omit<AnfrageEingabe, 'dringlichkeit'>> & { hund?: Partial<Hund>; adresse?: Partial<Adresse>; auftraggeber?: Partial<Auftraggeber>; einsatz?: Einsatz; transport?: Transport | null; kartenZiele?: KartenZiel[]; kosten?: Kosten; angebot?: Angebot; protokoll?: Protokoll };
   verlauf: VerlaufEintrag[];
-  rechte: { bearbeiten: boolean; leiten: boolean; uebernehmen: boolean; helfen: boolean; zurueckgeben: boolean; aendern: boolean; eigene: boolean; imTeam?: boolean; bestaetigen?: boolean; abrechnen?: boolean; kostenAngabe?: boolean };
+  rechte: { bearbeiten: boolean; leiten: boolean; uebernehmen: boolean; helfen: boolean; zurueckgeben: boolean; aendern: boolean; eigene: boolean; imTeam?: boolean; aufnahmeAntworten?: boolean; bestaetigen?: boolean; abrechnen?: boolean; kostenAngabe?: boolean };
   team: { id: string; name: string; telefon: string; rolle: string; einsatzRolle?: EinsatzRolle | ''; material?: MaterialPosten[] }[];
 }
 
@@ -369,7 +371,22 @@ export interface Transport {
   gewaehltVon: string;
   gewaehltAm: string;
   notiz: string;
+  /** Aufnahme-Zusage des Ziels: angefragt → zugesagt / abgelehnt */
+  zusage?: Zusage;
+  zusageVon?: string;
+  zusageAm?: string;
+  zusageNotiz?: string;
+  /** Zusage telefonisch vom Team eingetragen (Ziel ohne App-Zugang) */
+  telefonisch?: boolean;
 }
+
+export type Zusage = 'angefragt' | 'zugesagt' | 'abgelehnt';
+export const ZUSAGE_NAME: Record<Zusage, string> = { angefragt: 'Aufnahme angefragt', zugesagt: 'Aufnahme zugesagt', abgelehnt: 'Aufnahme abgelehnt' };
+export const ZUSAGE_KLASSE: Record<Zusage, string> = {
+  angefragt: 'bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-100',
+  zugesagt: 'bg-green-100 text-green-900 dark:bg-green-900/40 dark:text-green-100',
+  abgelehnt: 'bg-red-100 text-red-900 dark:bg-red-900/40 dark:text-red-100',
+};
 
 /** Angebot der Regionalleitung nach der Prüfung einer öffentlichen Meldung */
 export type Kategorie = 'einfach' | 'mittel' | 'schwer';

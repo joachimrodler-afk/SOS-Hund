@@ -130,6 +130,7 @@ var AKTIONEN = {
   karte_ziel: { recht: 'angemeldet', fn: karteZiel_ },
   protokoll_speichern: { recht: 'angemeldet', fn: protokollSpeichern_ },
   anfrage_bestaetigen: { recht: 'angemeldet', fn: anfrageBestaetigen_ },
+  aufnahme_antworten: { recht: 'angemeldet', fn: aufnahmeAntworten_ },
   kosten_abrechnen: { recht: 'angemeldet', fn: kostenAbrechnen_ },
   kosten_angabe: { recht: 'helfer', fn: kostenAngabe_ },
   standort_senden: { recht: 'helfer', fn: standortSenden_ },
@@ -1230,6 +1231,7 @@ function anfrageKurz_(a, s) {
     meine: !!s && (a.uebernommenVon === s.mitgliedId || a.erstelltVon === s.mitgliedId || helferListe_(a).some(function (h) { return h.id === s.mitgliedId; })),
     anonymisiert: String(a.anonymisiert) === 'true',
     fotos: (d.fotos || []).length,
+    ziel: d.transport ? { name: d.transport.name, art: d.transport.art || 'tierheim', zusage: d.transport.zusage || '' } : null,
     ampel: s && (s.rolle === 'behoerde' || istAufnahme_(s.rolle)) ? '' : ampelGesamt_((d.einsatz || {}).ampel),
     bestaetigt: istBestaetigt_(a, d),
     angabeFehlt: !!s && KOSTEN_ANGABE_STATUS.indexOf(a.status) >= 0 && imTeam_(a, s.mitgliedId) && !((d.kosten || {}).angaben || {})[s.mitgliedId],
@@ -1289,6 +1291,7 @@ function anfrageDetail_(d, s) {
     aendern: leitetRegion_(s, a.region) || (a.erstelltVon === s.mitgliedId && ['ungeprueft', 'angebot', 'offen'].indexOf(a.status) >= 0),
     eigene: a.erstelltVon === s.mitgliedId,
     imTeam: imTeam_(a, s.mitgliedId),
+    aufnahmeAntworten: !!s && !!(o.details.transport && o.details.transport.tierheimId) && o.details.transport.tierheimId === s.mitgliedId && ['abgeschlossen', 'abgebrochen', 'verworfen'].indexOf(a.status) < 0,
     bestaetigen: leitetRegion_(s, a.region) && !istBestaetigt_(a, details_(a)) && ['offen', 'uebernommen', 'vor_ort', 'gesichert'].indexOf(a.status) >= 0,
     abrechnen: leitetRegion_(s, a.region) && KOSTEN_ANGABE_STATUS.indexOf(a.status) >= 0,
     kostenAngabe: imTeam_(a, s.mitgliedId) && KOSTEN_ANGABE_STATUS.indexOf(a.status) >= 0,
@@ -1983,7 +1986,7 @@ function transportSetzen_(d, s) {
     aktualisiereZeile_('Anfragen', 'id', a.id, function (r) {
       var j = details_(r);
       j.transport = th ? { tierheimId: th.id, art: th.art || 'tierheim', verzeichnisId: th.verzeichnisId || '', name: th.name, telefon: th.telefon, strasse: th.strasse, plz: th.plz, ort: th.ort,
-        gewaehltVon: s.name, gewaehltAm: jetzt_(), notiz: txtFeld_(d.notiz, 200) } : null;
+        gewaehltVon: s.name, gewaehltAm: jetzt_(), notiz: txtFeld_(d.notiz, 200), zusage: 'angefragt' } : null;
       if (th) j.kartenZiele = []; // Vorauswahl auf der Karte ist erledigt, sobald ein Ziel feststeht
       r.json = JSON.stringify(j);
       r.geaendert = txt_(jetzt_());
@@ -1991,7 +1994,7 @@ function transportSetzen_(d, s) {
     });
     verlauf_(a.id, s, th ? 'Transportziel: ' + th.name : 'Transportziel entfernt', '', d.notiz);
   });
-  if (th && th.id) pushSenden_('uebernahme', 'Hund kommt zu Ihnen', a.nummer + ': ' + (details_(a).beschreibung || '') + ' – bitte Platz bereithalten.', '#/anfragen/' + a.id, null, [th.id]);
+  if (th && th.id) pushSenden_('uebernahme', 'Aufnahme angefragt', a.nummer + ': ' + (details_(a).beschreibung || '') + ' – bitte in der App zusagen oder ablehnen.', '#/anfragen/' + a.id, null, [th.id]);
   return anfrageDetail_({ id: d.id }, s);
 }
 
@@ -2037,6 +2040,41 @@ function istBestaetigt_(a, d) {
 }
 
 /** Regionalleitung bestätigt eine von einem Mitglied angelegte Anfrage als Auftrag */
+/**
+ * Aufnahme-Zusage zum Transportziel: das Tierheim / die Pflegestelle antwortet selbst in der App.
+ * Ziele aus dem Verzeichnis (ohne App-Zugang) trägt das Team nach dem Anruf ein (telefonisch).
+ */
+function aufnahmeAntworten_(d, s) {
+  var a = anfrageHolen_(d.id);
+  var tr = details_(a).transport;
+  if (!tr) throw fehler_('Noch kein Transportziel gewählt', 400);
+  var zusage = d.zusage === 'zugesagt' ? 'zugesagt' : d.zusage === 'abgelehnt' ? 'abgelehnt' : '';
+  if (!zusage) throw fehler_('Bitte zusagen oder ablehnen', 400);
+  var selbst = !!tr.tierheimId && tr.tierheimId === s.mitgliedId;
+  var telefonisch = !tr.tierheimId && darfBearbeiten_(a, s) && s.rolle !== 'behoerde' && !istAufnahme_(s.rolle);
+  if (!selbst && !telefonisch) throw fehler_('Keine Berechtigung', 403);
+  if (['abgeschlossen', 'abgebrochen', 'verworfen'].indexOf(a.status) >= 0) throw fehler_('Der Fall ist bereits beendet', 400);
+  var notiz = txtFeld_(d.notiz, 200);
+  mitSperre_(function () {
+    aktualisiereZeile_('Anfragen', 'id', a.id, function (r) {
+      var j = details_(r);
+      if (!j.transport) throw fehler_('Noch kein Transportziel gewählt', 400);
+      j.transport.zusage = zusage; j.transport.zusageVon = s.name; j.transport.zusageAm = jetzt_();
+      j.transport.zusageNotiz = notiz; j.transport.telefonisch = telefonisch;
+      r.json = JSON.stringify(j); r.geaendert = txt_(jetzt_()); return r;
+    });
+    verlauf_(a.id, s, (zusage === 'zugesagt' ? 'Aufnahme zugesagt: ' : 'Aufnahme abgelehnt: ') + tr.name + (telefonisch ? ' (telefonisch)' : ''), '', notiz);
+  });
+  if (selbst) {
+    var team = [a.uebernommenVon].concat(helferListe_(a).map(function (h) { return h.id; })).filter(Boolean);
+    var titel = zusage === 'zugesagt' ? 'Aufnahme zugesagt' : 'Aufnahme abgelehnt – bitte anderes Ziel wählen';
+    var text = a.nummer + ': ' + tr.name + (notiz ? ' – ' + notiz : '');
+    if (team.length) pushSenden_('uebernahme', titel, text, '#/anfragen/' + a.id, null, team);
+    pushSenden_('verwaltung', titel, text, '#/anfragen/' + a.id, null, leitung_([a.region]).filter(function (id) { return team.indexOf(id) < 0; }));
+  }
+  return anfrageDetail_({ id: d.id }, s);
+}
+
 function anfrageBestaetigen_(d, s) {
   var a = anfrageHolen_(d.id);
   if (!leitetRegion_(s, a.region)) throw fehler_('Nur die Regionalleitung kann bestätigen', 403);

@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { klassen, vorZeit } from '../lib/helfer';
-import { DRINGLICHKEIT_NAME, STATUS_NAME, type AnfrageKurz, type Dringlichkeit, type Status } from '../lib/model';
+import { DRINGLICHKEIT_NAME, STATUS_NAME, ZUSAGE_KLASSE, ZUSAGE_NAME, type AnfrageKurz, type Dringlichkeit, type Status } from '../lib/model';
 import { Icon } from './Icon';
 import { AMPEL_KLASSE, AMPEL_NAME } from '../lib/einsatz';
 
@@ -61,12 +61,24 @@ export function AnfrageZeile({ a }: { a: AnfrageKurz }) {
         {a.fotos > 0 && <span className="inline-flex items-center gap-1"><Icon name="kamera" className="h-4 w-4" />{a.fotos}</span>}
         <span className="inline-flex items-center gap-1"><Icon name="uhr" className="h-4 w-4" />{vorZeit(a.erstellt)}</span>
       </p>
+      {a.ziel && <ZielZeile ziel={a.ziel} className="mt-1.5" />}
       {a.uebernommenName && (
         <p className="mt-1.5 text-sm font-semibold text-himmel-700 dark:text-himmel-300">
           Übernommen von {a.uebernommenName}{a.helfer.length ? ` + ${a.helfer.length} Helfer` : ''}
         </p>
       )}
     </Link>
+  );
+}
+
+/** Transportziel mit Stand der Aufnahme-Zusage („Ziel: Tierheim Riem · zugesagt“) */
+export function ZielZeile({ ziel, className }: { ziel: NonNullable<AnfrageKurz['ziel']>; className?: string }) {
+  const z = ziel.zusage || 'angefragt';
+  return (
+    <p className={klassen('flex flex-wrap items-center gap-x-2 gap-y-1 text-sm', className)}>
+      <span className="inline-flex items-center gap-1 font-semibold"><Icon name="route" className="h-4 w-4" />Ziel: {ziel.name}{ziel.art === 'pflegestelle' ? ' (Pflegestelle)' : ''}</span>
+      <span className={klassen('rounded-full px-2 py-0.5 text-xs font-bold', ZUSAGE_KLASSE[z])}>{z === 'zugesagt' ? '✓ ' : z === 'abgelehnt' ? '✗ ' : ''}{ZUSAGE_NAME[z]}</span>
+    </p>
   );
 }
 

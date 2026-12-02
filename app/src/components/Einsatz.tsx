@@ -309,7 +309,7 @@ export function EinsatzPlanung({ a, setA }: { a: AnfrageDetail; setA: (a: Anfrag
         </Abschnitt>
       )}
 
-      <Abschnitt titel="Transportziel (Tierheim oder Pflegestelle)" kurz={a.details.transport?.name ?? 'noch offen'}>
+      <Abschnitt titel="Transportziel (Tierheim oder Pflegestelle)" kurz={a.details.transport ? `${a.details.transport.name} · ${a.details.transport.zusage === 'zugesagt' ? 'zugesagt' : a.details.transport.zusage === 'abgelehnt' ? 'abgelehnt' : 'angefragt'}` : 'noch offen'}>
         <TransportZiel a={a} setA={setA} />
       </Abschnitt>
 

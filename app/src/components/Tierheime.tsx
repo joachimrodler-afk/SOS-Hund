@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { api } from '../lib/api';
 import { klassen, vorZeit } from '../lib/helfer';
-import { EIGNUNG, type AnfrageDetail, type KartenZiel, type Tierheim } from '../lib/model';
+import { EIGNUNG, ZUSAGE_KLASSE, ZUSAGE_NAME, type AnfrageDetail, type KartenZiel, type Tierheim, type Transport } from '../lib/model';
 import { TelLink } from './Anfrage';
 import { Icon } from './Icon';
 import { Feld, Fehler, Hinweis, Knopf, Laden, useLaden } from './ui';
@@ -190,6 +190,19 @@ function useStueckweise<T>(liste: T[], start = SCHRITT) {
 }
 
 /** Transportziel im Fall: Tierheim aus Region und Nachbarregionen wählen */
+/** Stand der Aufnahme-Zusage zum Transportziel */
+export function ZusageStand({ tr }: { tr: Transport }) {
+  const z = tr.zusage || 'angefragt';
+  return (
+    <div className={klassen('mt-1 rounded-lg px-2 py-1 text-sm font-semibold', ZUSAGE_KLASSE[z])}>
+      {z === 'zugesagt' ? '✓ ' : z === 'abgelehnt' ? '✗ ' : ''}{ZUSAGE_NAME[z]}
+      {z === 'angefragt' && <span className="block text-xs font-normal">{tr.tierheimId ? 'Wartet auf Antwort in der App.' : 'Bitte anrufen und die Antwort eintragen.'}</span>}
+      {z !== 'angefragt' && tr.zusageVon && <span className="block text-xs font-normal">{tr.telefonisch ? 'telefonisch, eingetragen von ' : 'von '}{tr.zusageVon}{tr.zusageNotiz ? ` – ${tr.zusageNotiz}` : ''}</span>}
+      {z === 'abgelehnt' && <span className="block text-xs font-normal">Bitte ein anderes Ziel wählen.</span>}
+    </div>
+  );
+}
+
 export function TransportZiel({ a, setA }: { a: AnfrageDetail; setA: (a: AnfrageDetail) => void }) {
   const tr = a.details.transport;
   const darf = a.rechte.bearbeiten && !['abgeschlossen', 'abgebrochen', 'verworfen'].includes(a.status) && !a.anonymisiert;
@@ -213,6 +226,13 @@ export function TransportZiel({ a, setA }: { a: AnfrageDetail; setA: (a: Anfrage
     } catch (e) { setFehler((e as Error).message); } finally { setHaken(''); }
   };
 
+  async function antworten(zusage: 'zugesagt' | 'abgelehnt') {
+    const notiz = prompt(zusage === 'zugesagt' ? 'Mit wem gesprochen? (optional)' : 'Grund (optional):');
+    if (notiz === null) return;
+    setLaedt(zusage); setFehler('');
+    try { setA(await api<AnfrageDetail>('aufnahme_antworten', { id: a.id, zusage, notiz })); } catch (e) { setFehler((e as Error).message); } finally { setLaedt(''); }
+  }
+
   async function setzen(tierheimId: string, verzeichnis?: VerzeichnisTierheim) {
     setLaedt(verzeichnis?.id || tierheimId || 'weg'); setFehler('');
     try { setA(await api<AnfrageDetail>('transport_setzen', verzeichnis ? { id: a.id, verzeichnis } : { id: a.id, tierheimId })); setAuswahl(false); } catch (e) { setFehler((e as Error).message); } finally { setLaedt(''); }
@@ -226,8 +246,15 @@ export function TransportZiel({ a, setA }: { a: AnfrageDetail; setA: (a: Anfrage
           <p className="font-bold">{tr.name}</p>
           <p>{[tr.strasse, `${tr.plz} ${tr.ort}`.trim()].filter(Boolean).join(', ')}</p>
           <p className="flex flex-wrap items-center gap-2">{tr.telefon && <TelLink nummer={tr.telefon} />}<span className="text-xs text-slate-500">gewählt von {tr.gewaehltVon}</span></p>
+          <ZusageStand tr={tr} />
           {tr.art === 'pflegestelle' && <p className="text-xs font-semibold text-violet-800 dark:text-violet-200">Notfall-Pflegestelle – bitte Übernahmeprotokoll ausfüllen.</p>}
-          {tr.verzeichnisId && <p className="text-xs text-slate-500">Aus dem Tierheim-Verzeichnis, ohne App-Zugang – bitte telefonisch ankündigen.</p>}
+          {tr.verzeichnisId && <p className="text-xs text-slate-500">Aus dem Tierheim-Verzeichnis, ohne App-Zugang – bitte anrufen und die Zusage hier eintragen.</p>}
+          {!tr.tierheimId && darf && (
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <Knopf className="min-h-10 text-sm" disabled={tr.zusage === 'zugesagt'} laedt={laedt === 'zugesagt'} onClick={() => antworten('zugesagt')}>Telefonisch zugesagt</Knopf>
+              <Knopf art="gefahr" className="min-h-10 text-sm" disabled={tr.zusage === 'abgelehnt'} laedt={laedt === 'abgelehnt'} onClick={() => antworten('abgelehnt')}>Kein Platz</Knopf>
+            </div>
+          )}
           {(tr.strasse || tr.ort) && (
             <a className="mt-1 inline-flex items-center gap-1 font-semibold text-himmel-700 underline dark:text-himmel-300" target="_blank" rel="noopener noreferrer"
               href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent([tr.strasse, `${tr.plz} ${tr.ort}`].join(', '))}`}><Icon name="route" className="h-4 w-4" /> Route zum Ziel</a>

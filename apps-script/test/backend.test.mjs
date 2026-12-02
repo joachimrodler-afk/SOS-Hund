@@ -522,6 +522,10 @@ const mitChip = behoerdeAnlegen({ ...anfrage, hund: { ...anfrage.hund, chip: '27
   assert.equal(vd.name, 'Tierheim Dachau');
   assert.equal(vd.tierheimId, '');
   assert.equal(vd.verzeichnisId, vz.id);
+  nein(aufruf('aufnahme_antworten', { id: tA.id, zusage: 'zugesagt' }, th.token), 'fremdes Tierheim sagt nicht zu');
+  const tel = ok(aufruf('aufnahme_antworten', { id: tA.id, zusage: 'zugesagt', notiz: 'Frau Huber am Telefon' }, max.token)).details.transport;
+  assert.equal(tel.zusage, 'zugesagt', 'Team trägt telefonische Zusage ein');
+  assert.equal(tel.telefonisch, true);
   assert.equal(ok(aufruf('anfragen_liste', {}, th.token)).length, 0, 'bisheriges Tierheim sieht den Hund nicht mehr');
   // Notfall-Pflegestelle: eigener Zugang, Angaben, als Transportziel wählbar, kein Helfer
   const ps = neu('pflegestelle', [muc], 'Petra', 'Pflege', { organisation: 'Pflegestelle Pflege' });
@@ -535,6 +539,20 @@ const mitChip = behoerdeAnlegen({ ...anfrage, hund: { ...anfrage.hund, chip: '27
   const pt = ok(aufruf('transport_setzen', { id: tA.id, tierheimId: ps.mitgliedId }, max.token)).details.transport;
   assert.equal(pt.art, 'pflegestelle');
   assert.equal(ok(aufruf('anfragen_liste', {}, ps.token)).length, 1, 'Pflegestelle sieht den Hund, der kommt');
+  // Aufnahme-Zusage
+  assert.equal(pt.zusage, 'angefragt', 'neues Ziel ist angefragt');
+  const psSicht = ok(aufruf('anfrage_detail', { id: tA.id }, ps.token));
+  assert.equal(psSicht.rechte.aufnahmeAntworten, true, 'Pflegestelle darf antworten');
+  assert.equal(ok(aufruf('anfrage_detail', { id: tA.id }, max.token)).rechte.aufnahmeAntworten, false, 'Helfer antwortet nicht für die Pflegestelle');
+  nein(aufruf('aufnahme_antworten', { id: tA.id, zusage: 'zugesagt' }, max.token), 'Helfer sagt nicht für eine App-Pflegestelle zu');
+  nein(aufruf('aufnahme_antworten', { id: tA.id, zusage: 'vielleicht' }, ps.token), 'nur zugesagt/abgelehnt');
+  const zu = ok(aufruf('aufnahme_antworten', { id: tA.id, zusage: 'abgelehnt', notiz: 'heute voll' }, ps.token));
+  assert.equal(zu.details.transport.zusage, 'abgelehnt');
+  assert.equal(zu.details.transport.zusageNotiz, 'heute voll');
+  assert.ok(zu.verlauf.some((v) => v.aktion.startsWith('Aufnahme abgelehnt')));
+  assert.equal(ok(aufruf('aufnahme_antworten', { id: tA.id, zusage: 'zugesagt' }, ps.token)).details.transport.zusage, 'zugesagt');
+  const imListe = ok(aufruf('anfragen_liste', {}, max.token)).find((x) => x.id === tA.id);
+  assert.deepEqual(imListe.ziel, { name: imListe.ziel.name, art: 'pflegestelle', zusage: 'zugesagt' }, 'Ziel und Zusage in der Liste');
   nein(aufruf('anfrage_anlegen', { ...anfrage }, ps.token), 'Pflegestelle legt keine Anfragen an');
   assert.equal(ok(aufruf('regionen_verwaltung', {}, admin.token)).find((r) => r.id === muc).helferIds.includes(ps.mitgliedId), false, 'Pflegestelle ist kein Helfer');
   // Übernahmeprotokoll

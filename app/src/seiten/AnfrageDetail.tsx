@@ -1,7 +1,8 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { NurAngemeldet } from '../components/Anmelden';
-import { DringlichkeitMarke, StatusMarke, TelLink } from '../components/Anfrage';
+import { DringlichkeitMarke, StatusMarke, TelLink, ZielZeile } from '../components/Anfrage';
+import { TransportZiel } from '../components/Tierheime';
 import { AnfrageFotos } from '../components/Fotos';
 import { Icon } from '../components/Icon';
 import { Fehler, Hinweis, Knopf, Laden, Seite, useLaden } from '../components/ui';
@@ -122,6 +123,7 @@ function Inhalt({ id, setTitel }: { id: string; setTitel: (t: string) => void })
         <p className="text-sm text-slate-500">
           {a.regionName || 'ohne Region'} · {a.quelle === 'oeffentlich' ? 'öffentliche Meldung' : a.quelle === 'behoerde' ? 'Behörde' : 'Netzwerk'} · {vorZeit(a.erstellt)}
         </p>
+        {a.ziel && <ZielZeile ziel={a.ziel} />}
         {a.uebernommenName && (
           <p className="rounded-xl bg-himmel-100 px-3 py-2 text-sm font-semibold text-himmel-900 dark:bg-himmel-900/40 dark:text-himmel-100">
             Übernommen von {a.uebernommenName} · {zeit(a.uebernommenAm)}
@@ -193,6 +195,29 @@ function Inhalt({ id, setTitel }: { id: string; setTitel: (t: string) => void })
                 Verwerfen und Nummer sperren
               </Knopf>
             )}
+          </div>
+        )}
+        {a.rechte.aufnahmeAntworten && a.details.transport && (
+          <div className="karte space-y-2 p-4">
+            <p className="font-semibold">{a.details.transport.zusage === 'zugesagt' ? 'Aufnahme zugesagt' : a.details.transport.zusage === 'abgelehnt' ? 'Aufnahme abgelehnt' : 'Könnt ihr diesen Hund aufnehmen?'}</p>
+            <p className="text-sm text-slate-500">Das Team sieht deine Antwort sofort und bekommt eine Push-Nachricht. Du kannst sie später noch ändern.</p>
+            <div className="grid grid-cols-2 gap-2">
+              <Knopf laedt={arbeitet === 'zusagen'} disabled={a.details.transport.zusage === 'zugesagt'}
+                onClick={() => { const n = prompt('Hinweis fürs Team (optional), z. B. „ab 16 Uhr“:'); if (n !== null) aktion('zusagen', 'aufnahme_antworten', { zusage: 'zugesagt', notiz: n }); }}>
+                <Icon name="haken" className="h-5 w-5" /> Aufnahme zusagen
+              </Knopf>
+              <Knopf art="gefahr" laedt={arbeitet === 'ablehnen'} disabled={a.details.transport.zusage === 'abgelehnt'}
+                onClick={() => { const n = prompt('Grund (optional):'); if (n !== null) aktion('ablehnen', 'aufnahme_antworten', { zusage: 'abgelehnt', notiz: n }); }}>
+                Kein Platz
+              </Knopf>
+            </div>
+          </div>
+        )}
+        {!mitPlanung && a.rechte.leiten && s.rolle !== 'behoerde' && !a.anonymisiert && !['abgeschlossen', 'abgebrochen', 'verworfen'].includes(a.status) && (
+          <div className="karte space-y-2 p-4">
+            <p className="font-semibold">Transportziel vorab anfragen</p>
+            <p className="text-sm text-slate-500">Schon vor der Übernahme klären, wer den Hund aufnimmt. Tierheime und Pflegestellen mit App-Zugang sagen in der App zu; das Team kann das Ziel später noch ändern.</p>
+            <TransportZiel a={a} setA={setDaten} />
           </div>
         )}
         {a.rechte.bestaetigen && (

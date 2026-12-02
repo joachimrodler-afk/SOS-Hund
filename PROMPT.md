@@ -171,6 +171,13 @@ dürfen, jeder Abruf ins Zugriffsprotokoll, bei der Anonymisierung in den Papier
   bekommt einen Push.
   Darunter zusätzlich Tierheime aus dem Verzeichnis (ohne App-Zugang), nach Luftlinie zum Einsatzort
   sortiert; diese werden mit Name, Anschrift und Telefon übernommen, ohne Push (vorher anrufen).
+  Aufnahme-Zusage: Jedes gewählte Ziel startet „Aufnahme angefragt“ (Push „Aufnahme angefragt“ an
+  Tierheim/Pflegestelle). Diese antworten im Fall mit „Aufnahme zusagen“ / „Kein Platz“ (optionaler Hinweis,
+  später änderbar, Aktion `aufnahme_antworten`); Team und Regionalleitung bekommen Push. Ziele aus dem
+  Verzeichnis (ohne App) trägt das Team nach dem Anruf ein („Telefonisch zugesagt“ / „Kein Platz“). Ziel mit
+  Zusage-Stand steht oben im Fall und in der Anfragen-Liste („Ziel: … · ✓ Aufnahme zugesagt“), also schon vor
+  „Ich übernehme“. Die Regionalleitung kann das Ziel schon vor der Übernahme bzw. beim Prüfen/Freigeben
+  anfragen (Karte „Transportziel vorab anfragen“, solange noch kein Team da ist).
   Lange Listen stückweise: Tierheime und Pflegestellen je 20, Verzeichnis zuerst 5, dann Knopf
   „Nächste 20 (… weitere)“ und „Zuklappen“.
 
