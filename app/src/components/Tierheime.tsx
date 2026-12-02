@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { api } from '../lib/api';
 import { klassen, vorZeit } from '../lib/helfer';
-import { EIGNUNG, ZUSAGE_KLASSE, ZUSAGE_NAME, type AnfrageDetail, type KartenZiel, type Tierheim, type Transport } from '../lib/model';
+import { useSitzung } from '../lib/sitzung';
+import { EIGNUNG, ROLLEN_NAME, ZUSAGE_KLASSE, ZUSAGE_NAME, type AnfrageDetail, type KartenZiel, type Tierheim, type Transport } from '../lib/model';
 import { TelLink } from './Anfrage';
 import { Icon } from './Icon';
 import { Feld, Fehler, Hinweis, Knopf, Laden, useLaden } from './ui';
@@ -195,7 +196,7 @@ export function ZusageStand({ tr }: { tr: Transport }) {
   const z = tr.zusage || 'angefragt';
   return (
     <div className={klassen('mt-1 rounded-lg px-2 py-1 text-sm font-semibold', ZUSAGE_KLASSE[z])}>
-      {z === 'zugesagt' ? '✓ ' : z === 'abgelehnt' ? '✗ ' : ''}{ZUSAGE_NAME[z]}
+      {z === 'zugesagt' || z === 'zugeordnet' ? '✓ ' : z === 'abgelehnt' ? '✗ ' : ''}{ZUSAGE_NAME[z]}
       {z === 'angefragt' && <span className="block text-xs font-normal">{tr.tierheimId ? 'Wartet auf Antwort in der App.' : 'Bitte anrufen und die Antwort eintragen.'}</span>}
       {z !== 'angefragt' && tr.zusageVon && <span className="block text-xs font-normal">{tr.telefonisch ? 'telefonisch, eingetragen von ' : 'von '}{tr.zusageVon}{tr.zusageNotiz ? ` – ${tr.zusageNotiz}` : ''}</span>}
       {z === 'abgelehnt' && <span className="block text-xs font-normal">Bitte ein anderes Ziel wählen.</span>}
@@ -203,12 +204,36 @@ export function ZusageStand({ tr }: { tr: Transport }) {
   );
 }
 
+/** Hinweis, wer sich um die Unterbringung kümmert (Aufgabe der Leitung bzw. vom Helfer übernommen) */
+export function UnterbringungHinweis({ a }: { a: AnfrageDetail }) {
+  const z = a.details.aufgaben?.unterbringung;
+  if (!z) return null;
+  return (
+    <p className="flex items-start gap-2 rounded-xl bg-indigo-50 px-3 py-2 text-sm font-semibold text-indigo-900 ring-1 ring-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-100 dark:ring-indigo-800">
+      <Icon name="personen" className="mt-0.5 h-4 w-4 shrink-0" />
+      <span>Unterbringung: {z.name} ({ROLLEN_NAME[z.rolle] ?? z.rolle}) kümmert sich</span>
+    </p>
+  );
+}
+
 export function TransportZiel({ a, setA }: { a: AnfrageDetail; setA: (a: AnfrageDetail) => void }) {
+  const s = useSitzung()!;
   const tr = a.details.transport;
   const darf = a.rechte.bearbeiten && !['abgeschlossen', 'abgebrochen', 'verworfen'].includes(a.status) && !a.anonymisiert;
   const [auswahl, setAuswahl] = useState(false);
   const [laedt, setLaedt] = useState('');
   const [fehler, setFehler] = useState('');
+  const zust = a.details.aufgaben?.unterbringung;
+  const fremd = !!zust && zust.id !== s.mitgliedId;
+  const [bewusst, setBewusst] = useState(false);
+  const [modus, setModus] = useState<'anfragen' | 'direkt'>('anfragen');
+  const leitung = !!a.rechte.aufgaben;
+  const adminHat = zust?.rolle === 'admin' && s.rolle !== 'admin';
+
+  async function kuemmern(an: boolean) {
+    setLaedt('kuemmern'); setFehler('');
+    try { setA(await api<AnfrageDetail>('aufgabe_setzen', { id: a.id, aufgabe: 'unterbringung', an })); } catch (e) { setFehler((e as Error).message); } finally { setLaedt(''); }
+  }
 
   const [haken, setHaken] = useState('');
   const markiert = new Set((a.details.kartenZiele ?? []).map((z) => z.schluessel));
@@ -234,13 +259,23 @@ export function TransportZiel({ a, setA }: { a: AnfrageDetail; setA: (a: Anfrage
   }
 
   async function setzen(tierheimId: string, verzeichnis?: VerzeichnisTierheim) {
+    if (!tierheimId && !verzeichnis && fremd && !bewusst && !confirm(`${zust!.name} kümmert sich bereits um die Unterbringung. Ziel trotzdem entfernen?`)) return;
     setLaedt(verzeichnis?.id || tierheimId || 'weg'); setFehler('');
-    try { setA(await api<AnfrageDetail>('transport_setzen', verzeichnis ? { id: a.id, verzeichnis } : { id: a.id, tierheimId })); setAuswahl(false); } catch (e) { setFehler((e as Error).message); } finally { setLaedt(''); }
+    const basis = { id: a.id, modus, bewusst: fremd ? true : undefined };
+    try { setA(await api<AnfrageDetail>('transport_setzen', verzeichnis ? { ...basis, verzeichnis } : { ...basis, tierheimId })); setAuswahl(false); setBewusst(false); } catch (e) { setFehler((e as Error).message); } finally { setLaedt(''); }
   }
 
   return (
     <div className="space-y-2">
       {fehler && <Hinweis art="fehler">{fehler}</Hinweis>}
+      <UnterbringungHinweis a={a} />
+      {leitung && darf && !adminHat && (
+        <label className="flex min-h-11 items-center gap-3 rounded-xl bg-white px-3 text-sm font-semibold ring-1 ring-himmel-200 dark:bg-slate-900 dark:ring-slate-600">
+          <input type="checkbox" className="h-5 w-5 accent-himmel-700" checked={zust?.id === s.mitgliedId} disabled={laedt === 'kuemmern'}
+            onChange={(e) => void kuemmern(e.target.checked)} />
+          Ich kümmere mich um die Unterbringung
+        </label>
+      )}
       {tr ? (
         <div className="rounded-xl bg-green-50 p-3 text-sm ring-1 ring-green-300 dark:bg-green-950/30">
           <p className="font-bold">{tr.name}</p>
@@ -267,7 +302,28 @@ export function TransportZiel({ a, setA }: { a: AnfrageDetail; setA: (a: Anfrage
           {tr && <Knopf art="leise" laedt={laedt === 'weg'} onClick={() => setzen('')}>Entfernen</Knopf>}
         </div>
       )}
-      {auswahl && <TierheimAuswahl a={a} aktuell={tr?.verzeichnisId || tr?.tierheimId} laedt={laedt} waehlen={setzen} abbrechen={() => setAuswahl(false)} markiert={markiert} haken={haken} markieren={markieren} />}
+      {auswahl && fremd && (
+        <label className="flex items-start gap-3 rounded-xl bg-amber-50 p-3 text-sm ring-1 ring-amber-300 dark:bg-amber-950/40 dark:ring-amber-700">
+          <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-amber-600" checked={bewusst} onChange={(e) => setBewusst(e.target.checked)} />
+          <span><b>Mir ist bewusst, dass sich {zust!.name} ({ROLLEN_NAME[zust!.rolle] ?? zust!.rolle}) bereits um die Unterbringung kümmert.</b>
+            <span className="block text-xs text-slate-600 dark:text-slate-300">{leitung ? `${zust!.name} wird über die Änderung benachrichtigt.` : `Wählst du ein Ziel, übernimmst du die Unterbringung; ${zust!.name} wird benachrichtigt.`}</span></span>
+        </label>
+      )}
+      {auswahl && (!fremd || bewusst) && (
+        <div className="space-y-1">
+          <p className="text-sm font-semibold">So zuordnen:</p>
+          <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="So zuordnen">
+            {([['anfragen', 'In der App anfragen', 'Ziel sagt in der App zu'], ['direkt', 'Telefonisch geklärt', 'direkt zuordnen, ohne Rückmeldung']] as const).map(([k, t, u]) => (
+              <button key={k} type="button" role="radio" aria-checked={modus === k} onClick={() => setModus(k)}
+                className={klassen('rounded-xl px-2 py-2 text-left text-sm ring-1', modus === k ? 'bg-himmel-700 text-white ring-himmel-700' : 'bg-white ring-himmel-200 dark:bg-slate-900 dark:ring-slate-600')}>
+                <b className="block">{t}</b><span className={klassen('text-xs', modus === k ? 'text-himmel-50' : 'text-slate-500')}>{u}</span>
+              </button>
+            ))}
+          </div>
+          <p className="text-xs text-slate-500">Tierheime aus dem Verzeichnis (ohne App) werden immer direkt zugeordnet.</p>
+        </div>
+      )}
+      {auswahl && (!fremd || bewusst) && <TierheimAuswahl a={a} aktuell={tr?.verzeichnisId || tr?.tierheimId} laedt={laedt} waehlen={setzen} abbrechen={() => setAuswahl(false)} markiert={markiert} haken={haken} markieren={markieren} />}
     </div>
   );
 }

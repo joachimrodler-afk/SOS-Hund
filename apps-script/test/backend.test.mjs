@@ -774,4 +774,33 @@ const mitChip = behoerdeAnlegen({ ...anfrage, hund: { ...anfrage.hund, chip: '27
   assert.equal(ok(aufruf('start', {}, th.token)).tierheim.plaetze, 4, 'Profil zusammengeführt');
 }
 
+// Aufgaben der Leitung und Zuordnung des Transportziels
+{
+  const fall = ok(aufruf('anfrage_anlegen', { ...anfrage, beschreibung: 'Aufgaben-Test' }, rita.token));
+  const heim = neu('tierheim', [muc], 'Hilde', 'Heim', { organisation: 'Tierheim Aufgaben' });
+  assert.equal(ok(aufruf('anfrage_detail', { id: fall.id }, rita.token)).rechte.aufgaben, true);
+  nein(aufruf('aufgabe_setzen', { id: fall.id, aufgabe: 'unterbringung', an: true }, max.token), 'Helfer setzt keine Aufgaben');
+  nein(aufruf('aufgabe_setzen', { id: fall.id, aufgabe: 'kaffee', an: true }, rita.token), 'nur bekannte Aufgaben');
+  let d = ok(aufruf('aufgabe_setzen', { id: fall.id, aufgabe: 'unterbringung', an: true }, rita.token));
+  assert.equal(d.details.aufgaben.unterbringung.name, 'Rita Leiter');
+  // direkt zuordnen ohne Rückmeldung
+  d = ok(aufruf('transport_setzen', { id: fall.id, tierheimId: heim.mitgliedId, modus: 'direkt' }, rita.token));
+  assert.equal(d.details.transport.zusage, 'zugeordnet');
+  assert.equal(ok(aufruf('anfrage_detail', { id: fall.id }, heim.token)).rechte.aufnahmeAntworten, false, 'bei direkter Zuordnung keine Zusage-Knöpfe');
+  // Helfer im Team will anderes Ziel: nur mit ausdrücklicher Bestätigung, dann ist er zuständig
+  ok(aufruf('anfrage_uebernehmen', { id: fall.id, rolle: 'P1' }, max.token));
+  nein(aufruf('transport_setzen', { id: fall.id, tierheimId: heim.mitgliedId, modus: 'anfragen' }, max.token), 'ohne Bestätigung abgelehnt');
+  d = ok(aufruf('transport_setzen', { id: fall.id, tierheimId: heim.mitgliedId, modus: 'anfragen', bewusst: true }, max.token));
+  assert.equal(d.details.transport.zusage, 'angefragt');
+  assert.equal(d.details.aufgaben.unterbringung.id, max.mitgliedId, 'Zuständigkeit geht an den Helfer');
+  // Admin übernimmt; Regionalleitung kann nicht zurückgeben
+  d = ok(aufruf('aufgabe_setzen', { id: fall.id, aufgabe: 'pruefen', an: true }, admin.token));
+  assert.equal(d.details.aufgaben.pruefen.rolle, 'admin');
+  nein(aufruf('aufgabe_setzen', { id: fall.id, aufgabe: 'pruefen', an: false }, rita.token), 'nur Admin gibt zurück');
+  nein(aufruf('aufgabe_setzen', { id: fall.id, aufgabe: 'pruefen', an: true }, rita.token), 'Regionalleitung nimmt Admin-Aufgabe nicht weg');
+  d = ok(aufruf('aufgabe_setzen', { id: fall.id, aufgabe: 'pruefen', an: false }, admin.token));
+  assert.equal(d.details.aufgaben.pruefen, undefined);
+  assert.ok(d.verlauf.some((v) => v.aktion === 'Prüfen & Angebot übernommen'));
+}
+
 console.log('Backend-Ablauftest: alles ok');

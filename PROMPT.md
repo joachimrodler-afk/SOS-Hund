@@ -178,6 +178,18 @@ dürfen, jeder Abruf ins Zugriffsprotokoll, bei der Anonymisierung in den Papier
   Zusage-Stand steht oben im Fall und in der Anfragen-Liste („Ziel: … · ✓ Aufnahme zugesagt“), also schon vor
   „Ich übernehme“. Die Regionalleitung kann das Ziel schon vor der Übernahme bzw. beim Prüfen/Freigeben
   anfragen (Karte „Transportziel vorab anfragen“, solange noch kein Team da ist).
+  Zuordnen in zwei Wegen: „In der App anfragen“ (Push, „angefragt“, Zusage/„Kein Platz“) oder „Telefonisch
+  geklärt“ = direkt zuordnen ohne Rückmeldung (Stand „Zugeordnet (telefonisch geklärt)“, Ziel mit App bekommt
+  Info-Push „Hund kommt zu Ihnen“, keine Zusage-Knöpfe). Verzeichnis-Ziele immer direkt. Parameter `modus`.
+- **Aufgaben der Leitung** (Karte oben im Fall, Aktion `aufgabe_setzen`): Unterbringung, Prüfen & Angebot,
+  Kontakt Behörden, Abrechnung – je genau ein Zuständiger (`details.aufgaben`). Regionalleitung der Region
+  (auch die zweite) und Admin übernehmen/geben ab; Einsatz-Team sieht die Karte nur. Beim Transportziel Haken
+  „Ich kümmere mich um die Unterbringung“; in der Einsatz-Ansicht Hinweis „Unterbringung: <Name> (<Rolle>)
+  kümmert sich“. Wählt ein Helfer trotzdem ein Ziel, muss er per Haken bestätigen („Mir ist bewusst …“), die
+  Zuständigkeit geht dann an ihn, die bisher Zuständige bekommt Push. Admin hat „Aufgabe übernehmen“; die
+  Regionalleitung sieht „übernommen“ (Push) und kann die Aufgabe nicht zurücknehmen – nur ein Admin gibt sie
+  zurück. Die Knöpfe zu Prüfen/Angebot und Abrechnung bleiben für die Regionalleitung nutzbar, mit Hinweis
+  „Der Admin <Name> kümmert sich …“ und Bestätigung.
   Lange Listen stückweise: Tierheime und Pflegestellen je 20, Verzeichnis zuerst 5, dann Knopf
   „Nächste 20 (… weitere)“ und „Zuklappen“.
 

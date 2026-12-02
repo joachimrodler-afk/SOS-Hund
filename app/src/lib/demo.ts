@@ -18,7 +18,7 @@ import { sicherSchreiben } from './api';
 import code from '../../../apps-script/Code.gs?raw';
 import { backendLaden, gasDienste, neueTabelle, sha256 } from './gasMock.js';
 
-const KEY = 'sos.demo.v24';
+const KEY = 'sos.demo.v25';
 const KEY_DATEIEN = 'sos.demo.dateien';
 
 export const DEMO_ZUGAENGE = [
@@ -260,6 +260,8 @@ function beispieldaten() {
   const aA = ok<{ id: string; nummer: string }[]>(aufruf('anfragen_liste', {}, rita)).find((x) => x.nummer === mA.nummer)!.id;
   ok(aufruf('anfrage_pruefen', { id: aA, freigeben: true, kategorie: 'mittel',
     ampel: { hund: { farbe: 'gelb', notiz: 'seit gestern allein, gestresst' }, mensch: { farbe: 'gruen', notiz: 'Hausverwaltung kooperativ' }, umgebung: { farbe: 'gruen', notiz: 'Wohnung, 2. Stock' } } }, rita));
+  // Regionalleitung kümmert sich schon beim Angebot um die Unterbringung
+  ok(aufruf('aufgabe_setzen', { id: aA, aufgabe: 'unterbringung', an: true }, rita));
   // 3) Mitglied: übernommen mit Helferin, vor Ort
   const a3 = ok<{ id: string }>(aufruf('anfrage_anlegen', {
     kostenAkzeptiert: true,

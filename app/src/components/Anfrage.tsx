@@ -77,7 +77,7 @@ export function ZielZeile({ ziel, className }: { ziel: NonNullable<AnfrageKurz['
   return (
     <p className={klassen('flex flex-wrap items-center gap-x-2 gap-y-1 text-sm', className)}>
       <span className="inline-flex items-center gap-1 font-semibold"><Icon name="route" className="h-4 w-4" />Ziel: {ziel.name}{ziel.art === 'pflegestelle' ? ' (Pflegestelle)' : ''}</span>
-      <span className={klassen('rounded-full px-2 py-0.5 text-xs font-bold', ZUSAGE_KLASSE[z])}>{z === 'zugesagt' ? '✓ ' : z === 'abgelehnt' ? '✗ ' : ''}{ZUSAGE_NAME[z]}</span>
+      <span className={klassen('rounded-full px-2 py-0.5 text-xs font-bold', ZUSAGE_KLASSE[z])}>{z === 'zugesagt' || z === 'zugeordnet' ? '✓ ' : z === 'abgelehnt' ? '✗ ' : ''}{ZUSAGE_NAME[z]}</span>
     </p>
   );
 }

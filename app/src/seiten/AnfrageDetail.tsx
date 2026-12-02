@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { NurAngemeldet } from '../components/Anmelden';
 import { DringlichkeitMarke, StatusMarke, TelLink, ZielZeile } from '../components/Anfrage';
 import { TransportZiel } from '../components/Tierheime';
+import { AufgabenKarte, aufgabeFreigabe } from '../components/Aufgaben';
 import { AnfrageFotos } from '../components/Fotos';
 import { Icon } from '../components/Icon';
 import { Fehler, Hinweis, Knopf, Laden, Seite, useLaden } from '../components/ui';
@@ -58,6 +59,7 @@ function Inhalt({ id, setTitel }: { id: string; setTitel: (t: string) => void })
   const einst = useLaden(() => (istLeitung(s) ? api<Einstellungen>('einstellungen') : Promise.resolve(null)), [s.token]);
 
   async function aktion(name: string, aufruf: string, daten: Record<string, unknown> = {}, frage?: string) {
+    if (a && ['anfrage_pruefen', 'angebot_muendlich'].includes(aufruf) && !aufgabeFreigabe(a, s, 'pruefen')) return;
     if (frage && !confirm(frage)) return;
     setArbeitet(name); setFehler2(''); setMeldung('');
     try {
@@ -142,6 +144,8 @@ function Inhalt({ id, setTitel }: { id: string; setTitel: (t: string) => void })
       {meldung && <Hinweis art="ok">{meldung}</Hinweis>}
       {fehler2 && <Hinweis art="fehler">{fehler2}</Hinweis>}
 
+      {(a.rechte.aufgaben || (a.rechte.imTeam && s.rolle !== 'behoerde' && !istAufnahme(s.rolle))) && <AufgabenKarte a={a} setA={setDaten} />}
+
       {/* Aktionen */}
       <div className="space-y-2">
         {s.rolle === 'behoerde' && a.rechte.eigene && <BehoerdeAngebot a={a} />}
@@ -196,6 +200,9 @@ function Inhalt({ id, setTitel }: { id: string; setTitel: (t: string) => void })
               </Knopf>
             )}
           </div>
+        )}
+        {istAufnahme(s.rolle) && a.details.transport?.tierheimId === s.mitgliedId && a.details.transport.zusage === 'zugeordnet' && (
+          <Hinweis art="ok">Hund kommt zu Ihnen – telefonisch abgesprochen mit {a.details.transport.zusageVon || a.details.transport.gewaehltVon}.</Hinweis>
         )}
         {a.rechte.aufnahmeAntworten && a.details.transport && (
           <div className="karte space-y-2 p-4">
