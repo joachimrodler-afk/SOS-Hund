@@ -2131,13 +2131,21 @@ function aufgabeSetzen_(d, s) {
     });
     verlauf_(a.id, s, AUFGABEN[k] + (an ? ' übernommen' : ' zurückgegeben') + (an && vorher && vorher.id !== s.mitgliedId ? ' (vorher: ' + vorher.name + ')' : ''), '', '');
   });
-  // Admin übernimmt/gibt zurück: Regionalleitung der Region erfährt es per Push
+  // Wer einem anderen die Aufgabe abnimmt: der bisher Zuständige erfährt es per Push
   if (an && vorher && vorher.id !== s.mitgliedId) {
     pushSenden_('verwaltung', AUFGABEN[k] + ' übernommen von ' + s.name, a.nummer + ': ' + (details_(a).beschreibung || ''), '#/anfragen/' + a.id, null, [vorher.id]);
   }
+  // Admin übernimmt/gibt zurück: Regionalleitung der Region erfährt es per Push
   if (s.rolle === 'admin') {
     var rl = zeilen_('Mitglieder').filter(function (m) { return String(m.aktiv) === 'true' && m.rolle === 'regionalleiter' && liste_(m.regionen).indexOf(a.region) >= 0; }).map(function (m) { return m.id; });
     pushSenden_('verwaltung', AUFGABEN[k] + (an ? ' übernommen von ' : ' zurückgegeben von ') + s.name, a.nummer + ': ' + (details_(a).beschreibung || ''), '#/anfragen/' + a.id, null, rl.filter(function (id) { return !vorher || id !== vorher.id; }));
+  }
+  // Regionalleitung gibt ab: Admins und die übrige Regionalleitung der Region erfahren es per Push
+  if (!an && vorher && s.rolle === 'regionalleiter') {
+    var leitung = zeilen_('Mitglieder').filter(function (m) {
+      return String(m.aktiv) === 'true' && m.id !== s.mitgliedId && (m.rolle === 'admin' || (m.rolle === 'regionalleiter' && liste_(m.regionen).indexOf(a.region) >= 0));
+    }).map(function (m) { return m.id; });
+    pushSenden_('verwaltung', AUFGABEN[k] + ' zurückgegeben von ' + s.name, a.nummer + ': ' + (details_(a).beschreibung || ''), '#/anfragen/' + a.id, null, leitung);
   }
   return anfrageDetail_({ id: d.id }, s);
 }

@@ -184,7 +184,7 @@ dürfen, jeder Abruf ins Zugriffsprotokoll, bei der Anonymisierung in den Papier
 - **Aufgaben der Leitung** (Karte oben im Fall, Aktion `aufgabe_setzen`), Reihenfolge: 1. Prüfen & Angebot,
   2. Unterbringung, 3. Abrechnung – je genau ein Zuständiger (`details.aufgaben`). Regionalleitung der Region
   (auch die zweite) und Admin übernehmen jede Aufgabe, auch eine, die jemand anderes (z. B. der Admin) hat;
-  der bisher Zuständige bekommt Push, übernimmt der Admin, auch die Regionalleitung. Helfer im Team können nur
+  der bisher Zuständige bekommt Push, übernimmt oder gibt der Admin zurück, auch die Regionalleitung; gibt die Regionalleitung ab, bekommen Admins und die übrige Regionalleitung der Region Push. Helfer im Team können nur
   die Unterbringung übernehmen. Übernommene Aufgaben: grün mit „✓ übernommen“ und „<Name> kümmert sich“,
   Knopf „Selbst übernehmen“; freie: „Ich kümmere mich“ / „Aufgabe übernehmen“. Zurückgeben: Zuständiger oder Admin.
   **Sperre:** Hat jemand anderes die Aufgabe, sind die Bereiche ausgegraut (🔒 „Gesperrt – <Name> kümmert sich
