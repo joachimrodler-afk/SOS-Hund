@@ -817,4 +817,13 @@ const mitChip = behoerdeAnlegen({ ...anfrage, hund: { ...anfrage.hund, chip: '27
   }
 }
 
+// Kacheln der Startseite
+{
+  const st = ok(aufruf('start', {}, rita.token));
+  const alle = ok(aufruf('anfragen_liste', { filter: 'alle' }, rita.token));
+  assert.equal(st.nochOffen, alle.filter((x) => ['ungeprueft', 'angebot', 'offen'].includes(x.status)).length, 'Offen');
+  assert.equal(st.inBearbeitung, alle.filter((x) => ['uebernommen', 'vor_ort', 'gesichert'].includes(x.status)).length, 'In Bearbeitung');
+  assert.ok(st.abgeschlossen >= 1, 'Abgeschlossen der letzten 30 Tage');
+}
+
 console.log('Backend-Ablauftest: alles ok');

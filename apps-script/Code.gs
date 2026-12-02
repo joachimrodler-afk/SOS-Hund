@@ -1117,6 +1117,14 @@ function start_(d, s) {
     return KOSTEN_ANGABE_STATUS.indexOf(a.status) >= 0 && imTeam_(a, s.mitgliedId) && !((details_(a).kosten || {}).angaben || {})[s.mitgliedId];
   }).map(function (a) { return { id: a.id, nummer: a.nummer, beschreibung: String(details_(a).beschreibung || '').slice(0, 80) }; });
   o.akut = anfragen.filter(function (a) { return a.status === 'offen' && a.dringlichkeit === 'akut'; }).length;
+  // Kacheln der Startseite: Offen (noch nicht übernommen), In Bearbeitung, Abgeschlossen (letzte 30 Tage)
+  o.nochOffen = anfragen.filter(function (a) { return ['ungeprueft', 'angebot', 'offen'].indexOf(a.status) >= 0; }).length;
+  o.inBearbeitung = anfragen.filter(function (a) { return ['uebernommen', 'vor_ort', 'gesichert'].indexOf(a.status) >= 0; }).length;
+  var vor30 = Date.now() - 30 * 24 * 3600e3;
+  o.abgeschlossen = anfragen.filter(function (a) {
+    var t = new Date(zelle_(a.geaendert) || zelle_(a.erstellt)).getTime();
+    return (a.status === 'abgeschlossen' || a.status === 'abgebrochen') && (!isFinite(t) || t >= vor30);
+  }).length;
   o.meine = anfragen.filter(function (a) {
     return STATUS_ENDE.indexOf(a.status) < 0 && (a.uebernommenVon === s.mitgliedId || a.erstelltVon === s.mitgliedId ||
       helferListe_(a).some(function (h) { return h.id === s.mitgliedId; }));

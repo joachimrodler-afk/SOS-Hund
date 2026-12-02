@@ -15,15 +15,17 @@ type Filter = 'aktiv' | 'erledigt' | 'alle';
 
 function Inhalt() {
   const s = useSitzung()!;
-  const [filter, setFilter] = useState<Filter>('aktiv');
+  const [filter, setFilter] = useState<Filter>(() => (new URLSearchParams(location.hash.split('?')[1] ?? '').get('zeige') === 'abgeschlossen' ? 'erledigt' : 'aktiv'));
   const [ansicht, setAnsicht] = useState<'liste' | 'karte'>('liste');
   // Einstieg über die Kacheln der Startseite: ?zeige=offen | meine | pruefen
   const [params, setParams] = useSearchParams();
   const zeige = params.get('zeige');
-  const nurStatus = zeige === 'offen' ? 'offen' : zeige === 'pruefen' ? 'ungeprueft' : null;
+  // Kacheln: Offen = noch nicht übernommen, laufend = in Bearbeitung, abgeschlossen = letzte 30 Tage
+  const nurStatus: string[] | null = zeige === 'offen' ? ['ungeprueft', 'angebot', 'offen'] : zeige === 'laufend' ? ['uebernommen', 'vor_ort', 'gesichert'] : zeige === 'pruefen' ? ['ungeprueft'] : zeige === 'abgeschlossen' ? ['abgeschlossen', 'abgebrochen'] : null;
+  const vor30 = Date.now() - 30 * 24 * 3600e3;
   const [nurMeineWahl, setNurMeine] = useState(false);
   const nurMeine = nurMeineWahl || zeige === 'meine';
-  const filterAufheben = () => { setParams({}, { replace: true }); setNurMeine(false); };
+  const filterAufheben = () => { setParams({}, { replace: true }); setNurMeine(false); setFilter('aktiv'); };
   const schluessel = `anfragen-${filter}-${s.mitgliedId}`;
   const { daten, fehler, laedt, neu } = useLaden(async () => {
     try {
@@ -39,7 +41,8 @@ function Inhalt() {
 
   const start = useLaden(() => (s.rolle === 'admin' ? api<StartDaten>('start') : Promise.resolve(null)), [s.token]);
   const ungelesen = start.daten?.nachrichten ?? 0;
-  const liste = (daten ?? []).filter((a) => (!nurMeine || a.meine) && (!nurStatus || a.status === nurStatus));
+  const liste = (daten ?? []).filter((a) => (!nurMeine || a.meine) && (!nurStatus || nurStatus.includes(a.status))
+    && (zeige !== 'abgeschlossen' || new Date(a.geaendert || a.erstellt).getTime() >= vor30));
   const pruefen = liste.filter((a) => a.status === 'ungeprueft');
 
   async function alleVerwerfen(n: number) {
@@ -81,9 +84,9 @@ function Inhalt() {
       <label className="flex items-center gap-2 text-sm font-semibold">
         <input type="checkbox" className="h-5 w-5" checked={nurMeine} onChange={(e) => { if (!e.target.checked && zeige === 'meine') setParams({}, { replace: true }); setNurMeine(e.target.checked); }} /> Nur meine
       </label>
-      {zeige && ['offen', 'meine', 'pruefen'].includes(zeige) && (
+      {zeige && ['offen', 'laufend', 'abgeschlossen', 'meine', 'pruefen'].includes(zeige) && (
         <div className="flex items-center gap-2 rounded-xl bg-himmel-100 px-3 py-2 text-sm font-semibold text-himmel-900 dark:bg-slate-800 dark:text-himmel-100">
-          <span className="flex-1">Gefiltert: {zeige === 'offen' ? 'nur offene Fälle' : zeige === 'meine' ? 'nur meine Einsätze' : 'nur Meldungen zum Prüfen'}</span>
+          <span className="flex-1">Gefiltert: {zeige === 'offen' ? 'noch nicht übernommen' : zeige === 'laufend' ? 'in Bearbeitung' : zeige === 'abgeschlossen' ? 'abgeschlossen (letzte 30 Tage)' : zeige === 'meine' ? 'nur meine Einsätze' : 'nur Meldungen zum Prüfen'}</span>
           <button type="button" className="underline" onClick={filterAufheben}>Filter aufheben</button>
         </div>
       )}

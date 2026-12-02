@@ -47,10 +47,10 @@ function Angemeldet({ d, neu }: { d: StartDaten; neu: () => void }) {
 
       {istAufnahme(s.rolle) && d.tierheim && <TierheimPflege start={d.tierheim} />}
 
-      {!istAufnahme(s.rolle) && <div className={klassen('grid gap-2', istLeitung(s) ? 'grid-cols-3' : 'grid-cols-2')}>
-        <Kachel zu="/anfragen?zeige=offen" zahl={d.offen ?? 0} text="offen" rot />
-        <Kachel zu="/anfragen?zeige=meine" zahl={d.meine ?? 0} text={s.rolle === 'behoerde' ? 'meine laufenden' : 'meine Einsätze'} />
-        {istLeitung(s) && <Kachel zu="/anfragen?zeige=pruefen" zahl={d.ungeprueft ?? 0} text="zu prüfen" rot />}
+      {!istAufnahme(s.rolle) && <div className="grid grid-cols-3 gap-2">
+        <Kachel zu="/anfragen?zeige=offen" zahl={d.nochOffen ?? d.offen ?? 0} text="Offen" rot />
+        <Kachel zu="/anfragen?zeige=laufend" zahl={d.inBearbeitung ?? 0} text="In Bearbeitung" />
+        <Kachel zu="/anfragen?zeige=abgeschlossen" zahl={d.abgeschlossen ?? 0} text="Abgeschlossen" />
       </div>}
 
       {istHelfer(s) && (

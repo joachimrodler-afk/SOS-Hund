@@ -239,6 +239,10 @@ export interface StartDaten {
   offen?: number;
   akut?: number;
   meine?: number;
+  /** Kacheln: noch nicht übernommen (ungeprüft, Angebot, offen) / in Bearbeitung / abgeschlossen in den letzten 30 Tagen */
+  nochOffen?: number;
+  inBearbeitung?: number;
+  abgeschlossen?: number;
   ungeprueft?: number;
   /** Leitung: Angebote, die noch auf die Annahme durch den Melder warten */
   angebote?: number;
