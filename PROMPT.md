@@ -37,6 +37,9 @@ Die Oberfläche ist komplett deutsch, für das Handy gebaut und ohne App-Store i
 
 ## Erscheinungsbild
 - Eigenes Logo (Datei liefere ich) im Kopf der App, auf der Startseite und als App-Symbol in allen Größen.
+- Im Kopf links neben dem Konto-Männchen: bei ungelesenen Chat-Nachrichten (Admin ↔ Regionalleitung) ein rotes
+  Feld mit Anzahl und Briefsymbol („2 ✉“); Antippen öffnet beim Admin „Nachrichten“, bei der Regionalleitung
+  „Admin kontaktieren“. Zahl aus `start` (`nachrichten`), beim Seitenwechsel höchstens alle 30 s neu abgefragt.
 - Farben: Blau für den Kopf, Rot für Notfall und „Hund melden“, klare Karten, große Tippflächen.
 - Unten eine Leiste mit vier Punkten: Start, Anfragen, Info, Verwaltung bzw. Konto. Neue Fälle entstehen
   nur über die Startseite („Ich bin Privatperson“ bzw. „Neue Anfrage stellen“ für angemeldete Behörden).

@@ -1,5 +1,7 @@
-import { lazy, Suspense, useEffect, type ReactNode } from 'react';
-import { HashRouter, Link, NavLink, Route, Routes } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { HashRouter, Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
+import { api } from './lib/api';
+import type { StartDaten } from './lib/model';
 import { Icon } from './components/Icon';
 import { Laden } from './components/ui';
 import { Fehlergrenze } from './components/Fehlergrenze';
@@ -35,9 +37,31 @@ const EinstellungenSeite = lazy(() => import('./seiten/verwaltung/Einstellungen'
 const Mitteilung = lazy(() => import('./seiten/verwaltung/Mitteilung'));
 const Protokoll = lazy(() => import('./seiten/verwaltung/Protokoll'));
 
+/** Ungelesene Chat-Nachrichten (Admin ↔ Regionalleitung) – beim Seitenwechsel höchstens alle 30 s neu abgefragt */
+let zuletzt = 0, letzteZahl = 0, letzterToken = '';
+function useUngelesen(): number {
+  const s = useSitzung();
+  const ort = useLocation();
+  const leitung = !!s && (s.rolle === 'admin' || s.rolle === 'regionalleiter');
+  const [zahl, setZahl] = useState(letzteZahl);
+  useEffect(() => {
+    if (!leitung) { setZahl(0); return; }
+    if (s.token !== letzterToken) { letzterToken = s.token; zuletzt = 0; letzteZahl = 0; setZahl(0); }
+    // im Chat selbst nicht zählen; danach sofort neu abfragen, damit Gelesenes verschwindet
+    if (ort.pathname.startsWith('/nachrichten') || ort.pathname.startsWith('/verwaltung/admin-kontakt')) { zuletzt = 0; return; }
+    if (Date.now() - zuletzt < 30000) { setZahl(letzteZahl); return; }
+    zuletzt = Date.now();
+    let aus = false;
+    api<StartDaten>('start').then((d) => { letzteZahl = d.nachrichten ?? 0; if (!aus) setZahl(letzteZahl); }).catch(() => { /* offline: alte Zahl */ });
+    return () => { aus = true; };
+  }, [leitung, ort.pathname, s?.token]);
+  return leitung ? zahl : 0;
+}
+
 function Kopf() {
   const s = useSitzung();
   const online = useOnline();
+  const ungelesen = useUngelesen();
   return (
     <header className="wolken sicher-oben nicht-drucken sticky top-0 z-30 text-white shadow-md">
       <div className="mx-auto flex max-w-2xl items-center gap-3 px-4 py-2">
@@ -48,6 +72,12 @@ function Kopf() {
             <span className="block text-[11px] font-medium opacity-90">{config.untertitel}</span>
           </span>
         </Link>
+        {ungelesen > 0 && (
+          <Link to={s?.rolle === 'admin' ? '/nachrichten' : '/verwaltung/admin-kontakt'} aria-label={`${ungelesen} ungelesene Nachricht${ungelesen === 1 ? '' : 'en'}`}
+            className="flex h-11 items-center gap-1.5 rounded-full bg-sos-rot px-3 font-bold text-white shadow hover:brightness-110">
+            <span>{ungelesen}</span><Icon name="einladung" className="h-5 w-5" />
+          </Link>
+        )}
         <Link to="/konto" className="flex h-11 w-11 items-center justify-center rounded-full bg-white/15 hover:bg-white/25" aria-label={s ? `Konto: ${s.name}` : 'Anmelden'}>
           <Icon name={s ? 'person' : 'schloss'} />
         </Link>
