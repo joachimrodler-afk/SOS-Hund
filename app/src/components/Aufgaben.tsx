@@ -42,19 +42,22 @@ export function AufgabenKarte({ a, setA }: { a: AnfrageDetail; setA: (a: Anfrage
           const ich = z?.id === s.mitgliedId;
           const gesperrt = !!z && z.rolle === 'admin' && !admin; // nur ein Admin gibt Admin-Aufgaben zurück
           return (
-            <li key={t.id} className="flex items-center gap-3 py-2">
+            <li key={t.id} className={klassen('flex items-center gap-3 py-2', z && '-mx-2 rounded-xl bg-green-50 px-2 dark:bg-green-950/30')}>
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold">{t.titel}</p>
-                <p className={klassen('text-xs', z ? 'font-semibold text-indigo-800 dark:text-indigo-200' : 'text-slate-500')}>
-                  {z ? `${ich ? 'Du' : z.name} (${ROLLEN_NAME[z.rolle] ?? z.rolle})${z.rolle === 'admin' && !ich ? ' – übernommen' : ''}` : 'noch niemand zuständig'}
+                <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">{t.titel}
+                  {z && <span className="rounded-full bg-green-600 px-2 py-0.5 text-[11px] font-bold text-white">✓ übernommen</span>}</p>
+                <p className={klassen('text-xs', z ? 'font-semibold text-green-900 dark:text-green-200' : 'text-slate-500')}>
+                  {z ? `${ich ? 'Du kümmerst dich' : `${z.name} (${ROLLEN_NAME[z.rolle] ?? z.rolle}) kümmert sich`}` : 'noch niemand zuständig'}
                 </p>
               </div>
               {darf && !gesperrt && (ich
                 ? <Knopf art="leise" className="min-h-10 px-3 text-sm" laedt={laedt === t.id} onClick={() => void setzen(t.id, false)}>{admin ? 'Aufgabe zurückgeben' : 'Abgeben'}</Knopf>
-                : <Knopf art={admin ? 'primaer' : 'sekundaer'} className="min-h-10 px-3 text-sm" laedt={laedt === t.id}
-                    onClick={() => void setzen(t.id, true, z ? `${z.name} ist zuständig. Aufgabe „${t.titel}“ selbst übernehmen?` : undefined)}>
-                    {admin ? 'Aufgabe übernehmen' : z ? 'Übernehmen' : 'Ich kümmere mich'}
-                  </Knopf>)}
+                : z
+                  ? <Knopf art="leise" className="min-h-10 px-3 text-sm" laedt={laedt === t.id}
+                      onClick={() => void setzen(t.id, true, `${z.name} kümmert sich bereits. Aufgabe „${t.titel}“ selbst übernehmen?`)}>Selbst übernehmen</Knopf>
+                  : <Knopf art={admin ? 'primaer' : 'sekundaer'} className="min-h-10 px-3 text-sm" laedt={laedt === t.id} onClick={() => void setzen(t.id, true)}>
+                      {admin ? 'Aufgabe übernehmen' : 'Ich kümmere mich'}
+                    </Knopf>)}
               {darf && admin && z && !ich && z.rolle === 'admin' && (
                 <Knopf art="leise" className="min-h-10 px-3 text-sm" laedt={laedt === t.id} onClick={() => void setzen(t.id, false)}>Zurückgeben</Knopf>
               )}
