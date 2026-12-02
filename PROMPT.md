@@ -71,7 +71,8 @@ gemerkten Status-Links (je Nummer nur einmal; beim Öffnen wird geprüft: nicht 
 fallen weg, erledigte werden „· erledigt“ markiert und nach 30 Tagen ausgeblendet; je Eintrag „×“ zum
 Entfernen; im Demo-Modus wird die Liste beim Neustart der Beispieldaten geleert).
 Angemeldet zeigt die Startseite oben Kacheln mit Zahlen: „offen“, „meine Einsätze“ und für die Leitung
-„zu prüfen“. Keine zusätzlichen Hinweiszeilen zu offenen Angeboten oder Registrierungen (diese sind über
+„zu prüfen“. Antippen öffnet die Anfragen-Liste gefiltert (`?zeige=offen|meine|pruefen`):
+nur offene Fälle, „Nur meine“ angehakt bzw. nur ungeprüfte Meldungen; oben „Gefiltert: …“ mit „Filter aufheben“. Keine zusätzlichen Hinweiszeilen zu offenen Angeboten oder Registrierungen (diese sind über
 die Anfragen-Liste bzw. das Zahlenabzeichen unter Verwaltung erreichbar).
 
 Gleiches Formular in vier Abschnitten:

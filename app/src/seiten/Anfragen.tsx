@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { NurAngemeldet } from '../components/Anmelden';
 import { AnfrageZeile } from '../components/Anfrage';
 import { Icon } from '../components/Icon';
@@ -16,7 +17,13 @@ function Inhalt() {
   const s = useSitzung()!;
   const [filter, setFilter] = useState<Filter>('aktiv');
   const [ansicht, setAnsicht] = useState<'liste' | 'karte'>('liste');
-  const [nurMeine, setNurMeine] = useState(false);
+  // Einstieg über die Kacheln der Startseite: ?zeige=offen | meine | pruefen
+  const [params, setParams] = useSearchParams();
+  const zeige = params.get('zeige');
+  const nurStatus = zeige === 'offen' ? 'offen' : zeige === 'pruefen' ? 'ungeprueft' : null;
+  const [nurMeineWahl, setNurMeine] = useState(false);
+  const nurMeine = nurMeineWahl || zeige === 'meine';
+  const filterAufheben = () => { setParams({}, { replace: true }); setNurMeine(false); };
   const schluessel = `anfragen-${filter}-${s.mitgliedId}`;
   const { daten, fehler, laedt, neu } = useLaden(async () => {
     try {
@@ -32,7 +39,7 @@ function Inhalt() {
 
   const start = useLaden(() => (s.rolle === 'admin' ? api<StartDaten>('start') : Promise.resolve(null)), [s.token]);
   const ungelesen = start.daten?.nachrichten ?? 0;
-  const liste = (daten ?? []).filter((a) => !nurMeine || a.meine);
+  const liste = (daten ?? []).filter((a) => (!nurMeine || a.meine) && (!nurStatus || a.status === nurStatus));
   const pruefen = liste.filter((a) => a.status === 'ungeprueft');
 
   async function alleVerwerfen(n: number) {
@@ -72,8 +79,14 @@ function Inhalt() {
         </button>
       </div>
       <label className="flex items-center gap-2 text-sm font-semibold">
-        <input type="checkbox" className="h-5 w-5" checked={nurMeine} onChange={(e) => setNurMeine(e.target.checked)} /> Nur meine
+        <input type="checkbox" className="h-5 w-5" checked={nurMeine} onChange={(e) => { if (!e.target.checked && zeige === 'meine') setParams({}, { replace: true }); setNurMeine(e.target.checked); }} /> Nur meine
       </label>
+      {zeige && ['offen', 'meine', 'pruefen'].includes(zeige) && (
+        <div className="flex items-center gap-2 rounded-xl bg-himmel-100 px-3 py-2 text-sm font-semibold text-himmel-900 dark:bg-slate-800 dark:text-himmel-100">
+          <span className="flex-1">Gefiltert: {zeige === 'offen' ? 'nur offene Fälle' : zeige === 'meine' ? 'nur meine Einsätze' : 'nur Meldungen zum Prüfen'}</span>
+          <button type="button" className="underline" onClick={filterAufheben}>Filter aufheben</button>
+        </div>
+      )}
 
       {fehler && !daten && <Fehler fehler={fehler} nochmal={neu} />}
       {laedt && !daten ? <Laden /> : ansicht === 'karte' ? (
