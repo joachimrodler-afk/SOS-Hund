@@ -19,7 +19,7 @@ import code from '../../../apps-script/Code.gs?raw';
 import { backendLaden, gasDienste, neueTabelle, sha256 } from './gasMock.js';
 import { MELDUNGEN_KEY } from './statuslink';
 
-const KEY = 'sos.demo.v25';
+const KEY = 'sos.demo.v26';
 const KEY_DATEIEN = 'sos.demo.dateien';
 
 export const DEMO_ZUGAENGE = [
@@ -64,6 +64,8 @@ function speichern() {
 }
 
 function laden() {
+  // ältere Stände v18–v25 entfernen
+  try { for (let v = 18; v <= 25; v++) localStorage.removeItem('sos.demo.v' + v); } catch { /* ignorieren */ }
   try { localStorage.removeItem('sos.demo.v1'); localStorage.removeItem('sos.demo.v2'); localStorage.removeItem('sos.demo.v3'); localStorage.removeItem('sos.demo.v4'); localStorage.removeItem('sos.demo.v5'); localStorage.removeItem('sos.demo.v6'); localStorage.removeItem('sos.demo.v7'); localStorage.removeItem('sos.demo.v8'); localStorage.removeItem('sos.demo.v9'); localStorage.removeItem('sos.demo.v10'); localStorage.removeItem('sos.demo.v11'); localStorage.removeItem('sos.demo.v12'); localStorage.removeItem('sos.demo.v13'); localStorage.removeItem('sos.demo.v14'); localStorage.removeItem('sos.demo.v15'); localStorage.removeItem('sos.demo.v16'); localStorage.removeItem('sos.demo.v17'); } catch { /* alte Demo-Daten */ }
   let gespeichert: Zustand | null = null;
   try {
@@ -291,6 +293,9 @@ function beispieldaten() {
   ok(aufruf('standort_senden', { id: a3, lat: 48.2824, lon: 11.5738, genau: 8 }, max));
   ok(aufruf('standort_senden', { id: a3, lat: 48.2788, lon: 11.5813, genau: 15 }, mia));
   ok(aufruf('anfrage_status', { id: a3, status: 'vor_ort', notiz: 'Falle aufgestellt, Futterstelle eingerichtet' }, max));
+  // Laufender Fall: alle Aufgaben der Leitung sind besetzt (Unterbringung hat Max über das Transportziel)
+  ok(aufruf('aufgabe_setzen', { id: a3, aufgabe: 'pruefen', an: true }, rita));
+  ok(aufruf('aufgabe_setzen', { id: a3, aufgabe: 'abrechnung', an: true }, rita));
   vorMinuten(a3, 300);
   // 4) Abgeschlossen
   const a4 = ok<{ id: string }>(aufruf('anfrage_anlegen', {
@@ -305,6 +310,9 @@ function beispieldaten() {
   behoerdeFreigeben(a4, 'mittel', { hund: { farbe: 'gruen', notiz: 'alt und ruhig' }, mensch: { farbe: 'gruen' }, umgebung: { farbe: 'gelb', notiz: 'vermüllte Wohnung' } });
   ok(aufruf('anfrage_uebernehmen', { id: a4, rolle: 'P1' }, mia));
   ok(aufruf('anfrage_helfen', { id: a4, dabei: true, rolle: 'P2' }, max));
+  // Abgeschlossener Fall: alle Aufgaben besetzt – Mia bringt die Hunde nach Riem, Rita rechnet ab
+  ok(aufruf('transport_setzen', { id: a4, tierheimId: riem }, mia));
+  ok(aufruf('aufgabe_setzen', { id: a4, aufgabe: 'abrechnung', an: true }, rita));
   ok(aufruf('anfrage_status', { id: a4, status: 'gesichert', notiz: 'Beide Hunde ruhig gesichert' }, mia));
   ok(aufruf('anfrage_status', { id: a4, status: 'abgeschlossen', notiz: 'Im Tierheim Riem abgegeben' }, mia));
   // Kosten- und Rechnungsangaben
