@@ -219,7 +219,12 @@ export function UnterbringungHinweis({ a }: { a: AnfrageDetail }) {
   );
 }
 
-export function TransportZiel({ a, setA }: { a: AnfrageDetail; setA: (a: AnfrageDetail) => void }) {
+function SperreWenn({ an, a, setA, children }: { an: boolean; a: AnfrageDetail; setA: (a: AnfrageDetail) => void; children: React.ReactNode }) {
+  return an ? <AufgabeSperre a={a} setA={setA} k="unterbringung">{children}</AufgabeSperre> : <>{children}</>;
+}
+
+/** ohneSperre: die Sperre liegt schon außen um die ganze Karte (Karte „Unterbringung“ vor der Übernahme) */
+export function TransportZiel({ a, setA, ohneSperre }: { a: AnfrageDetail; setA: (a: AnfrageDetail) => void; ohneSperre?: boolean }) {
   const tr = a.details.transport;
   const darf = a.rechte.bearbeiten && !['abgeschlossen', 'abgebrochen', 'verworfen'].includes(a.status) && !a.anonymisiert;
   const [auswahl, setAuswahl] = useState(false);
@@ -261,7 +266,7 @@ export function TransportZiel({ a, setA }: { a: AnfrageDetail; setA: (a: Anfrage
     <div className="space-y-2">
       {fehler && <Hinweis art="fehler">{fehler}</Hinweis>}
       <UnterbringungHinweis a={a} />
-      <AufgabeSperre a={a} setA={setA} k="unterbringung"><div className="space-y-2">
+      <SperreWenn an={!ohneSperre} a={a} setA={setA}><div className="space-y-2">
       {tr ? (
         <div className="rounded-xl bg-green-50 p-3 text-sm ring-1 ring-green-300 dark:bg-green-950/30">
           <p className="font-bold">{tr.name}</p>
@@ -303,7 +308,7 @@ export function TransportZiel({ a, setA }: { a: AnfrageDetail; setA: (a: Anfrage
         </div>
       )}
       {auswahl && <TierheimAuswahl a={a} aktuell={tr?.verzeichnisId || tr?.tierheimId} laedt={laedt} waehlen={setzen} abbrechen={() => setAuswahl(false)} markiert={markiert} haken={haken} markieren={markieren} />}
-      </div></AufgabeSperre>
+      </div></SperreWenn>
     </div>
   );
 }
