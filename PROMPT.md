@@ -188,7 +188,8 @@ dürfen, jeder Abruf ins Zugriffsprotokoll, bei der Anonymisierung in den Papier
   die Unterbringung übernehmen. Übernommene Aufgaben: grün mit „✓ übernommen“ und „<Name> kümmert sich“,
   Knopf „Selbst übernehmen“; freie: „Ich kümmere mich“ / „Aufgabe übernehmen“. Zurückgeben: Zuständiger oder Admin.
   **Sperre:** Hat jemand anderes die Aufgabe, sind die Bereiche ausgegraut (🔒 „Gesperrt – <Name> kümmert sich
-  …“); Antippen zeigt „Bitte übernimm die Aufgabe zuerst selbst“ mit Knopf „Aufgabe selbst übernehmen“.
+  …“); Antippen zeigt „Bitte übernimm die Aufgabe zuerst selbst“ mit Knöpfen „Aufgabe selbst übernehmen“
+  und „Abbrechen“ (wer nicht übernehmen darf, sieht nur „Abbrechen“).
   Bereiche: Prüfen & Angebot = Prüf-Karte und Angebot-Karte („Am Telefon angenommen“ usw.); Unterbringung =
   Karte Transportziel; Abrechnung = Kosten/Abrechnen. Das Backend prüft dasselbe (409). Ist niemand
   zuständig, wird automatisch zuständig, wer handelt. Hinweis „Unterbringung: <Name> (<Rolle>) kümmert sich“ auch in der Einsatz-Ansicht.
