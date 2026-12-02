@@ -35,7 +35,7 @@ Halte den Status aktuell, damit Behörde und Regionalleitung Bescheid wissen:
 Mit **Notiz hinzufügen** schreibst du Wichtiges in den Verlauf (z. B. „Falle aufgestellt“).
 
 ## 6. Doch keine Zeit?
-**„Ich kann doch nicht – zurückgeben“** gibt die Anfrage frei. Die Region wird dann erneut benachrichtigt.
+**„Fall zurückgeben“** gibt die Anfrage frei. Die Region wird dann erneut benachrichtigt.
 
 ## 7. Nachbarregionen
 Wenn in einer Nachbarregion niemand rechtzeitig übernimmt, bekommst du ebenfalls eine Push-Nachricht. Die Anfrage ist dann mit **„Nachbarregion“** markiert.

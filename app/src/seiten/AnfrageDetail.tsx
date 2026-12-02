@@ -270,7 +270,7 @@ function Inhalt({ id, setTitel }: { id: string; setTitel: (t: string) => void })
         <div className="flex flex-wrap gap-2">
           {a.rechte.zurueckgeben && (
             <Knopf art="leise" laedt={arbeitet === 'zurueck'} onClick={() => aktion('zurueck', 'anfrage_zurueckgeben', { notiz: prompt('Warum gibst du die Anfrage zurück?') ?? '' }, 'Anfrage wieder freigeben? Die Region wird erneut benachrichtigt.')}>
-              {ichVerantwortlich ? 'Ich kann doch nicht – zurückgeben' : 'Übernahme aufheben'}
+              {ichVerantwortlich ? 'Fall zurückgeben' : 'Übernahme aufheben'}
             </Knopf>
           )}
           {a.rechte.aendern && !a.anonymisiert && <Link to={`/anfragen/${a.id}/bearbeiten`} className="inline-flex min-h-12 items-center gap-1 rounded-xl px-4 font-semibold text-himmel-700 hover:bg-himmel-100 dark:text-himmel-200"><Icon name="stift" className="h-5 w-5" /> Bearbeiten</Link>}

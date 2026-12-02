@@ -119,7 +119,7 @@ dürfen, jeder Abruf ins Zugriffsprotokoll, bei der Anonymisierung in den Papier
 - **Ich helfe mit** / **Ich helfe doch nicht mit**: weitere Helfer im Team.
 - **Status:** (öffentlich: ungeprüft → Angebot offen →) offen → übernommen → vor Ort → gesichert → abgeschlossen bzw. abgebrochen, jeder Schritt
   mit Uhrzeit und optionaler Notiz im Verlauf. Dazu „Notiz hinzufügen“.
-- **Ich kann doch nicht – zurückgeben**: Anfrage wieder offen, Region erneut benachrichtigt.
+- **Fall zurückgeben**: Anfrage wieder offen, Region erneut benachrichtigt.
 - **Anfrage-Ansicht:** Status, Dringlichkeit, Fotos (Vorschau, antippen vergrößert, weiter blättern),
   Ort mit Karte und „Route starten“ (Google/Apple Maps), Hund, Auftraggeber und Team mit Telefonnummern
   zum Antippen, Verlauf, Drucken.
