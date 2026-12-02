@@ -68,6 +68,9 @@ Die Oberfläche ist komplett deutsch, für das Handy gebaut und ohne App-Store i
 Die **Startseite** hat zwei große Einstiege: „Ich bin Privatperson“ (zum öffentlichen Melden) und „Ich bin
 eine Behörde“ (zur Anmeldung bzw. zum Behördenformular). Darunter „Ihre Meldungen“ mit den auf dem Gerät
 gemerkten Status-Links.
+Angemeldet zeigt die Startseite oben Kacheln mit Zahlen: „offen“, „meine Einsätze“ und für die Leitung
+„zu prüfen“. Keine zusätzlichen Hinweiszeilen zu offenen Angeboten oder Registrierungen (diese sind über
+die Anfragen-Liste bzw. das Zahlenabzeichen unter Verwaltung erreichbar).
 
 Gleiches Formular in vier Abschnitten:
 1. **Was ist passiert?** Dringlichkeit (normal / dringend / akut), Kurzbeschreibung in einem Satz (steht

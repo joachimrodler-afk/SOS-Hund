@@ -53,22 +53,6 @@ function Angemeldet({ d, neu }: { d: StartDaten; neu: () => void }) {
         {istLeitung(s) && <Kachel zu="/anfragen" zahl={d.ungeprueft ?? 0} text="zu prüfen" rot />}
       </div>}
 
-      {istLeitung(s) && (d.angebote ?? 0) > 0 && (
-        <Link to="/anfragen" className="karte flex items-center gap-3 p-4 ring-2 ring-orange-300">
-          <Icon name="uhr" className="h-6 w-6 text-orange-600" />
-          <span className="flex-1 font-semibold">{d.angebote} Angebot{d.angebote === 1 ? '' : 'e'} warten auf die Annahme durch den Melder</span>
-          <Icon name="rechts" className="h-5 w-5 text-slate-400" />
-        </Link>
-      )}
-
-      {istLeitung(s) && (d.registrierungen ?? 0) > 0 && (
-        <Link to="/verwaltung/zugaenge" className="karte flex items-center gap-3 p-4 ring-2 ring-sonne">
-          <Icon name="einladung" className="h-6 w-6 text-himmel-700" />
-          <span className="flex-1 font-semibold">{d.registrierungen} Registrierung{d.registrierungen === 1 ? '' : 'en'} warten auf Freigabe</span>
-          <Icon name="rechts" className="h-5 w-5 text-slate-400" />
-        </Link>
-      )}
-
       {istHelfer(s) && (
         <div className="karte overflow-hidden">
           <Schalter an={verfuegbar} onChange={setzeVerfuegbar} label={verfuegbar ? 'Ich bin einsatzbereit' : 'Ich bin gerade nicht verfügbar'}
