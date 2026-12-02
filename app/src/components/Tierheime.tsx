@@ -1,8 +1,7 @@
 import { useMemo, useState } from 'react';
 import { api } from '../lib/api';
 import { klassen, vorZeit } from '../lib/helfer';
-import { useSitzung } from '../lib/sitzung';
-import { AufgabeSperre, darfAufgabe } from './Aufgaben';
+import { AufgabeSperre } from './Aufgaben';
 import { EIGNUNG, ROLLEN_NAME, ZUSAGE_KLASSE, ZUSAGE_NAME, type AnfrageDetail, type KartenZiel, type Tierheim, type Transport } from '../lib/model';
 import { TelLink } from './Anfrage';
 import { Icon } from './Icon';
@@ -218,20 +217,13 @@ export function UnterbringungHinweis({ a }: { a: AnfrageDetail }) {
 }
 
 export function TransportZiel({ a, setA }: { a: AnfrageDetail; setA: (a: AnfrageDetail) => void }) {
-  const s = useSitzung()!;
   const tr = a.details.transport;
   const darf = a.rechte.bearbeiten && !['abgeschlossen', 'abgebrochen', 'verworfen'].includes(a.status) && !a.anonymisiert;
   const [auswahl, setAuswahl] = useState(false);
   const [laedt, setLaedt] = useState('');
   const [fehler, setFehler] = useState('');
-  const zust = a.details.aufgaben?.unterbringung;
   const [modus, setModus] = useState<'anfragen' | 'direkt'>('anfragen');
-  const kannKuemmern = darfAufgabe(a, s, 'unterbringung') && (!zust || zust.id === s.mitgliedId);
 
-  async function kuemmern(an: boolean) {
-    setLaedt('kuemmern'); setFehler('');
-    try { setA(await api<AnfrageDetail>('aufgabe_setzen', { id: a.id, aufgabe: 'unterbringung', an })); } catch (e) { setFehler((e as Error).message); } finally { setLaedt(''); }
-  }
 
   const [haken, setHaken] = useState('');
   const markiert = new Set((a.details.kartenZiele ?? []).map((z) => z.schluessel));
@@ -266,13 +258,6 @@ export function TransportZiel({ a, setA }: { a: AnfrageDetail; setA: (a: Anfrage
     <div className="space-y-2">
       {fehler && <Hinweis art="fehler">{fehler}</Hinweis>}
       <UnterbringungHinweis a={a} />
-      {kannKuemmern && darf && (
-        <label className="flex min-h-11 items-center gap-3 rounded-xl bg-white px-3 text-sm font-semibold ring-1 ring-himmel-200 dark:bg-slate-900 dark:ring-slate-600">
-          <input type="checkbox" className="h-5 w-5 accent-himmel-700" checked={zust?.id === s.mitgliedId} disabled={laedt === 'kuemmern'}
-            onChange={(e) => void kuemmern(e.target.checked)} />
-          Ich kümmere mich um die Unterbringung
-        </label>
-      )}
       <AufgabeSperre a={a} setA={setA} k="unterbringung"><div className="space-y-2">
       {tr ? (
         <div className="rounded-xl bg-green-50 p-3 text-sm ring-1 ring-green-300 dark:bg-green-950/30">
