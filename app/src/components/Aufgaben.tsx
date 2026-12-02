@@ -48,11 +48,14 @@ export function AufgabeSperre({ a, setA, k, children }: { a: AnfrageDetail; setA
           <p className="font-semibold">Bitte übernimm die Aufgabe „{titel(k)}“ zuerst selbst.</p>
           <p className="text-sm">{z.name} kümmert sich gerade darum{kann ? ' und wird benachrichtigt, wenn du übernimmst.' : '.'}</p>
           {fehler && <p className="text-sm text-red-700">{fehler}</p>}
-          {kann && (
-            <Knopf className="mt-2 w-full" laedt={laedt === k} onClick={() => void setzen(k, true, `${z.name} kümmert sich bereits. Aufgabe „${titel(k)}“ selbst übernehmen?`)}>
-              <Icon name="haken" className="h-5 w-5" /> Aufgabe selbst übernehmen
-            </Knopf>
-          )}
+          <div className="mt-2 flex gap-2">
+            {kann && (
+              <Knopf className="flex-1" laedt={laedt === k} onClick={() => void setzen(k, true, `${z.name} kümmert sich bereits. Aufgabe „${titel(k)}“ selbst übernehmen?`)}>
+                <Icon name="haken" className="h-5 w-5" /> Aufgabe selbst übernehmen
+              </Knopf>
+            )}
+            <Knopf art="leise" className={kann ? '' : 'w-full'} onClick={() => setOffen(false)}>Abbrechen</Knopf>
+          </div>
         </Hinweis>
       )}
       <div className="relative">
