@@ -180,6 +180,7 @@ dürfen, jeder Abruf ins Zugriffsprotokoll, bei der Anonymisierung in den Papier
   Kurzinfo daneben. Der Zustand wird pro Gerät gemerkt. Alles, was aufgeht, lässt sich wieder schließen.
 - „Equipment im Einsatz“ startet zugeklappt; im laufenden Einsatz starten auch Auftraggeber und Verlauf
   zugeklappt.
+- Die Seite eines einzelnen Falls heißt oben „Auftrag“ (die Liste bleibt „Anfragen“).
 - Unter der Kopfkarte eine Sprungleiste (Karte · Einsatz · Ort · Hund · Kontakt · Verlauf), die die Karte
   öffnet und hinscrollt. Die Team-Liste steht nur noch unter „Rollen und Material“ (außer für Behörden).
 

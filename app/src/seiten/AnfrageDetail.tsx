@@ -358,7 +358,7 @@ function Inhalt({ id }: { id: string }) {
 export default function AnfrageDetail() {
   const { id = '' } = useParams();
   return (
-    <Seite titel="Anfrage">
+    <Seite titel="Auftrag">
       <NurAngemeldet><Inhalt key={id} id={id} /></NurAngemeldet>
     </Seite>
   );
