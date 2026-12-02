@@ -17,6 +17,7 @@
 import { sicherSchreiben } from './api';
 import code from '../../../apps-script/Code.gs?raw';
 import { backendLaden, gasDienste, neueTabelle, sha256 } from './gasMock.js';
+import { MELDUNGEN_KEY } from './statuslink';
 
 const KEY = 'sos.demo.v25';
 const KEY_DATEIEN = 'sos.demo.dateien';
@@ -70,6 +71,8 @@ function laden() {
   } catch {
     gespeichert = null;
   }
+  // Neue Beispieldaten: gemerkte Status-Links der alten Demo zeigen ins Leere – Liste leeren
+  if (!gespeichert) { try { localStorage.removeItem(MELDUNGEN_KEY); } catch { /* ignorieren */ } }
   zustand = gespeichert ?? {};
   try {
     dateien = (gespeichert && JSON.parse(localStorage.getItem(KEY_DATEIEN) || '{}')) || {};

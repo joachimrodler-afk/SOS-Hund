@@ -4,13 +4,13 @@ import { Icon } from '../components/Icon';
 import { Fehler, Laden, Schalter, useLaden } from '../components/ui';
 import { AnfrageZeile } from '../components/Anfrage';
 import { config } from '../config';
-import { api, erinnere, merke } from '../lib/api';
+import { ApiFehler, api, erinnere, merke } from '../lib/api';
 import { klassen, markdown } from '../lib/helfer';
 import { ROLLEN_NAME, istAufnahme, istHelfer, istLeitung, type AnfrageKurz, type StartDaten } from '../lib/model';
 import { useSitzung } from '../lib/sitzung';
 import { pushAuffrischen } from '../lib/push';
 import { TierheimPflege } from '../components/Tierheime';
-import { eigeneMeldungen } from '../lib/statuslink';
+import { eigeneMeldungEntfernen, eigeneMeldungErledigt, eigeneMeldungen, lesen as alleGemerkten } from '../lib/statuslink';
 
 function Kachel({ zu, zahl, text, rot }: { zu: string; zahl: number; text: string; rot?: boolean }) {
   return (
@@ -135,16 +135,7 @@ function Oeffentlich({ d }: { d: StartDaten | null }) {
               <p className="text-slate-500">Noch keinen Zugang? Die Regionalleitung legt ihn an. Im Notfall können Sie auch ohne Zugang <Link to="/melden" className="font-semibold underline">als Privatperson melden</Link>.</p>
             </div>
           )}
-          {eigeneMeldungen().length > 0 && (
-            <div className="space-y-1">
-              <p className="text-sm font-semibold">Ihre Meldungen auf diesem Gerät</p>
-              {eigeneMeldungen().map((m) => (
-                <Link key={m.token} to={`/stand/${m.token}`} className="karte flex min-h-12 items-center gap-2 p-3 text-sm font-semibold">
-                  <Icon name="liste" className="h-5 w-5 text-himmel-600" /><span className="flex-1">Stand der Meldung {m.nummer}</span><Icon name="rechts" className="h-5 w-5 text-slate-400" />
-                </Link>
-              ))}
-            </div>
-          )}
+          <EigeneMeldungen />
           <p className="rounded-xl bg-sonne-hell p-3 text-sm text-amber-950">
             <b>Gefahr für Menschen?</b> Bitte sofort <a href="tel:112" className="font-bold underline">112</a> oder <a href="tel:110" className="font-bold underline">110</a> anrufen.
           </p>
@@ -177,6 +168,38 @@ export default function Start() {
     <div className="mx-auto max-w-2xl px-4 pb-6 pt-4">
       {fehler && !d && <Fehler fehler={fehler} nochmal={laden} />}
       {s ? (d ? <Angemeldet d={d} neu={laden} /> : <Laden />) : <Oeffentlich d={d} />}
+    </div>
+  );
+}
+
+/** „Ihre Meldungen auf diesem Gerät“: prüft beim Öffnen, ob es die Meldungen noch gibt bzw. ob sie erledigt sind, und räumt auf */
+function EigeneMeldungen() {
+  const [liste, setListe] = useState(() => eigeneMeldungen());
+  useEffect(() => {
+    let aus = false;
+    void Promise.all(alleGemerkten().map(async (m) => {
+      try {
+        const f = await api<{ ende: boolean }>('fall_status', { token: m.token });
+        if (f.ende) eigeneMeldungErledigt(m.token);
+      } catch (e) {
+        if (e instanceof ApiFehler && e.status === 404) eigeneMeldungEntfernen(m.token);
+      }
+    })).then(() => { if (!aus) setListe(eigeneMeldungen()); });
+    return () => { aus = true; };
+  }, []);
+  if (!liste.length) return null;
+  return (
+    <div className="space-y-1">
+      <p className="text-sm font-semibold">Ihre Meldungen auf diesem Gerät</p>
+      {liste.map((m) => (
+        <div key={m.token} className="karte flex min-h-12 items-center gap-1 pr-1 text-sm font-semibold">
+          <Link to={`/stand/${m.token}`} className="flex min-h-12 flex-1 items-center gap-2 p-3">
+            <Icon name="liste" className="h-5 w-5 text-himmel-600" /><span className="flex-1">Stand der Meldung {m.nummer}{m.endeSeit ? ' · erledigt' : ''}</span><Icon name="rechts" className="h-5 w-5 text-slate-400" />
+          </Link>
+          <button type="button" aria-label={`Meldung ${m.nummer} aus der Liste entfernen`} className="flex h-10 w-10 items-center justify-center rounded-xl text-xl text-slate-400 hover:bg-himmel-50 dark:hover:bg-slate-800"
+            onClick={() => { if (confirm(`Meldung ${m.nummer} aus dieser Liste entfernen? Die Meldung selbst bleibt bestehen.`)) { eigeneMeldungEntfernen(m.token); setListe(eigeneMeldungen()); } }}>×</button>
+        </div>
+      ))}
     </div>
   );
 }

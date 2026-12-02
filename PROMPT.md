@@ -67,7 +67,9 @@ Die Oberfläche ist komplett deutsch, für das Handy gebaut und ohne App-Store i
 ## Anfrage (Formular für Melden, Behörde und Mitglieder)
 Die **Startseite** hat zwei große Einstiege: „Ich bin Privatperson“ (zum öffentlichen Melden) und „Ich bin
 eine Behörde“ (zur Anmeldung bzw. zum Behördenformular). Darunter „Ihre Meldungen“ mit den auf dem Gerät
-gemerkten Status-Links.
+gemerkten Status-Links (je Nummer nur einmal; beim Öffnen wird geprüft: nicht mehr vorhandene Meldungen
+fallen weg, erledigte werden „· erledigt“ markiert und nach 30 Tagen ausgeblendet; je Eintrag „×“ zum
+Entfernen; im Demo-Modus wird die Liste beim Neustart der Beispieldaten geleert).
 Angemeldet zeigt die Startseite oben Kacheln mit Zahlen: „offen“, „meine Einsätze“ und für die Leitung
 „zu prüfen“. Keine zusätzlichen Hinweiszeilen zu offenen Angeboten oder Registrierungen (diese sind über
 die Anfragen-Liste bzw. das Zahlenabzeichen unter Verwaltung erreichbar).
