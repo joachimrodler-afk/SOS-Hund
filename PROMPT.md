@@ -73,11 +73,14 @@ eine Behörde“ (zur Anmeldung bzw. zum Behördenformular). Darunter „Ihre Me
 gemerkten Status-Links (je Nummer nur einmal; beim Öffnen wird geprüft: nicht mehr vorhandene Meldungen
 fallen weg, erledigte werden „· erledigt“ markiert und nach 30 Tagen ausgeblendet; je Eintrag „×“ zum
 Entfernen; im Demo-Modus wird die Liste beim Neustart der Beispieldaten geleert).
-Angemeldet zeigt die Startseite oben drei Kacheln mit Zahlen: „Offen“ (noch nicht übernommen: ungeprüft,
+Angemeldet zeigt die Startseite oben (für Helfer) den Schalter „Ich bin einsatzbereit“ und darunter drei Reiter mit Zahlen: „Offen“ (noch nicht übernommen: ungeprüft,
 Angebot offen, offen), „In Bearbeitung“ (übernommen, vor Ort, gesichert) und „Abgeschlossen“ (abgeschlossen oder
 abgebrochen in den letzten 30 Tagen) – jeweils für alle sichtbaren Fälle der eigenen Regionen (Backend `start`:
-`nochOffen`, `inBearbeitung`, `abgeschlossen`). Antippen öffnet die Anfragen-Liste gefiltert
-(`?zeige=offen|laufend|abgeschlossen`, Letzteres auf „Erledigt“); oben „Gefiltert: …“ mit „Filter aufheben“.
+`nochOffen`, `inBearbeitung`, `abgeschlossen`). Die Reiter schalten die Liste
+direkt darunter um (aktiver Reiter blau umrandet mit kleinem Pfeil, Auswahl bleibt in der Sitzung gemerkt; Überschrift
+„Offene Anfragen“ / „In Bearbeitung“ / „Abgeschlossen (letzte 30 Tage)“). „Alle & Karte“ öffnet die Anfragen-Liste mit
+demselben Filter (`?zeige=offen|laufend|abgeschlossen`, Letzteres auf „Erledigt“); dort oben „Gefiltert: …“ mit
+„Filter aufheben“. „Meine laufenden Anfragen“ erscheint nur im Reiter „Offen“.
 Keine zusätzlichen Hinweiszeilen zu offenen Angeboten oder Registrierungen (diese sind über
 die Anfragen-Liste bzw. das Zahlenabzeichen unter Verwaltung erreichbar).
 

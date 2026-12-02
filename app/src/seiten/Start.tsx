@@ -12,13 +12,31 @@ import { pushAuffrischen } from '../lib/push';
 import { TierheimPflege } from '../components/Tierheime';
 import { eigeneMeldungEntfernen, eigeneMeldungErledigt, eigeneMeldungen, lesen as alleGemerkten } from '../lib/statuslink';
 
-function Kachel({ zu, zahl, text, rot }: { zu: string; zahl: number; text: string; rot?: boolean }) {
+type Reiter = 'offen' | 'laufend' | 'abgeschlossen';
+const REITER_STATUS: Record<Reiter, string[]> = {
+  offen: ['ungeprueft', 'angebot', 'offen'],
+  laufend: ['uebernommen', 'vor_ort', 'gesichert'],
+  abgeschlossen: ['abgeschlossen', 'abgebrochen'],
+};
+const REITER_TITEL: Record<Reiter, string> = { offen: 'Offene Anfragen', laufend: 'In Bearbeitung', abgeschlossen: 'Abgeschlossen (letzte 30 Tage)' };
+const REITER_LEER: Record<Reiter, string> = {
+  offen: 'Gerade keine offenen Anfragen in deinen Regionen. 🐾',
+  laufend: 'Gerade läuft kein Einsatz.',
+  abgeschlossen: 'In den letzten 30 Tagen wurde nichts abgeschlossen.',
+};
+
+/** Reiter auf der Startseite: schaltet die Liste darunter um */
+function Kachel({ aktiv, zahl, text, rot, onClick }: { aktiv: boolean; zahl: number; text: string; rot?: boolean; onClick: () => void }) {
+  const rotAn = rot && zahl > 0;
   return (
-    <Link to={zu} className={klassen('karte flex flex-col items-center justify-center p-3 text-center',
-      rot && zahl > 0 && 'bg-sos-rot text-white ring-sos-rot dark:bg-sos-rot')}>
+    <button type="button" role="tab" aria-selected={aktiv} onClick={onClick}
+      className={klassen('karte relative flex flex-col items-center justify-center p-3 text-center transition',
+        rotAn && 'bg-sos-rot text-white dark:bg-sos-rot', rotAn && !aktiv && 'ring-sos-rot',
+        aktiv ? 'ring-4 ring-himmel-600 dark:ring-himmel-400' : 'opacity-80')}>
       <span className="text-3xl font-extrabold tabular-nums">{zahl}</span>
-      <span className={klassen('text-xs font-semibold', !(rot && zahl > 0) && 'text-slate-500')}>{text}</span>
-    </Link>
+      <span className={klassen('text-xs font-semibold', !rotAn && 'text-slate-500')}>{text}</span>
+      {aktiv && <span aria-hidden className="absolute -bottom-2 left-1/2 h-0 w-0 -translate-x-1/2 border-x-8 border-t-8 border-x-transparent border-t-himmel-600 dark:border-t-himmel-400" />}
+    </button>
   );
 }
 
@@ -26,7 +44,9 @@ function Kachel({ zu, zahl, text, rot }: { zu: string; zahl: number; text: strin
 function Angemeldet({ d, neu }: { d: StartDaten; neu: () => void }) {
   const s = useSitzung()!;
   const [verfuegbar, setVerfuegbar] = useState(d.verfuegbar !== false);
-  const liste = useLaden(() => api<AnfrageKurz[]>('anfragen_liste', { filter: 'aktiv' }), [s.token]);
+  const [reiter, setReiter] = useState<Reiter>(() => (sessionStorage.getItem('sos.startReiter') as Reiter) || 'offen');
+  const waehle = (r: Reiter) => { setReiter(r); try { sessionStorage.setItem('sos.startReiter', r); } catch { /* egal */ } };
+  const liste = useLaden(() => api<AnfrageKurz[]>('anfragen_liste', { filter: reiter === 'abgeschlossen' ? 'erledigt' : 'aktiv' }), [s.token, reiter === 'abgeschlossen']);
   useEffect(() => { void pushAuffrischen().catch(() => undefined); }, []);
 
   async function setzeVerfuegbar(v: boolean) {
@@ -35,7 +55,9 @@ function Angemeldet({ d, neu }: { d: StartDaten; neu: () => void }) {
     neu();
   }
 
-  const offene = (liste.daten ?? []).filter((a) => istAufnahme(s.rolle) || a.status === 'offen' || a.status === 'ungeprueft' || a.status === 'angebot');
+  const vor30 = Date.now() - 30 * 24 * 3600e3;
+  const offene = (liste.daten ?? []).filter((a) => istAufnahme(s.rolle) || (REITER_STATUS[reiter].includes(a.status)
+    && (reiter !== 'abgeschlossen' || new Date(a.geaendert || a.erstellt).getTime() >= vor30)));
   const meine = (liste.daten ?? []).filter((a) => a.meine && a.status !== 'offen');
   return (
     <div className="space-y-4">
@@ -47,18 +69,18 @@ function Angemeldet({ d, neu }: { d: StartDaten; neu: () => void }) {
 
       {istAufnahme(s.rolle) && d.tierheim && <TierheimPflege start={d.tierheim} />}
 
-      {!istAufnahme(s.rolle) && <div className="grid grid-cols-3 gap-2">
-        <Kachel zu="/anfragen?zeige=offen" zahl={d.nochOffen ?? d.offen ?? 0} text="Offen" rot />
-        <Kachel zu="/anfragen?zeige=laufend" zahl={d.inBearbeitung ?? 0} text="In Bearbeitung" />
-        <Kachel zu="/anfragen?zeige=abgeschlossen" zahl={d.abgeschlossen ?? 0} text="Abgeschlossen" />
-      </div>}
-
       {istHelfer(s) && (
         <div className="karte overflow-hidden">
           <Schalter an={verfuegbar} onChange={setzeVerfuegbar} label={verfuegbar ? 'Ich bin einsatzbereit' : 'Ich bin gerade nicht verfügbar'}
             text={verfuegbar ? 'Du bekommst Push-Nachrichten zu neuen Anfragen.' : 'Keine Push-Nachrichten zu neuen Anfragen (z. B. Urlaub).'} />
         </div>
       )}
+
+      {!istAufnahme(s.rolle) && <div role="tablist" aria-label="Anfragen nach Stand" className="grid grid-cols-3 gap-2">
+        <Kachel aktiv={reiter === 'offen'} onClick={() => waehle('offen')} zahl={d.nochOffen ?? d.offen ?? 0} text="Offen" rot />
+        <Kachel aktiv={reiter === 'laufend'} onClick={() => waehle('laufend')} zahl={d.inBearbeitung ?? 0} text="In Bearbeitung" />
+        <Kachel aktiv={reiter === 'abgeschlossen'} onClick={() => waehle('abgeschlossen')} zahl={d.abgeschlossen ?? 0} text="Abgeschlossen" />
+      </div>}
 
       {s.rolle === 'behoerde' && (
         <div className="space-y-2">
@@ -71,13 +93,13 @@ function Angemeldet({ d, neu }: { d: StartDaten; neu: () => void }) {
 
       <section className="space-y-2">
         <h2 className="flex items-center justify-between font-bold">
-          <span>{istAufnahme(s.rolle) ? 'Hunde, die zu Ihnen kommen' : 'Offene Anfragen'}</span>
-          <Link to="/anfragen" className="text-sm font-semibold text-himmel-700 dark:text-himmel-300">Alle & Karte</Link>
+          <span>{istAufnahme(s.rolle) ? 'Hunde, die zu Ihnen kommen' : REITER_TITEL[reiter]}</span>
+          <Link to={istAufnahme(s.rolle) ? '/anfragen' : `/anfragen?zeige=${reiter}`} className="text-sm font-semibold text-himmel-700 dark:text-himmel-300">Alle & Karte</Link>
         </h2>
         {liste.laedt && !liste.daten ? <Laden /> : liste.fehler ? <Fehler fehler={liste.fehler} nochmal={liste.neu} /> : offene.length ? (
           offene.slice(0, 5).map((a) => <AnfrageZeile key={a.id} a={a} />)
         ) : (
-          <p className="karte p-4 text-center text-sm text-slate-500">{istAufnahme(s.rolle) ? 'Gerade ist kein Hund zu Ihnen unterwegs.' : 'Gerade keine offenen Anfragen in deinen Regionen. 🐾'}</p>
+          <p className="karte p-4 text-center text-sm text-slate-500">{istAufnahme(s.rolle) ? 'Gerade ist kein Hund zu Ihnen unterwegs.' : REITER_LEER[reiter]}</p>
         )}
       </section>
 
@@ -89,7 +111,7 @@ function Angemeldet({ d, neu }: { d: StartDaten; neu: () => void }) {
         </Link>
       ))}
 
-      {!istAufnahme(s.rolle) && meine.length > 0 && (
+      {!istAufnahme(s.rolle) && reiter === 'offen' && meine.length > 0 && (
         <section className="space-y-2">
           <h2 className="font-bold">Meine laufenden Anfragen</h2>
           {meine.map((a) => <AnfrageZeile key={a.id} a={a} />)}
