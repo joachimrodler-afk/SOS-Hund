@@ -7,7 +7,7 @@ import { Icon } from './Icon';
 import { Hinweis, Knopf } from './ui';
 import { klassen } from '../lib/helfer';
 import { useSitzung } from '../lib/sitzung';
-import { aufgabeFreigabe } from './Aufgaben';
+import { AufgabeSperre } from './Aufgaben';
 
 type Zeile = { id: string; name: string; stunden: string; km: string; stauMin: string; start: string };
 
@@ -60,7 +60,6 @@ const zuZahl = (t: string) => Number(String(t).replace(',', '.')) || 0;
 
 /** Kosten im Fall: Prognose bei der Meldung, Abrechnung je Helfer, Rechnung */
 export function KostenAbschnitt({ a, setA }: { a: AnfrageDetail; setA: (a: AnfrageDetail) => void }) {
-  const sz = useSitzung()!;
   const k = a.details.kosten;
   const ab = k?.abrechnung;
   const [edit, setEdit] = useState<Zeile[] | null>(null);
@@ -85,7 +84,6 @@ export function KostenAbschnitt({ a, setA }: { a: AnfrageDetail; setA: (a: Anfra
   }
 
   async function speichern() {
-    if (!aufgabeFreigabe(a, sz, 'abrechnung')) return;
     setLaedt('speichern'); setFehler('');
     try {
       const helfer = edit!.filter((z) => z.name.trim()).map((z) => ({ id: z.id, name: z.name, stunden: zuZahl(z.stunden), km: zuZahl(z.km), stauMin: zuZahl(z.stauMin), start: z.start }));
@@ -97,6 +95,7 @@ export function KostenAbschnitt({ a, setA }: { a: AnfrageDetail; setA: (a: Anfra
   const vorschau = edit?.filter((z) => z.name.trim()).reduce((n, z) => n + postenBetrag({ stunden: zuZahl(z.stunden), km: zuZahl(z.km), stauMin: zuZahl(z.stauMin) }, saetze), 0) ?? 0;
 
   return (
+    <AufgabeSperre a={a} setA={setA} k="abrechnung">
     <section className="karte space-y-3 p-4">
       <h3 className="flex items-center gap-2 font-bold"><Icon name="liste" className="h-5 w-5 text-sos-rot" /> Kosten</h3>
       {fehler && <Hinweis art="fehler">{fehler}</Hinweis>}
@@ -172,5 +171,6 @@ export function KostenAbschnitt({ a, setA }: { a: AnfrageDetail; setA: (a: Anfra
         <Knopf className="w-full" onClick={starten}>Abrechnung erstellen</Knopf>
       ) : <p className="text-sm text-slate-500">Noch nicht abgerechnet.</p>}
     </section>
+    </AufgabeSperre>
   );
 }

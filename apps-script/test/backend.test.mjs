@@ -787,20 +787,34 @@ const mitChip = behoerdeAnlegen({ ...anfrage, hund: { ...anfrage.hund, chip: '27
   d = ok(aufruf('transport_setzen', { id: fall.id, tierheimId: heim.mitgliedId, modus: 'direkt' }, rita.token));
   assert.equal(d.details.transport.zusage, 'zugeordnet');
   assert.equal(ok(aufruf('anfrage_detail', { id: fall.id }, heim.token)).rechte.aufnahmeAntworten, false, 'bei direkter Zuordnung keine Zusage-Knöpfe');
-  // Helfer im Team will anderes Ziel: nur mit ausdrücklicher Bestätigung, dann ist er zuständig
+  // Helfer im Team: Bereich gesperrt, bis er die Unterbringung selbst übernimmt
   ok(aufruf('anfrage_uebernehmen', { id: fall.id, rolle: 'P1' }, max.token));
-  nein(aufruf('transport_setzen', { id: fall.id, tierheimId: heim.mitgliedId, modus: 'anfragen' }, max.token), 'ohne Bestätigung abgelehnt');
-  d = ok(aufruf('transport_setzen', { id: fall.id, tierheimId: heim.mitgliedId, modus: 'anfragen', bewusst: true }, max.token));
+  nein(aufruf('transport_setzen', { id: fall.id, tierheimId: heim.mitgliedId, modus: 'anfragen' }, max.token), 'gesperrt, solange Rita zuständig ist');
+  nein(aufruf('aufgabe_setzen', { id: fall.id, aufgabe: 'pruefen', an: true }, max.token), 'Helfer übernimmt nur die Unterbringung');
+  d = ok(aufruf('aufgabe_setzen', { id: fall.id, aufgabe: 'unterbringung', an: true }, max.token));
+  assert.equal(d.details.aufgaben.unterbringung.id, max.mitgliedId, 'Helfer hat übernommen');
+  d = ok(aufruf('transport_setzen', { id: fall.id, tierheimId: heim.mitgliedId, modus: 'anfragen' }, max.token));
   assert.equal(d.details.transport.zusage, 'angefragt');
-  assert.equal(d.details.aufgaben.unterbringung.id, max.mitgliedId, 'Zuständigkeit geht an den Helfer');
-  // Admin übernimmt; Regionalleitung kann nicht zurückgeben
+  // Admin übernimmt; Regionalleitung ist gesperrt, kann aber selbst übernehmen
+  d = ok(aufruf('aufgabe_setzen', { id: fall.id, aufgabe: 'abrechnung', an: true }, admin.token));
+  assert.equal(d.details.aufgaben.abrechnung.rolle, 'admin');
+  nein(aufruf('aufgabe_setzen', { id: fall.id, aufgabe: 'abrechnung', an: false }, rita.token), 'nur der Zuständige oder Admin gibt zurück');
+  d = ok(aufruf('aufgabe_setzen', { id: fall.id, aufgabe: 'abrechnung', an: true }, rita.token));
+  assert.equal(d.details.aufgaben.abrechnung.name, 'Rita Leiter', 'Regionalleitung übernimmt Admin-Aufgabe');
   d = ok(aufruf('aufgabe_setzen', { id: fall.id, aufgabe: 'pruefen', an: true }, admin.token));
-  assert.equal(d.details.aufgaben.pruefen.rolle, 'admin');
-  nein(aufruf('aufgabe_setzen', { id: fall.id, aufgabe: 'pruefen', an: false }, rita.token), 'nur Admin gibt zurück');
-  nein(aufruf('aufgabe_setzen', { id: fall.id, aufgabe: 'pruefen', an: true }, rita.token), 'Regionalleitung nimmt Admin-Aufgabe nicht weg');
   d = ok(aufruf('aufgabe_setzen', { id: fall.id, aufgabe: 'pruefen', an: false }, admin.token));
   assert.equal(d.details.aufgaben.pruefen, undefined);
   assert.ok(d.verlauf.some((v) => v.aktion === 'Prüfen & Angebot übernommen'));
+}
+
+// Ohne Zuständige: wer prüft, wird automatisch zuständig; danach ist es für andere gesperrt
+{
+  ok(melden({ ...anfrage, beschreibung: 'Sperr-Test', datenschutz: true }));
+  const id = ok(aufruf('anfragen_liste', {}, rita.token)).find((x) => x.beschreibung === 'Sperr-Test')?.id;
+  assert.ok(id, 'Meldung gefunden'); {
+    ok(aufruf('anfrage_pruefen', { id, freigeben: false, notiz: 'Test' }, rita.token));
+    assert.equal(ok(aufruf('anfrage_detail', { id }, rita.token)).details.aufgaben.pruefen.name, 'Rita Leiter', 'automatisch zuständig');
+  }
 }
 
 console.log('Backend-Ablauftest: alles ok');

@@ -1541,6 +1541,7 @@ function anfragePruefen_(d, s) {
   var a = anfrageHolen_(d.id);
   if (!leitetRegion_(s, a.region)) throw fehler_('Nur die Leitung der Region kann Meldungen prüfen', 403);
   if (a.status !== 'ungeprueft' && a.status !== 'angebot') throw fehler_('Die Meldung wurde bereits geprüft', 409);
+  aufgabeSichern_(a, s, 'pruefen');
   var freigeben = !!d.freigeben;
   if (freigeben && !a.region) throw fehler_('Bitte zuerst eine Region zuordnen', 400);
   // Gefahrenbeurteilung (Ampel) ist Pflicht vor der Freigabe – neu mitgeschickt oder schon gespeichert
@@ -1689,6 +1690,7 @@ function angebotMuendlich_(d, s) {
   var a = anfrageHolen_(d.id);
   if (!leitetRegion_(s, a.region)) throw fehler_('Nur die Leitung der Region kann das eintragen', 403);
   if (a.status !== 'angebot') throw fehler_('Zu dieser Meldung ist kein Angebot offen', 409);
+  aufgabeSichern_(a, s, 'pruefen');
   var n = angebotAnnehmen_(a, s, 'muendlich', d.notiz);
   var o = anfrageDetail_({ id: a.id }, s);
   o.benachrichtigt = n;
@@ -1986,12 +1988,7 @@ function transportSetzen_(d, s) {
   }
   // „direkt“ = telefonisch geklärt und ohne Rückmeldung aus der App zugeordnet; Verzeichnis-Ziele immer direkt
   var direkt = !!th && (d.modus === 'direkt' || !th.id);
-  var leitung = leitetRegion_(s, a.region);
-  var vorher = (details_(a).aufgaben || {}).unterbringung || null;
-  var fremd = !!vorher && vorher.id !== s.mitgliedId;
-  if (fremd && d.bewusst !== true) throw fehler_('Bitte bestätigen, dass sich ' + vorher.name + ' bereits um die Unterbringung kümmert', 409);
-  // Helfer wählt trotz Zuständigkeit der Leitung ein Ziel: die Zuständigkeit geht an ihn über
-  var wechsel = fremd && !leitung;
+  aufgabeSichern_(a, s, 'unterbringung');
   mitSperre_(function () {
     aktualisiereZeile_('Anfragen', 'id', a.id, function (r) {
       var j = details_(r);
@@ -1999,21 +1996,17 @@ function transportSetzen_(d, s) {
         gewaehltVon: s.name, gewaehltAm: jetzt_(), notiz: txtFeld_(d.notiz, 200),
         zusage: direkt ? 'zugeordnet' : 'angefragt', zusageVon: direkt ? s.name : '', zusageAm: direkt ? jetzt_() : '', telefonisch: direkt } : null;
       if (th) j.kartenZiele = []; // Vorauswahl auf der Karte ist erledigt, sobald ein Ziel feststeht
-      j.aufgaben = j.aufgaben || {};
-      if (th && (wechsel || (!j.aufgaben.unterbringung && leitung))) j.aufgaben.unterbringung = zustaendig_(s);
       r.json = JSON.stringify(j);
       r.geaendert = txt_(jetzt_());
       return r;
     });
     verlauf_(a.id, s, th ? 'Transportziel: ' + th.name + (direkt ? ' (telefonisch geklärt, zugeordnet)' : ' (in der App angefragt)') : 'Transportziel entfernt', '', d.notiz);
-    if (wechsel) verlauf_(a.id, s, 'Unterbringung übernommen (vorher: ' + vorher.name + ')', '', '');
   });
   var pfad = '#/anfragen/' + a.id, kurz = a.nummer + ': ' + (details_(a).beschreibung || '');
   if (th && th.id) {
     if (direkt) pushSenden_('uebernahme', 'Hund kommt zu Ihnen', kurz + ' – telefonisch abgesprochen.', pfad, null, [th.id]);
     else pushSenden_('uebernahme', 'Aufnahme angefragt', kurz + ' – bitte in der App zusagen oder ablehnen.', pfad, null, [th.id]);
   }
-  if (fremd) pushSenden_('verwaltung', wechsel ? 'Unterbringung übernommen' : 'Transportziel geändert', kurz + ' – ' + s.name + (th ? ' hat ' + th.name + ' gewählt.' : ' hat das Ziel entfernt.'), pfad, null, [vorher.id]);
   return anfrageDetail_({ id: d.id }, s);
 }
 
@@ -2024,6 +2017,7 @@ function transportSetzen_(d, s) {
 function karteZiel_(d, s) {
   var a = anfrageHolen_(d.id);
   if (!darfBearbeiten_(a, s) || s.rolle === 'behoerde' || istAufnahme_(s.rolle)) throw fehler_('Keine Berechtigung', 403);
+  aufgabeSichern_(a, s, 'unterbringung');
   var z = d.ziel || {};
   var schluessel = txtFeld_(z.schluessel, 90);
   if (!schluessel) throw fehler_('Tierheim oder Pflegestelle fehlt', 400);
@@ -2072,6 +2066,7 @@ function aufnahmeAntworten_(d, s) {
   var selbst = !!tr.tierheimId && tr.tierheimId === s.mitgliedId;
   var telefonisch = !tr.tierheimId && darfBearbeiten_(a, s) && s.rolle !== 'behoerde' && !istAufnahme_(s.rolle);
   if (!selbst && !telefonisch) throw fehler_('Keine Berechtigung', 403);
+  if (telefonisch) aufgabeSichern_(a, s, 'unterbringung');
   if (['abgeschlossen', 'abgebrochen', 'verworfen'].indexOf(a.status) >= 0) throw fehler_('Der Fall ist bereits beendet', 400);
   var notiz = txtFeld_(d.notiz, 200);
   mitSperre_(function () {
@@ -2094,7 +2089,20 @@ function aufnahmeAntworten_(d, s) {
   return anfrageDetail_({ id: d.id }, s);
 }
 
-var AUFGABEN = { unterbringung: 'Unterbringung', pruefen: 'Prüfen & Angebot', behoerden: 'Kontakt Behörden', abrechnung: 'Abrechnung' };
+var AUFGABEN = { pruefen: 'Prüfen & Angebot', unterbringung: 'Unterbringung', abrechnung: 'Abrechnung' };
+
+/** Hat jemand anderes die Aufgabe übernommen, ist der Bereich gesperrt – erst selbst übernehmen. Ist niemand zuständig, wird man es automatisch. */
+function aufgabeSichern_(a, s, k) {
+  var z = (details_(a).aufgaben || {})[k];
+  if (z && z.id !== s.mitgliedId) throw fehler_(z.name + ' kümmert sich um „' + AUFGABEN[k] + '“ – bitte die Aufgabe zuerst selbst übernehmen', 409);
+  if (!z) mitSperre_(function () {
+    aktualisiereZeile_('Anfragen', 'id', a.id, function (r) {
+      var j = details_(r); j.aufgaben = j.aufgaben || {};
+      if (!j.aufgaben[k]) j.aufgaben[k] = zustaendig_(s);
+      r.json = JSON.stringify(j); return r;
+    });
+  });
+}
 
 function zustaendig_(s) {
   return { id: s.mitgliedId, name: s.name, rolle: s.rolle, seit: jetzt_() };
@@ -2107,12 +2115,13 @@ function zustaendig_(s) {
  */
 function aufgabeSetzen_(d, s) {
   var a = anfrageHolen_(d.id);
-  if (!leitetRegion_(s, a.region)) throw fehler_('Nur Regionalleitung oder Admin', 403);
   var k = String(d.aufgabe || '');
   if (!AUFGABEN[k]) throw fehler_('Unbekannte Aufgabe', 400);
+  // Leitung: alle Aufgaben; Helfer im Team: nur die Unterbringung
+  var team = k === 'unterbringung' && imTeam_(a, s.mitgliedId) && s.rolle !== 'behoerde' && !istAufnahme_(s.rolle);
+  if (!leitetRegion_(s, a.region) && !team) throw fehler_('Keine Berechtigung', 403);
   var an = d.an === true || d.an === 'true';
   var vorher = (details_(a).aufgaben || {})[k] || null;
-  if (vorher && vorher.rolle === 'admin' && s.rolle !== 'admin') throw fehler_('Diese Aufgabe hat ' + vorher.name + ' (Admin) übernommen – nur ein Admin kann sie zurückgeben', 403);
   if (!an && vorher && vorher.id !== s.mitgliedId && s.rolle !== 'admin') throw fehler_('Nur ' + vorher.name + ' kann diese Aufgabe zurückgeben', 403);
   mitSperre_(function () {
     aktualisiereZeile_('Anfragen', 'id', a.id, function (r) {
@@ -2123,11 +2132,12 @@ function aufgabeSetzen_(d, s) {
     verlauf_(a.id, s, AUFGABEN[k] + (an ? ' übernommen' : ' zurückgegeben') + (an && vorher && vorher.id !== s.mitgliedId ? ' (vorher: ' + vorher.name + ')' : ''), '', '');
   });
   // Admin übernimmt/gibt zurück: Regionalleitung der Region erfährt es per Push
+  if (an && vorher && vorher.id !== s.mitgliedId) {
+    pushSenden_('verwaltung', AUFGABEN[k] + ' übernommen von ' + s.name, a.nummer + ': ' + (details_(a).beschreibung || ''), '#/anfragen/' + a.id, null, [vorher.id]);
+  }
   if (s.rolle === 'admin') {
     var rl = zeilen_('Mitglieder').filter(function (m) { return String(m.aktiv) === 'true' && m.rolle === 'regionalleiter' && liste_(m.regionen).indexOf(a.region) >= 0; }).map(function (m) { return m.id; });
-    pushSenden_('verwaltung', AUFGABEN[k] + (an ? ' übernommen von ' : ' zurückgegeben von ') + s.name, a.nummer + ': ' + (details_(a).beschreibung || ''), '#/anfragen/' + a.id, null, rl);
-  } else if (vorher && vorher.id !== s.mitgliedId) {
-    pushSenden_('verwaltung', AUFGABEN[k] + ' übernommen von ' + s.name, a.nummer + ': ' + (details_(a).beschreibung || ''), '#/anfragen/' + a.id, null, [vorher.id]);
+    pushSenden_('verwaltung', AUFGABEN[k] + (an ? ' übernommen von ' : ' zurückgegeben von ') + s.name, a.nummer + ': ' + (details_(a).beschreibung || ''), '#/anfragen/' + a.id, null, rl.filter(function (id) { return !vorher || id !== vorher.id; }));
   }
   return anfrageDetail_({ id: d.id }, s);
 }
@@ -2224,6 +2234,8 @@ function kostenAngabe_(d, s) {
 /** Abrechnung nach dem Einsatz: je Helfer Stunden, gefahrene km (hin und zurück) und Stauzeit */
 function kostenAbrechnen_(d, s) {
   var e = einstellungenLesen_();
+  var a0 = anfrageHolen_(d.id);
+  if (leitetRegion_(s, a0.region)) aufgabeSichern_(a0, s, 'abrechnung');
   mitSperre_(function () {
     var a = anfrageHolen_(d.id);
     if (!leitetRegion_(s, a.region)) throw fehler_('Abrechnen darf die Regionalleitung', 403);

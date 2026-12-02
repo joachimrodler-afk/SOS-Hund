@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { NurAngemeldet } from '../components/Anmelden';
 import { DringlichkeitMarke, StatusMarke, TelLink, ZielZeile } from '../components/Anfrage';
 import { TransportZiel } from '../components/Tierheime';
-import { AufgabenKarte, aufgabeFreigabe } from '../components/Aufgaben';
+import { AufgabenKarte, AufgabeSperre } from '../components/Aufgaben';
 import { AnfrageFotos } from '../components/Fotos';
 import { Icon } from '../components/Icon';
 import { Fehler, Hinweis, Knopf, Laden, Seite, useLaden } from '../components/ui';
@@ -59,7 +59,6 @@ function Inhalt({ id, setTitel }: { id: string; setTitel: (t: string) => void })
   const einst = useLaden(() => (istLeitung(s) ? api<Einstellungen>('einstellungen') : Promise.resolve(null)), [s.token]);
 
   async function aktion(name: string, aufruf: string, daten: Record<string, unknown> = {}, frage?: string) {
-    if (a && ['anfrage_pruefen', 'angebot_muendlich'].includes(aufruf) && !aufgabeFreigabe(a, s, 'pruefen')) return;
     if (frage && !confirm(frage)) return;
     setArbeitet(name); setFehler2(''); setMeldung('');
     try {
@@ -149,11 +148,11 @@ function Inhalt({ id, setTitel }: { id: string; setTitel: (t: string) => void })
       {/* Aktionen */}
       <div className="space-y-2">
         {s.rolle === 'behoerde' && a.rechte.eigene && <BehoerdeAngebot a={a} />}
-        {a.status === 'angebot' && a.rechte.leiten && !angebotAendern && <AngebotKarte a={a} arbeitet={arbeitet}
+        {a.status === 'angebot' && a.rechte.leiten && !angebotAendern && <AufgabeSperre a={a} setA={setDaten} k="pruefen"><AngebotKarte a={a} arbeitet={arbeitet}
           muendlich={() => aktion('muendlich', 'angebot_muendlich', { notiz: prompt('Notiz zur Zusage (optional):') ?? '' }, 'Hat der Melder das Angebot am Telefon angenommen? Danach werden die Helfer benachrichtigt.')}
           aendern={() => setAngebotAendern(true)}
-          verwerfen={() => aktion('verwerfen', 'anfrage_pruefen', { freigeben: false, notiz: prompt('Grund (optional):') ?? '' }, 'Meldung verwerfen? Das Angebot wird zurückgezogen.')} />}
-        {zeigePruefen && (
+          verwerfen={() => aktion('verwerfen', 'anfrage_pruefen', { freigeben: false, notiz: prompt('Grund (optional):') ?? '' }, 'Meldung verwerfen? Das Angebot wird zurückgezogen.')} /></AufgabeSperre>}
+        {zeigePruefen && (<AufgabeSperre a={a} setA={setDaten} k="pruefen">
           <div className="karte space-y-2 p-4 ring-2 ring-amber-300">
             <p className="font-semibold">{a.status === 'angebot' ? 'Angebot ändern' : a.quelle === 'behoerde' ? 'Anfrage der Behörde prüfen' : 'Öffentliche Meldung prüfen'}</p>
             <p className="text-sm text-slate-500">{mitAngebot
@@ -200,7 +199,7 @@ function Inhalt({ id, setTitel }: { id: string; setTitel: (t: string) => void })
               </Knopf>
             )}
           </div>
-        )}
+        </AufgabeSperre>)}
         {istAufnahme(s.rolle) && a.details.transport?.tierheimId === s.mitgliedId && a.details.transport.zusage === 'zugeordnet' && (
           <Hinweis art="ok">Hund kommt zu Ihnen – telefonisch abgesprochen mit {a.details.transport.zusageVon || a.details.transport.gewaehltVon}.</Hinweis>
         )}

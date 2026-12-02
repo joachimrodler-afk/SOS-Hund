@@ -181,15 +181,18 @@ dürfen, jeder Abruf ins Zugriffsprotokoll, bei der Anonymisierung in den Papier
   Zuordnen in zwei Wegen: „In der App anfragen“ (Push, „angefragt“, Zusage/„Kein Platz“) oder „Telefonisch
   geklärt“ = direkt zuordnen ohne Rückmeldung (Stand „Zugeordnet (telefonisch geklärt)“, Ziel mit App bekommt
   Info-Push „Hund kommt zu Ihnen“, keine Zusage-Knöpfe). Verzeichnis-Ziele immer direkt. Parameter `modus`.
-- **Aufgaben der Leitung** (Karte oben im Fall, Aktion `aufgabe_setzen`): Unterbringung, Prüfen & Angebot,
-  Kontakt Behörden, Abrechnung – je genau ein Zuständiger (`details.aufgaben`). Regionalleitung der Region
-  (auch die zweite) und Admin übernehmen/geben ab; Einsatz-Team sieht die Karte nur. Beim Transportziel Haken
-  „Ich kümmere mich um die Unterbringung“; in der Einsatz-Ansicht Hinweis „Unterbringung: <Name> (<Rolle>)
-  kümmert sich“. Wählt ein Helfer trotzdem ein Ziel, muss er per Haken bestätigen („Mir ist bewusst …“), die
-  Zuständigkeit geht dann an ihn, die bisher Zuständige bekommt Push. Admin hat „Aufgabe übernehmen“; die
-  Regionalleitung sieht „übernommen“ (Push) und kann die Aufgabe nicht zurücknehmen – nur ein Admin gibt sie
-  zurück. Die Knöpfe zu Prüfen/Angebot und Abrechnung bleiben für die Regionalleitung nutzbar, mit Hinweis
-  „Der Admin <Name> kümmert sich …“ und Bestätigung.
+- **Aufgaben der Leitung** (Karte oben im Fall, Aktion `aufgabe_setzen`), Reihenfolge: 1. Prüfen & Angebot,
+  2. Unterbringung, 3. Abrechnung – je genau ein Zuständiger (`details.aufgaben`). Regionalleitung der Region
+  (auch die zweite) und Admin übernehmen jede Aufgabe, auch eine, die jemand anderes (z. B. der Admin) hat;
+  der bisher Zuständige bekommt Push, übernimmt der Admin, auch die Regionalleitung. Helfer im Team können nur
+  die Unterbringung übernehmen. Übernommene Aufgaben: grün mit „✓ übernommen“ und „<Name> kümmert sich“,
+  Knopf „Selbst übernehmen“; freie: „Ich kümmere mich“ / „Aufgabe übernehmen“. Zurückgeben: Zuständiger oder Admin.
+  **Sperre:** Hat jemand anderes die Aufgabe, sind die Bereiche ausgegraut (🔒 „Gesperrt – <Name> kümmert sich
+  …“); Antippen zeigt „Bitte übernimm die Aufgabe zuerst selbst“ mit Knopf „Aufgabe selbst übernehmen“.
+  Bereiche: Prüfen & Angebot = Prüf-Karte und Angebot-Karte („Am Telefon angenommen“ usw.); Unterbringung =
+  Karte Transportziel; Abrechnung = Kosten/Abrechnen. Das Backend prüft dasselbe (409). Ist niemand
+  zuständig, wird automatisch zuständig, wer handelt. Beim Transportziel Haken „Ich kümmere mich um die
+  Unterbringung“; Hinweis „Unterbringung: <Name> (<Rolle>) kümmert sich“ auch in der Einsatz-Ansicht.
   Lange Listen stückweise: Tierheime und Pflegestellen je 20, Verzeichnis zuerst 5, dann Knopf
   „Nächste 20 (… weitere)“ und „Zuklappen“.
 

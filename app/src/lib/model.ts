@@ -384,11 +384,10 @@ export type Zusage = 'angefragt' | 'zugesagt' | 'abgelehnt' | 'zugeordnet';
 export const ZUSAGE_NAME: Record<Zusage, string> = { angefragt: 'Aufnahme angefragt', zugesagt: 'Aufnahme zugesagt', abgelehnt: 'Aufnahme abgelehnt', zugeordnet: 'Zugeordnet (telefonisch geklärt)' };
 
 /** Aufgaben der Leitung je Fall – je Aufgabe genau ein Zuständiger */
-export type AufgabeKey = 'unterbringung' | 'pruefen' | 'behoerden' | 'abrechnung';
+export type AufgabeKey = 'pruefen' | 'unterbringung' | 'abrechnung';
 export const AUFGABEN: { id: AufgabeKey; titel: string; text: string }[] = [
-  { id: 'unterbringung', titel: 'Unterbringung', text: 'Tierheim oder Pflegestelle suchen, anfragen oder zuordnen' },
   { id: 'pruefen', titel: 'Prüfen & Angebot', text: 'Melder anrufen, Ampel, Angebot bzw. Freigabe' },
-  { id: 'behoerden', titel: 'Kontakt Behörden', text: 'Gespräche mit Polizei und Veterinäramt' },
+  { id: 'unterbringung', titel: 'Unterbringung', text: 'Tierheim oder Pflegestelle suchen, anfragen oder zuordnen' },
   { id: 'abrechnung', titel: 'Abrechnung', text: 'Kosten prüfen und abrechnen' },
 ];
 export interface Zustaendig { id: string; name: string; rolle: Rolle; seit: string }
