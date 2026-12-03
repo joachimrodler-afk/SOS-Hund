@@ -52,6 +52,11 @@ textarea{min-height:70px;resize:vertical}
 input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid var(--blau);outline-offset:2px}
 .punkt{background:var(--blatt);border:1px solid var(--linie);border-radius:14px;padding:18px;margin-bottom:16px}
 .punkt.fertig{border-color:var(--blau)}
+.punkt.erledigt{background:var(--bg);padding:14px 18px}
+.punkt.erledigt h2{font-size:18px}
+.marke{display:inline-block;font-size:12px;font-weight:700;color:#fff;background:#1a8d4a;border-radius:999px;padding:2px 10px;margin-left:8px;vertical-align:middle}
+.entsch{margin:.4em 0 0}.entsch b{color:var(--ink)}
+.stand2{font-size:14px;color:var(--leise);margin:.3em 0 0}
 .gruppe{font-size:26px;font-weight:800;margin:30px 0 14px}
 .nr{display:inline-block;font-weight:800;color:var(--rot);margin-right:6px}
 .punkt h2{font-size:21px;font-weight:800}
@@ -197,6 +202,21 @@ const FRAGEN = [
           ['b', 'Sofort aktualisieren', 'Mit dem heutigen Stand, später ergänzen.']] },
 ];
 
+// Bereits entschieden (WhatsApp-Antwort vom 3. Dezember 2026) – werden nicht mehr abgefragt
+const ENTSCHIEDEN = {
+  offline: ['Offline speichern und automatisch nachsenden', 'folgt als eigenes Paket'],
+  push: ['SMS als Rückfall bei akuten Fällen', 'folgt, sobald ein SMS-Anbieter feststeht'],
+  chat: ['Chat je Fall, auch für Behörde und Tierheim', 'folgt als eigenes Paket'],
+  mehrtaegig: ['Eigener Stand „Falle gestellt“ mit Kontrollintervall (Standard 4 Std.), Erinnerung und Übergabe', 'in der App umgesetzt'],
+  nachsorge: ['Nachsorge: Erinnerung einen Tag vor und am Fristtag, bis der Verbleib des Hundes eingetragen ist', 'in der App umgesetzt'],
+  qualifikation: ['Freigabe für P1 immer Pflicht, je Mitglied durch die Regionalleitung; ohne Freigabe nur Mithelfen', 'in der App umgesetzt'],
+  begriffe: ['Meldung → Auftrag → Einsatz; das Menü heißt „Aufträge“', 'in der App umgesetzt'],
+  wiederaufnahme: ['Kein Wiederöffnen – neuer Fall (Folgefall) mit Verweis auf den alten', 'in der App umgesetzt'],
+  hunde: ['Transportziel und Übernahmeprotokoll je Hund', 'in der App umgesetzt'],
+  einarbeitung: ['Einführung nach der ersten Anmeldung mit Push-Test; die Leitung sieht, wer noch keinen Push hat', 'in der App umgesetzt'],
+};
+const OFFEN = FRAGEN.filter((f) => !ENTSCHIEDEN[f.id]);
+
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let antworten = {}; // id -> { wahl, notiz }
 let name = '';
@@ -205,6 +225,12 @@ const $ = (id) => document.getElementById(id);
 function zeichnen() {
   $('liste').innerHTML = FRAGEN.map((f, i) => {
     const a = antworten[f.id] || {};
+    const e = ENTSCHIEDEN[f.id];
+    if (e) return `${f.gruppe ? `<h2 class="gruppe">${esc(f.gruppe)}</h2><p class="hinweis" style="margin-bottom:14px">Die Punkte 1 bis 10 haben Sie bereits beantwortet – vielen Dank! Sie stehen hier nur noch zur Übersicht. Bitte beantworten Sie ab Punkt 11.</p>` : ''}<section class="punkt erledigt" id="p-${f.id}">
+      <h2><span class="nr">${i + 1}</span>${esc(f.titel)}<span class="marke">entschieden</span></h2>
+      <p class="entsch"><b>Ihre Entscheidung:</b> ${esc(e[0])}</p>
+      <p class="stand2">Stand: ${esc(e[1])}</p>
+    </section>`;
     return `${f.gruppe ? `<h2 class="gruppe">${esc(f.gruppe)}</h2>` : ''}<section class="punkt${a.wahl ? ' fertig' : ''}" id="p-${f.id}">
       <h2><span class="nr">${i + 1}</span>${esc(f.titel)}</h2>
       <p class="lage">${esc(f.lage)}</p>
@@ -220,16 +246,17 @@ function zeichnen() {
 }
 
 function zaehlen() {
-  const n = FRAGEN.filter((f) => antworten[f.id]?.wahl).length;
-  $('zahl').textContent = `${n} von ${FRAGEN.length} entschieden`;
-  $('balken').style.width = (n / FRAGEN.length * 100) + '%';
+  const n = OFFEN.filter((f) => antworten[f.id]?.wahl).length;
+  $('zahl').textContent = `${n} von ${OFFEN.length} offenen Fragen beantwortet`;
+  $('balken').style.width = (n / OFFEN.length * 100) + '%';
   $('text').textContent = alsText();
   $('whatsapp').href = 'https://wa.me/?text=' + encodeURIComponent(alsText());
 }
 
 function alsText() {
-  const z = [`SOS Hund – Antworten zu den offenen Fragen${name ? ' von ' + name : ''}`, ''];
+  const z = [`SOS Hund – Antworten zu den offenen Fragen${name ? ' von ' + name : ''}`, '(Punkte 1–10 bereits entschieden)', ''];
   FRAGEN.forEach((f, i) => {
+    if (ENTSCHIEDEN[f.id]) return;
     const a = antworten[f.id] || {};
     const o = f.opt.find((x) => x[0] === a.wahl);
     z.push(`${i + 1}. ${f.titel}: ${o ? o[1] : '– noch offen –'}`);
