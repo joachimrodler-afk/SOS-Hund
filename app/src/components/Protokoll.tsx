@@ -40,7 +40,7 @@ function uebernehmerFuer(a: AnfrageDetail, art: Protokoll['uebernehmerArt'], mit
 }
 
 /** Übernahmeprotokoll im Fall: wer übernimmt den Hund, bis wann muss eine Endlösung gefunden sein, Befund */
-export function UebernahmeProtokoll({ a, setA }: { a: AnfrageDetail; setA: (a: AnfrageDetail) => void }) {
+export function UebernahmeProtokoll({ a, setA, hund }: { a: AnfrageDetail; setA: (a: AnfrageDetail) => void; hund?: number }) {
   const s = useSitzung()!;
   const p = a.details.protokoll;
   const darf = a.rechte.bearbeiten && s.rolle !== 'behoerde' && !a.anonymisiert;
@@ -53,7 +53,7 @@ export function UebernahmeProtokoll({ a, setA }: { a: AnfrageDetail; setA: (a: A
     e.preventDefault();
     if (!form) return;
     setLaedt(true); setFehler('');
-    try { setA(await api<AnfrageDetail>('protokoll_speichern', { id: a.id, protokoll: form })); setForm(null); } catch (err) { setFehler((err as Error).message); } finally { setLaedt(false); }
+    try { setA(await api<AnfrageDetail>('protokoll_speichern', { id: a.id, protokoll: form, hund })); setForm(null); } catch (err) { setFehler((err as Error).message); } finally { setLaedt(false); }
   }
 
   if (form) {
@@ -124,7 +124,7 @@ export function UebernahmeProtokoll({ a, setA }: { a: AnfrageDetail; setA: (a: A
       ) : <p className="text-slate-500">Noch kein Übernahmeprotokoll. Es hält fest, wer den Hund übernimmt, bis wann eine Endlösung gefunden sein muss und in welchem Zustand der Hund ist.</p>}
       <div className="flex gap-2">
         {darf && <Knopf art="sekundaer" className="flex-1" onClick={() => setForm(p ? { ...p } : vorschlag(a, s.name))}>{p ? 'Bearbeiten' : 'Protokoll anlegen'}</Knopf>}
-        {p && <Link to={`/anfragen/${a.id}/protokoll`} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-himmel-700 px-3 font-semibold text-white"><Icon name="drucker" className="h-5 w-5" /> PDF</Link>}
+        {p && <Link to={`/anfragen/${a.id}/protokoll${(hund ?? 1) > 1 ? `?hund=${hund}` : ''}`} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-himmel-700 px-3 font-semibold text-white"><Icon name="drucker" className="h-5 w-5" /> PDF</Link>}
       </div>
     </div>
   );

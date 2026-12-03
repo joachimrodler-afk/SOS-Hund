@@ -15,7 +15,7 @@ interface Standort { mitgliedId: string; name: string; lat: number; lon: number;
 
 const ROLLE_FARBE: Record<string, string> = { P1: '#dc2626', P2: '#eab308', P3: '#16a34a', P4: '#2563eb', P5: '#64748b' };
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-const AKTIV = ['uebernommen', 'vor_ort', 'gesichert'];
+const AKTIV = ['uebernommen', 'vor_ort', 'falle', 'gesichert'];
 
 /** Google-Maps-Navigation zum Einsatzort (Koordinaten, sonst Adresse) */
 export function routeLink(a: AnfrageDetail) {

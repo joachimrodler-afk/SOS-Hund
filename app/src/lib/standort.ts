@@ -13,7 +13,7 @@ const KEY_AUTO = SPEICHER + 'standort.auto';
 /** Fälle, in denen jemand trotz Grundfreigabe von Hand ausgeschaltet hat */
 const KEY_AUS = SPEICHER + 'standort.aus';
 const ABGLEICH_MS = 120000;
-const AKTIV = ['uebernommen', 'vor_ort', 'gesichert'];
+const AKTIV = ['uebernommen', 'vor_ort', 'falle', 'gesichert'];
 let abgleichTimer: number | null = null;
 const ABSTAND_MS = 20000;
 const ABSTAND_M = 25;

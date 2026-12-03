@@ -1,19 +1,20 @@
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { NurAngemeldet } from '../components/Anmelden';
 import { Icon } from '../components/Icon';
 import { datumDe } from '../components/Protokoll';
 import { Fehler, Laden, Seite, useLaden } from '../components/ui';
 import { api } from '../lib/api';
-import type { Adresse, AnfrageDetail, Protokoll } from '../lib/model';
+import { fuerHund, type Adresse, type AnfrageDetail, type Protokoll } from '../lib/model';
 
 const ART: Record<Protokoll['uebernehmerArt'], string> = { helfer: 'Helfer/in', pflegestelle: 'Notfall-Pflegestelle', tierheim: 'Tierheim' };
 const zeit = (iso?: string) => (iso ? new Date(String(iso).replace(/^'/, '')).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }) : '');
 
 /** Übernahmeprotokoll zum Drucken oder als PDF speichern, mit Unterschriftsfeldern */
-function Inhalt({ id }: { id: string }) {
-  const { daten: a, fehler, neu } = useLaden(() => api<AnfrageDetail>('anfrage_detail', { id }), [id]);
+function Inhalt({ id, hund }: { id: string; hund: number }) {
+  const { daten: a0, fehler, neu } = useLaden(() => api<AnfrageDetail>('anfrage_detail', { id }), [id]);
   if (fehler) return <Fehler fehler={fehler} nochmal={neu} />;
-  if (!a) return <Laden />;
+  if (!a0) return <Laden />;
+  const a = fuerHund(a0, hund);
   const p = a.details.protokoll;
   if (!p) return <p className="karte p-4">Für diesen Fall gibt es noch kein Übernahmeprotokoll. <Link className="underline" to={`/anfragen/${id}`}>Zurück</Link></p>;
   const ad: Partial<Adresse> = a.details.adresse ?? {};
@@ -26,7 +27,7 @@ function Inhalt({ id }: { id: string }) {
       <article className="karte space-y-5 bg-white p-6 text-sm text-slate-900 print:shadow-none print:ring-0">
         <header className="flex flex-wrap justify-between gap-2 border-b border-slate-200 pb-3">
           <div>
-            <p className="text-xl font-extrabold">Übernahmeprotokoll</p>
+            <p className="text-xl font-extrabold">Übernahmeprotokoll{hund > 1 || (a.details.hund?.anzahl ?? 1) > 1 ? ` – Hund ${hund}` : ''}</p>
             <p>Fall {a.nummer}{a.details.beschreibung ? `: ${a.details.beschreibung}` : ''}</p>
           </div>
           <div className="text-right text-xs text-slate-600">
@@ -75,9 +76,11 @@ function Inhalt({ id }: { id: string }) {
 
 export default function ProtokollDruck() {
   const { id = '' } = useParams();
+  const [q] = useSearchParams();
+  const hund = Number(q.get('hund')) || 1;
   return (
     <Seite titel="Übernahmeprotokoll">
-      <NurAngemeldet><Inhalt id={id} /></NurAngemeldet>
+      <NurAngemeldet><Inhalt id={id} hund={hund} /></NurAngemeldet>
     </Seite>
   );
 }

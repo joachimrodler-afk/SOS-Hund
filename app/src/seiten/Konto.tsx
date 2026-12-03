@@ -16,7 +16,7 @@ import { erlaubnisHilfe, pushAuffrischen, pushAusschalten, pushEinschalten, push
 import { useSitzung } from '../lib/sitzung';
 
 const PUSH_ANLAESSE: { key: keyof PushEinstellungen; name: string; text: string; nur?: 'helfer' | 'leitung' }[] = [
-  { key: 'sos', name: 'Neue Anfragen', text: 'in deinen Regionen und von Nachbarregionen, wenn niemand übernimmt', nur: 'helfer' },
+  { key: 'sos', name: 'Neue Aufträge', text: 'in deinen Regionen und von Nachbarregionen, wenn niemand übernimmt', nur: 'helfer' },
   { key: 'uebernahme', name: 'Übernahmen', text: 'wenn jemand eine Anfrage übernimmt oder mithilft' },
   { key: 'status', name: 'Statusänderungen', text: 'bei Anfragen, an denen du beteiligt bist' },
   { key: 'mitteilungen', name: 'Mitteilungen', text: 'Nachrichten der Regionalleitung und Admins' },
@@ -212,7 +212,7 @@ function ProfilBereich() {
       {istHelfer(s) && (
         <>
           <div className="-mx-4 border-y border-himmel-100 dark:border-slate-700">
-            <Schalter an={m.verfuegbar} onChange={(v) => setze({ verfuegbar: v })} label="Einsatzbereit" text="Aus = keine Push-Nachrichten zu neuen Anfragen" />
+            <Schalter an={m.verfuegbar} onChange={(v) => setze({ verfuegbar: v })} label="Einsatzbereit" text="Aus = keine Push-Nachrichten zu neuen Aufträgen" />
           </div>
           <Feld label={s.rolle === 'mitglied' ? 'Meine Regionen' : 'Meine Regionen (vergibt der Admin)'}>
             <RegionenWahl alle={alle} wert={m.regionen} gesperrt={s.rolle !== 'mitglied'} onChange={(neu) => setze({ regionen: neu })} />

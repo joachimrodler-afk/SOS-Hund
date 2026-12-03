@@ -6,7 +6,7 @@ import {
   type AmpelBereich, type AmpelFarbe, type Einsatz, type EinsatzRolle, type MaterialPosten,
 } from '../lib/einsatz';
 import { klassen } from '../lib/helfer';
-import type { AnfrageDetail, Einstellungen, Mitglied } from '../lib/model';
+import { fuerHund, type AnfrageDetail, type Einstellungen, type Mitglied } from '../lib/model';
 import { AusruestungAuswahl } from './Ausruestung';
 import { useSitzung } from '../lib/sitzung';
 import { TelLink } from './Anfrage';
@@ -240,6 +240,9 @@ export function EinsatzPlanung({ a, setA }: { a: AnfrageDetail; setA: (a: Anfrag
   const imTeam = !!a.rechte.imTeam;
   const ich = a.team.find((t) => t.id === s.mitgliedId);
   const [fehler, setFehler] = useState('');
+  const hunde = Math.max(1, Math.min(10, a.details.hund?.anzahl ?? 1));
+  const [hund, setHund] = useState(1);
+  const ahund = fuerHund(a, hund);
   const [arbeitet, setArbeitet] = useState('');
   const [rolleOffen, setRolleOffen] = useState(false);
   const [materialOffen, setMaterialOffen] = useState(false);
@@ -311,12 +314,28 @@ export function EinsatzPlanung({ a, setA }: { a: AnfrageDetail; setA: (a: Anfrag
         </Abschnitt>
       )}
 
-      <Abschnitt titel="Transportziel (Tierheim oder Pflegestelle)" kurz={a.details.transport ? `${a.details.transport.name} · ${a.details.transport.zusage === 'zugesagt' ? 'zugesagt' : a.details.transport.zusage === 'abgelehnt' ? 'abgelehnt' : 'angefragt'}` : 'noch offen'}>
-        <TransportZiel a={a} setA={setA} />
+      {hunde > 1 && (
+        <div className="karte space-y-1 p-3">
+          <p className="text-sm font-semibold">{hunde} Hunde – Ziel und Protokoll je Hund</p>
+          <div className="flex flex-wrap gap-1" role="tablist" aria-label="Hund wählen">
+            {Array.from({ length: hunde }, (_, i) => i + 1).map((n) => {
+              const ah = fuerHund(a, n);
+              return (
+                <button key={n} type="button" role="tab" aria-selected={hund === n} onClick={() => setHund(n)}
+                  className={klassen('rounded-full px-3 py-1 text-sm font-semibold ring-1', hund === n ? 'bg-himmel-700 text-white ring-himmel-700' : 'bg-white ring-himmel-200 dark:bg-slate-900 dark:ring-slate-600')}>
+                  Hund {n}{ah.details.protokoll ? ' ✓' : ah.details.transport ? ' ·' : ''}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+      <Abschnitt titel={`Transportziel (Tierheim oder Pflegestelle)${hunde > 1 ? ` – Hund ${hund}` : ''}`} kurz={ahund.details.transport ? `${ahund.details.transport.name} · ${ahund.details.transport.zusage === 'zugesagt' ? 'zugesagt' : ahund.details.transport.zusage === 'abgelehnt' ? 'abgelehnt' : 'angefragt'}` : 'noch offen'}>
+        <TransportZiel key={'z' + hund} a={ahund} setA={setA} hund={hund} />
       </Abschnitt>
 
-      <Abschnitt titel="Übernahmeprotokoll" kurz={a.details.protokoll ? 'angelegt' : 'noch keins'}>
-        <UebernahmeProtokoll a={a} setA={setA} />
+      <Abschnitt titel={`Übernahmeprotokoll${hunde > 1 ? ` – Hund ${hund}` : ''}`} kurz={ahund.details.protokoll ? 'angelegt' : 'noch keins'}>
+        <UebernahmeProtokoll key={'p' + hund} a={ahund} setA={setA} hund={hund} />
       </Abschnitt>
 
       {rolleOffen && (

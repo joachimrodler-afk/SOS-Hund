@@ -21,7 +21,7 @@ function Inhalt() {
   const [params, setParams] = useSearchParams();
   const zeige = params.get('zeige');
   // Kacheln: Offen = noch nicht übernommen, laufend = in Bearbeitung, abgeschlossen = letzte 30 Tage
-  const nurStatus: string[] | null = zeige === 'offen' ? ['ungeprueft', 'angebot', 'offen'] : zeige === 'laufend' ? ['uebernommen', 'vor_ort', 'gesichert'] : zeige === 'pruefen' ? ['ungeprueft'] : zeige === 'abgeschlossen' ? ['abgeschlossen', 'abgebrochen'] : null;
+  const nurStatus: string[] | null = zeige === 'offen' ? ['ungeprueft', 'angebot', 'offen'] : zeige === 'laufend' ? ['uebernommen', 'vor_ort', 'falle', 'gesichert'] : zeige === 'pruefen' ? ['ungeprueft'] : zeige === 'abgeschlossen' ? ['abgeschlossen', 'abgebrochen'] : null;
   const vor30 = Date.now() - 30 * 24 * 3600e3;
   const [nurMeineWahl, setNurMeine] = useState(false);
   const nurMeine = nurMeineWahl || zeige === 'meine';
@@ -98,7 +98,7 @@ function Inhalt() {
           <p className="text-xs text-slate-500">{liste.filter((a) => a.lat).length} von {liste.length} Anfragen mit Standort. Punkt antippen öffnet die Anfrage.</p>
         </Suspense>
       ) : !liste.length ? (
-        <Leer>{filter === 'aktiv' ? 'Keine laufenden Anfragen in deinen Regionen.' : 'Keine Anfragen.'}</Leer>
+        <Leer>{filter === 'aktiv' ? 'Keine laufenden Aufträge in deinen Regionen.' : 'Keine Aufträge.'}</Leer>
       ) : (
         <>
           {istLeitung(s) && pruefen.length > 0 && (
@@ -117,7 +117,7 @@ function Inhalt() {
             </section>
           )}
           <section className="space-y-2">
-            {istLeitung(s) && (pruefen.length > 0 || angebote.length > 0) && <h2 className="font-bold">Anfragen</h2>}
+            {istLeitung(s) && (pruefen.length > 0 || angebote.length > 0) && <h2 className="font-bold">Aufträge</h2>}
             {rest.map((a) => <AnfrageZeile key={a.id} a={a} />)}
           </section>
         </>
@@ -128,7 +128,7 @@ function Inhalt() {
 
 export default function Anfragen() {
   return (
-    <Seite titel="Anfragen" zurueck={false}>
+    <Seite titel="Aufträge" zurueck={false}>
       <NurAngemeldet text="Anfragen sehen nur Mitglieder des Netzwerks und Behörden. Einen Hund melden kann jeder unter „Melden“.">
         <Inhalt />
       </NurAngemeldet>

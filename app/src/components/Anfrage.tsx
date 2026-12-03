@@ -10,6 +10,7 @@ const STATUS_STIL: Record<Status, string> = {
   offen: 'bg-sos-rot text-white ring-sos-rot',
   uebernommen: 'bg-himmel-100 text-himmel-900 ring-himmel-300 dark:bg-himmel-900/50 dark:text-himmel-100',
   vor_ort: 'bg-indigo-100 text-indigo-900 ring-indigo-300 dark:bg-indigo-900/50 dark:text-indigo-100',
+  falle: 'bg-violet-100 text-violet-900 ring-violet-300 dark:bg-violet-900/50 dark:text-violet-100',
   gesichert: 'bg-emerald-100 text-emerald-900 ring-emerald-300 dark:bg-emerald-900/50 dark:text-emerald-100',
   abgeschlossen: 'bg-slate-100 text-slate-700 ring-slate-300 dark:bg-slate-800 dark:text-slate-300',
   abgebrochen: 'bg-slate-100 text-slate-500 ring-slate-300 dark:bg-slate-800 dark:text-slate-400',
@@ -17,7 +18,7 @@ const STATUS_STIL: Record<Status, string> = {
 };
 
 export const STATUS_FARBE: Record<Status, string> = {
-  ungeprueft: '#d97706', angebot: '#ea580c', offen: '#d7262b', uebernommen: '#1e6fd9', vor_ort: '#4f46e5', gesichert: '#059669',
+  ungeprueft: '#d97706', angebot: '#ea580c', offen: '#d7262b', uebernommen: '#1e6fd9', vor_ort: '#4f46e5', falle: '#7c3aed', gesichert: '#059669',
   abgeschlossen: '#64748b', abgebrochen: '#94a3b8', verworfen: '#94a3b8',
 };
 

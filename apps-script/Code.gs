@@ -31,12 +31,15 @@ var ROLLEN = ['mitglied', 'regionalleiter', 'admin', 'behoerde', 'tierheim', 'pf
 /** Aufnahmestellen: Tierheime und Notfall-Pflegestellen (eigener Zugang, nehmen Hunde auf) */
 function istAufnahme_(rolle) { return rolle === 'tierheim' || rolle === 'pflegestelle'; }
 var ROLLEN_NAME = { mitglied: 'Mitglied', regionalleiter: 'Regionalleiter', admin: 'Admin', behoerde: 'Behörde', tierheim: 'Tierheim', pflegestelle: 'Pflegestelle' };
-var STATUS = ['ungeprueft', 'angebot', 'offen', 'uebernommen', 'vor_ort', 'gesichert', 'abgeschlossen', 'abgebrochen', 'verworfen'];
+var STATUS = ['ungeprueft', 'angebot', 'offen', 'uebernommen', 'vor_ort', 'falle', 'gesichert', 'abgeschlossen', 'abgebrochen', 'verworfen'];
 var STATUS_NAME = {
-  ungeprueft: 'ungeprüft', angebot: 'Angebot offen', offen: 'offen', uebernommen: 'übernommen', vor_ort: 'vor Ort', gesichert: 'gesichert',
+  ungeprueft: 'ungeprüft', angebot: 'Angebot offen', offen: 'offen', uebernommen: 'übernommen', vor_ort: 'vor Ort', falle: 'Falle gestellt', gesichert: 'gesichert',
   abgeschlossen: 'abgeschlossen', abgebrochen: 'abgebrochen', verworfen: 'verworfen',
 };
 var STATUS_ENDE = ['abgeschlossen', 'abgebrochen', 'verworfen'];
+/** Laufender Einsatz: übernommen bis gesichert. LAUFEND_FRUEH: noch nicht gesichert (mithelfen, zurückgeben, nachfolgen) */
+var LAUFEND = ['uebernommen', 'vor_ort', 'falle', 'gesichert'];
+var LAUFEND_FRUEH = ['uebernommen', 'vor_ort', 'falle'];
 var DRINGLICHKEIT = ['normal', 'dringend', 'akut'];
 
 var BLAETTER = {
@@ -133,6 +136,10 @@ var AKTIONEN = {
   aufnahme_antworten: { recht: 'angemeldet', fn: aufnahmeAntworten_ },
   aufgabe_setzen: { recht: 'angemeldet', fn: aufgabeSetzen_ },
   helfer_benoetigt: { recht: 'leitung', fn: helferBenoetigtSetzen_ },
+  p1_freigabe: { recht: 'leitung', fn: p1Freigabe_ },
+  falle_kontrolle: { recht: 'angemeldet', fn: falleKontrolle_ },
+  verbleib_setzen: { recht: 'angemeldet', fn: verbleibSetzen_ },
+  folgefall_anlegen: { recht: 'helfer', fn: folgefallAnlegen_ },
   abbruch_anfragen: { recht: 'angemeldet', fn: abbruchAnfragen_ },
   kosten_abrechnen: { recht: 'angemeldet', fn: kostenAbrechnen_ },
   kosten_angabe: { recht: 'helfer', fn: kostenAngabe_ },
@@ -365,6 +372,8 @@ function alleFuenfMinuten() {
   try { angeboteErinnern_(); } catch (e) { console.error(e); }
   try { helferNachfragen_(); } catch (e) { console.error(e); }
   try { rueckgabenAbschliessen_(); } catch (e) { console.error(e); }
+  try { falleErinnern_(); } catch (e) { console.error(e); }
+  try { nachsorgeErinnern_(); } catch (e) { console.error(e); }
   try { standorteAufraeumen_(); } catch (e) { console.error(e); }
 }
 
@@ -399,7 +408,7 @@ function darfSehen_(a, s) {
   if (s.rolle === 'admin') return true;
   var regionen = [a.region].concat(liste_(a.eskaliertAn));
   var inRegion = !!a.region && s.regionen.indexOf(a.region) >= 0;
-  if (istAufnahme_(s.rolle)) return (details_(a).transport || {}).tierheimId === s.mitgliedId;
+  if (istAufnahme_(s.rolle)) return alleZiele_(details_(a)).some(function (x) { return x.z.tierheimId === s.mitgliedId; });
   if (s.rolle === 'behoerde') return gleicheBehoerde_(a, s); // Behörden sehen die Fälle ihrer Behörde (alle Konten gemeinsam)
   if (a.erstelltVon === s.mitgliedId) return true; // eigene Anfrage, auch solange sie ungeprüft ist
   if (s.rolle === 'regionalleiter' && inRegion) return true;
@@ -557,6 +566,7 @@ function profilSpeichern_(d, s) {
         if (ab && !/^\d{4}-\d{2}-\d{2}$/.test(ab)) throw fehler_('Bitte ein gültiges Datum angeben', 400);
         var pa = profil_(r); pa.abwesendBis = ab; r.profil = JSON.stringify(pa);
       }
+      if (d.einfuehrungFertig === true) { var pe = profil_(r); pe.einfuehrung = jetzt_(); r.profil = JSON.stringify(pe); }
       if (d.profil !== undefined) {
         var p = d.profil || {}, alt = profil_(r); // zusammenführen: andere Angaben (z. B. eines Tierheims) bleiben erhalten
         alt.qualifikation = String(p.qualifikation || '').slice(0, 300);
@@ -620,11 +630,12 @@ function darfMitgliedVerwalten_(m, s) {
 }
 
 function mitgliederListe_(d, s) {
-  var sitzung = {};
+  var sitzung = {}, push = {};
   zeilen_('Sitzungen').forEach(function (r) { sitzung[r.mitgliedId] = true; });
+  zeilen_('PushAbos').forEach(function (r) { push[r.mitgliedId] = (push[r.mitgliedId] || 0) + 1; });
   return zeilen_('Mitglieder')
     .filter(function (m) { return s.rolle === 'admin' || darfMitgliedVerwalten_(m, s) || m.id === s.mitgliedId; })
-    .map(function (m) { return mitgliedOeffentlich_(m, sitzung); })
+    .map(function (m) { var o = mitgliedOeffentlich_(m, sitzung); o.pushGeraete = push[m.id] || 0; o.p1Frei = p1Frei_(m); return o; })
     .sort(function (a, b) { return (a.nachname + a.vorname).localeCompare(b.nachname + b.vorname, 'de'); });
 }
 
@@ -777,7 +788,7 @@ function mitgliederZusammenfuehren_(d, s) {
         r.helfer = JSON.stringify(h);
         var j = details_(r), e = j.einsatz;
         if (e) ['rollen', 'material'].forEach(function (k) { if (e[k] && e[k][w.id] !== undefined) { if (e[k][b.id] === undefined) e[k][b.id] = e[k][w.id]; delete e[k][w.id]; } });
-        if (j.transport && j.transport.tierheimId === w.id) j.transport.tierheimId = b.id;
+        alleZiele_(j).forEach(function (x) { if (x.z.tierheimId === w.id) x.z.tierheimId = b.id; });
         if (j.kosten && j.kosten.abrechnung) j.kosten.abrechnung.posten.forEach(function (p) { p.id = ersetze(p.id); });
         r.json = JSON.stringify(j);
         return r;
@@ -1164,7 +1175,7 @@ function start_(d, s) {
   o.akut = anfragen.filter(function (a) { return a.status === 'offen' && a.dringlichkeit === 'akut'; }).length;
   // Kacheln der Startseite: Offen (noch nicht übernommen), In Bearbeitung, Abgeschlossen (letzte 30 Tage)
   o.nochOffen = anfragen.filter(function (a) { return ['ungeprueft', 'angebot', 'offen'].indexOf(a.status) >= 0; }).length;
-  o.inBearbeitung = anfragen.filter(function (a) { return ['uebernommen', 'vor_ort', 'gesichert'].indexOf(a.status) >= 0; }).length;
+  o.inBearbeitung = anfragen.filter(function (a) { return LAUFEND.indexOf(a.status) >= 0; }).length;
   var vor30 = Date.now() - 30 * 24 * 3600e3;
   o.abgeschlossen = anfragen.filter(function (a) {
     var t = new Date(zelle_(a.geaendert) || zelle_(a.erstellt)).getTime();
@@ -1183,6 +1194,11 @@ function start_(d, s) {
   var m = mitgliedNachId_(s.mitgliedId);
   o.verfuegbar = m ? String(m.verfuegbar) !== 'false' : true;
   if (istLeitung_(s) && m) o.abwesendBis = leitungAbwesend_(m) ? profil_(m).abwesendBis : '';
+  // Einführung nach der ersten Anmeldung (Helfer und Leitung): Push-Test, App installieren
+  if (m && !istAufnahme_(s.rolle) && s.rolle !== 'behoerde') {
+    o.einfuehrung = !!profil_(m).einfuehrung;
+    o.p1Frei = p1Frei_(m);
+  }
   if (istAufnahme_(s.rolle) && m) {
     o.tierheim = tierheimDaten_(m);
     o.meine = anfragen.filter(function (a) { return STATUS_ENDE.indexOf(a.status) < 0; }).length;
@@ -1196,6 +1212,41 @@ function start_(d, s) {
 
 function helferListe_(a) {
   try { return JSON.parse(a.helfer || '[]'); } catch (e) { return []; }
+}
+
+/**
+ * Mehrere Hunde in einem Fall: Transportziel und Übernahmeprotokoll je Hund.
+ * Hund 1 steht wie bisher in j.transport / j.protokoll, weitere in j.weitereZiele[nr] / j.weitereProtokolle[nr].
+ */
+function hundZahl_(j) { return Math.max(1, Math.min(20, Number((j.hund || {}).anzahl) || 1)); }
+function hundNr_(j, v) {
+  var n = v === undefined || v === null || v === '' ? 1 : Math.round(Number(v));
+  if (!(n >= 1 && n <= hundZahl_(j))) throw fehler_('Diesen Hund gibt es in der Meldung nicht', 400);
+  return n;
+}
+function zielVon_(j, n) { return n === 1 ? (j.transport || null) : ((j.weitereZiele || {})[n] || null); }
+function zielSetzen_(j, n, z) {
+  if (n === 1) { j.transport = z; return; }
+  j.weitereZiele = j.weitereZiele || {};
+  if (z) j.weitereZiele[n] = z; else delete j.weitereZiele[n];
+}
+function alleZiele_(j) {
+  var l = j.transport ? [{ nr: 1, z: j.transport }] : [];
+  Object.keys(j.weitereZiele || {}).forEach(function (k) { if (j.weitereZiele[k]) l.push({ nr: Number(k), z: j.weitereZiele[k] }); });
+  return l;
+}
+function protokollVon_(j, n) { return n === 1 ? (j.protokoll || null) : ((j.weitereProtokolle || {})[n] || null); }
+function alleProtokolle_(j) {
+  var l = j.protokoll ? [{ nr: 1, p: j.protokoll }] : [];
+  Object.keys(j.weitereProtokolle || {}).forEach(function (k) { if (j.weitereProtokolle[k]) l.push({ nr: Number(k), p: j.weitereProtokolle[k] }); });
+  return l;
+}
+
+/** P1 (Übernehmen) nur mit Freigabe der Regionalleitung; Regionalleiter und Admins sind immer freigegeben */
+function p1Frei_(m) {
+  if (!m) return false;
+  if (m.rolle === 'regionalleiter' || m.rolle === 'admin') return true;
+  return m.rolle === 'mitglied' && !!profil_(m).p1;
 }
 
 /** Seit wann der Fall offen ist (Freigabe, Annahme des Angebots, Rückgabe) – ältere Fälle: Erstelldatum */
@@ -1303,6 +1354,7 @@ function anfrageKurz_(a, s) {
     anonymisiert: String(a.anonymisiert) === 'true',
     fotos: (d.fotos || []).length,
     ziel: d.transport ? { name: d.transport.name, art: d.transport.art || 'tierheim', zusage: d.transport.zusage || '' } : null,
+    weitereZiele: alleZiele_(d).length - (d.transport ? 1 : 0),
     ampel: s && (s.rolle === 'behoerde' || istAufnahme_(s.rolle)) ? '' : ampelGesamt_((d.einsatz || {}).ampel),
     bestaetigt: istBestaetigt_(a, d),
     offenSeit: offenSeit_(a),
@@ -1360,19 +1412,20 @@ function anfrageDetail_(d, s) {
   o.rechte = {
     bearbeiten: darfBearbeiten_(a, s),
     leiten: leitetRegion_(s, a.region),
-    uebernehmen: istHelfer_(s) && (a.status === 'offen' || (!!o.rueckgabe && imTeam_(a, s.mitgliedId))),
-    helfen: istHelfer_(s) && ['uebernommen', 'vor_ort'].indexOf(a.status) >= 0 && a.uebernommenVon !== s.mitgliedId && (imTeam_(a, s.mitgliedId) || !teamVoll_(a)),
-    zurueckgeben: !!a.uebernommenVon && (a.uebernommenVon === s.mitgliedId || leitetRegion_(s, a.region)) && ['uebernommen', 'vor_ort'].indexOf(a.status) >= 0,
+    uebernehmen: istHelfer_(s) && (a.status === 'offen' || (!!o.rueckgabe && imTeam_(a, s.mitgliedId))) && p1Frei_(mitgliedNachId_(s.mitgliedId)),
+    p1Fehlt: istHelfer_(s) && (a.status === 'offen' || (!!o.rueckgabe && imTeam_(a, s.mitgliedId))) && !p1Frei_(mitgliedNachId_(s.mitgliedId)),
+    helfen: istHelfer_(s) && LAUFEND_FRUEH.indexOf(a.status) >= 0 && a.uebernommenVon !== s.mitgliedId && (imTeam_(a, s.mitgliedId) || !teamVoll_(a)),
+    zurueckgeben: !!a.uebernommenVon && (a.uebernommenVon === s.mitgliedId || leitetRegion_(s, a.region)) && LAUFEND_FRUEH.indexOf(a.status) >= 0,
     helferZahl: leitetRegion_(s, a.region) && STATUS_ENDE.indexOf(a.status) < 0,
     // Behörde: selbst zurückziehen nur bis zur Übernahme, danach Abbruch anfragen
     zurueckziehen: s.rolle === 'behoerde' && gleicheBehoerde_(a, s) && ['ungeprueft', 'angebot', 'offen'].indexOf(a.status) >= 0,
-    abbruchAnfragen: s.rolle === 'behoerde' && gleicheBehoerde_(a, s) && ['uebernommen', 'vor_ort', 'gesichert'].indexOf(a.status) >= 0 && !o.details.abbruchAnfrage,
+    abbruchAnfragen: s.rolle === 'behoerde' && gleicheBehoerde_(a, s) && LAUFEND.indexOf(a.status) >= 0 && !o.details.abbruchAnfrage,
     aendern: leitetRegion_(s, a.region) || (a.erstelltVon === s.mitgliedId && ['ungeprueft', 'angebot', 'offen'].indexOf(a.status) >= 0),
     eigene: a.erstelltVon === s.mitgliedId,
     imTeam: imTeam_(a, s.mitgliedId),
-    aufnahmeAntworten: !!s && !!(o.details.transport && o.details.transport.tierheimId) && o.details.transport.tierheimId === s.mitgliedId && o.details.transport.zusage !== 'zugeordnet' && ['abgeschlossen', 'abgebrochen', 'verworfen'].indexOf(a.status) < 0,
+    aufnahmeAntworten: !!s && alleZiele_(o.details).some(function (x) { return x.z.tierheimId === s.mitgliedId && x.z.zusage !== 'zugeordnet'; }) && STATUS_ENDE.indexOf(a.status) < 0,
     aufgaben: leitetRegion_(s, a.region) && s.rolle !== 'behoerde',
-    bestaetigen: leitetRegion_(s, a.region) && !istBestaetigt_(a, details_(a)) && ['offen', 'uebernommen', 'vor_ort', 'gesichert'].indexOf(a.status) >= 0,
+    bestaetigen: leitetRegion_(s, a.region) && !istBestaetigt_(a, details_(a)) && ['offen'].concat(LAUFEND).indexOf(a.status) >= 0,
     abrechnen: leitetRegion_(s, a.region) && KOSTEN_ANGABE_STATUS.indexOf(a.status) >= 0,
     kostenAngabe: imTeam_(a, s.mitgliedId) && KOSTEN_ANGABE_STATUS.indexOf(a.status) >= 0,
   };
@@ -1801,7 +1854,8 @@ function anfrageUebernehmen_(d, s) {
   mitSperre_(function () {
     var a = anfrageHolen_(d.id);
     if (!darfSehen_(a, s)) throw fehler_('Keine Berechtigung für diese Anfrage', 403);
-    nachfolge = !a.uebernommenVon && !!details_(a).rueckgabe && ['uebernommen', 'vor_ort'].indexOf(a.status) >= 0 && imTeam_(a, s.mitgliedId);
+    nachfolge = !a.uebernommenVon && !!details_(a).rueckgabe && LAUFEND_FRUEH.indexOf(a.status) >= 0 && imTeam_(a, s.mitgliedId);
+    if (!p1Frei_(mitgliedNachId_(s.mitgliedId))) throw fehler_('Übernehmen (P1) erst mit Freigabe der Regionalleitung – du kannst aber mithelfen', 403);
     if (a.status !== 'offen' && !nachfolge) {
       throw fehler_(a.uebernommenName ? 'Schon übernommen von ' + a.uebernommenName : 'Die Anfrage ist nicht mehr offen', 409);
     }
@@ -1843,7 +1897,7 @@ function anfrageZurueckgeben_(d, s) {
   mitSperre_(function () {
     var a = anfrageHolen_(d.id);
     if (!a.uebernommenVon || !(a.uebernommenVon === s.mitgliedId || leitetRegion_(s, a.region))) throw fehler_('Keine Berechtigung', 403);
-    if (['uebernommen', 'vor_ort'].indexOf(a.status) < 0) throw fehler_('Die Anfrage ist gerade nicht übernommen', 409);
+    if (LAUFEND_FRUEH.indexOf(a.status) < 0) throw fehler_('Die Anfrage ist gerade nicht übernommen', 409);
     alterP1 = a.uebernommenVon;
     mitTeam = helferListe_(a).length > 0;
     aktualisiereZeile_('Anfragen', 'id', a.id, function (r) {
@@ -1866,7 +1920,7 @@ function anfrageZurueckgeben_(d, s) {
   if (mitTeam) {
     var min = Number(einstellungenLesen_().rueckgabeMin) || 10;
     pushSenden_('uebernahme', 'Fall zurückgegeben: ' + a.nummer, 'Möchtest du als P1 übernehmen? Sonst wird der Fall in ' + min + ' Min. wieder offen.', '#/anfragen/' + a.id, s.mitgliedId,
-      helferListe_(a).map(function (h) { return h.id; }));
+      helferListe_(a).map(function (h) { return h.id; }).filter(function (id) { return p1Frei_(mitgliedNachId_(id)); }));
   } else {
     sosPush_(a, 'wieder', s.mitgliedId);
   }
@@ -1879,7 +1933,7 @@ function rueckgabenAbschliessen_() {
   var e = einstellungenLesen_(), grenze = Date.now() - (Number(e.rueckgabeMin) || 10) * 60000;
   zeilen_('Anfragen').forEach(function (a) {
     var rg = details_(a).rueckgabe;
-    if (!rg || a.uebernommenVon || ['uebernommen', 'vor_ort'].indexOf(a.status) < 0) return;
+    if (!rg || a.uebernommenVon || LAUFEND_FRUEH.indexOf(a.status) < 0) return;
     if (new Date(rg.am).getTime() > grenze) return;
     var ok = mitSperre_(function () {
       var x = anfrageHolen_(a.id);
@@ -1909,7 +1963,7 @@ function anfrageHelfen_(d, s) {
       liste = liste.filter(function (h) { return h.id !== s.mitgliedId; });
     } else {
       if (dabei) return;
-      if (['uebernommen', 'vor_ort'].indexOf(a.status) < 0) throw fehler_('Helfen ist möglich, sobald jemand die Anfrage übernommen hat', 409);
+      if (LAUFEND_FRUEH.indexOf(a.status) < 0) throw fehler_('Helfen ist möglich, sobald jemand die Anfrage übernommen hat', 409);
       if (teamVoll_(a)) throw fehler_('Das Team ist vollständig (' + helferBenoetigt_(a) + ' Helfer)', 409);
       if (d.rolle === 'P1') throw fehler_('P1 ist die Einsatzleitung – das ist, wer den Fall übernommen hat', 400);
       liste.push({ id: s.mitgliedId, name: s.name });
@@ -2139,21 +2193,23 @@ function transportSetzen_(d, s) {
   }
   // „direkt“ = telefonisch geklärt und ohne Rückmeldung aus der App zugeordnet; Verzeichnis-Ziele immer direkt
   var direkt = !!th && (d.modus === 'direkt' || !th.id);
+  var nr = hundNr_(details_(a), d.hund);
+  var mehrere = hundZahl_(details_(a)) > 1;
   aufgabeSichern_(a, s, 'unterbringung');
   mitSperre_(function () {
     aktualisiereZeile_('Anfragen', 'id', a.id, function (r) {
       var j = details_(r);
-      j.transport = th ? { tierheimId: th.id, art: th.art || 'tierheim', verzeichnisId: th.verzeichnisId || '', name: th.name, telefon: th.telefon, strasse: th.strasse, plz: th.plz, ort: th.ort,
+      zielSetzen_(j, nr, th ? { tierheimId: th.id, art: th.art || 'tierheim', verzeichnisId: th.verzeichnisId || '', name: th.name, telefon: th.telefon, strasse: th.strasse, plz: th.plz, ort: th.ort,
         gewaehltVon: s.name, gewaehltAm: jetzt_(), notiz: txtFeld_(d.notiz, 200),
-        zusage: direkt ? 'zugeordnet' : 'angefragt', zusageVon: direkt ? s.name : '', zusageAm: direkt ? jetzt_() : '', telefonisch: direkt } : null;
+        zusage: direkt ? 'zugeordnet' : 'angefragt', zusageVon: direkt ? s.name : '', zusageAm: direkt ? jetzt_() : '', telefonisch: direkt, hund: nr } : null);
       if (th) j.kartenZiele = []; // Vorauswahl auf der Karte ist erledigt, sobald ein Ziel feststeht
       r.json = JSON.stringify(j);
       r.geaendert = txt_(jetzt_());
       return r;
     });
-    verlauf_(a.id, s, th ? 'Transportziel: ' + th.name + (direkt ? ' (telefonisch geklärt, zugeordnet)' : ' (in der App angefragt)') : 'Transportziel entfernt', '', d.notiz);
+    verlauf_(a.id, s, (mehrere ? 'Hund ' + nr + ' – ' : '') + (th ? 'Transportziel: ' + th.name + (direkt ? ' (telefonisch geklärt, zugeordnet)' : ' (in der App angefragt)') : 'Transportziel entfernt'), '', d.notiz);
   });
-  var pfad = '#/anfragen/' + a.id, kurz = a.nummer + ': ' + (details_(a).beschreibung || '');
+  var pfad = '#/anfragen/' + a.id, kurz = a.nummer + (mehrere ? ' (Hund ' + nr + ')' : '') + ': ' + (details_(a).beschreibung || '');
   if (th && th.id) {
     if (direkt) pushSenden_('uebernahme', 'Hund kommt zu Ihnen', kurz + ' – telefonisch abgesprochen.', pfad, null, [th.id]);
     else pushSenden_('uebernahme', 'Aufnahme angefragt', kurz + ' – bitte in der App zusagen oder ablehnen.', pfad, null, [th.id]);
@@ -2210,8 +2266,13 @@ function istBestaetigt_(a, d) {
  */
 function aufnahmeAntworten_(d, s) {
   var a = anfrageHolen_(d.id);
-  var tr = details_(a).transport;
+  var ja = details_(a);
+  // welcher Hund: angegeben, sonst der erste, dessen Ziel diese Aufnahmestelle ist, sonst Hund 1
+  var nr = d.hund !== undefined && d.hund !== null && d.hund !== '' ? hundNr_(ja, d.hund)
+    : ((alleZiele_(ja).filter(function (x) { return x.z.tierheimId === s.mitgliedId; })[0] || { nr: 1 }).nr);
+  var tr = zielVon_(ja, nr);
   if (!tr) throw fehler_('Noch kein Transportziel gewählt', 400);
+  var mehrere = hundZahl_(ja) > 1;
   var zusage = d.zusage === 'zugesagt' ? 'zugesagt' : d.zusage === 'abgelehnt' ? 'abgelehnt' : '';
   if (!zusage) throw fehler_('Bitte zusagen oder ablehnen', 400);
   var selbst = !!tr.tierheimId && tr.tierheimId === s.mitgliedId;
@@ -2222,18 +2283,18 @@ function aufnahmeAntworten_(d, s) {
   var notiz = txtFeld_(d.notiz, 200);
   mitSperre_(function () {
     aktualisiereZeile_('Anfragen', 'id', a.id, function (r) {
-      var j = details_(r);
-      if (!j.transport) throw fehler_('Noch kein Transportziel gewählt', 400);
-      j.transport.zusage = zusage; j.transport.zusageVon = s.name; j.transport.zusageAm = jetzt_();
-      j.transport.zusageNotiz = notiz; j.transport.telefonisch = telefonisch;
+      var j = details_(r), z = zielVon_(j, nr);
+      if (!z) throw fehler_('Noch kein Transportziel gewählt', 400);
+      z.zusage = zusage; z.zusageVon = s.name; z.zusageAm = jetzt_();
+      z.zusageNotiz = notiz; z.telefonisch = telefonisch;
       r.json = JSON.stringify(j); r.geaendert = txt_(jetzt_()); return r;
     });
-    verlauf_(a.id, s, (zusage === 'zugesagt' ? 'Aufnahme zugesagt: ' : 'Aufnahme abgelehnt: ') + tr.name + (telefonisch ? ' (telefonisch)' : ''), '', notiz);
+    verlauf_(a.id, s, (mehrere ? 'Hund ' + nr + ' – ' : '') + (zusage === 'zugesagt' ? 'Aufnahme zugesagt: ' : 'Aufnahme abgelehnt: ') + tr.name + (telefonisch ? ' (telefonisch)' : ''), '', notiz);
   });
   if (selbst) {
     var team = [a.uebernommenVon].concat(helferListe_(a).map(function (h) { return h.id; })).filter(Boolean);
     var titel = zusage === 'zugesagt' ? 'Aufnahme zugesagt' : 'Aufnahme abgelehnt – bitte anderes Ziel wählen';
-    var text = a.nummer + ': ' + tr.name + (notiz ? ' – ' + notiz : '');
+    var text = a.nummer + (mehrere ? ' (Hund ' + nr + ')' : '') + ': ' + tr.name + (notiz ? ' – ' + notiz : '');
     if (team.length) pushSenden_('uebernahme', titel, text, '#/anfragen/' + a.id, null, team);
     pushSenden_('verwaltung', titel, text, '#/anfragen/' + a.id, null, leitung_([a.region]).filter(function (id) { return team.indexOf(id) < 0; }));
   }
@@ -2301,6 +2362,140 @@ function aufgabeSetzen_(d, s) {
   return anfrageDetail_({ id: d.id }, s);
 }
 
+/** Regionalleitung gibt ein Mitglied für P1 (Übernehmen) frei oder nimmt die Freigabe zurück */
+function p1Freigabe_(d, s) {
+  var m = mitgliedNachId_(d.id);
+  if (!m || m.rolle !== 'mitglied') throw fehler_('Freigabe gibt es nur für Mitglieder – Regionalleiter und Admins sind immer freigegeben', 400);
+  if (!darfMitgliedVerwalten_(m, s)) throw fehler_('Keine Berechtigung', 403);
+  var an = d.an === true || d.an === 'true';
+  mitSperre_(function () {
+    aktualisiereZeile_('Mitglieder', 'id', m.id, function (r) {
+      var p = profil_(r);
+      if (an) p.p1 = { von: s.name, am: jetzt_() }; else delete p.p1;
+      r.profil = JSON.stringify(p); return r;
+    });
+  });
+  protokoll_(s, an ? 'P1-Freigabe erteilt: ' + m.vorname + ' ' + m.nachname : 'P1-Freigabe entzogen: ' + m.vorname + ' ' + m.nachname, '');
+  if (an) pushSenden_('mitteilungen', 'Freigabe für P1', 'Du kannst jetzt Einsätze übernehmen (P1 – am Hund und Einsatzleitung).', '#/', null, [m.id]);
+  sitzungCacheLeeren_(m.id);
+  return mitgliedOeffentlich_(mitgliedNachId_(m.id));
+}
+
+/** Falle gestellt: Kontrolle eintragen (setzt die Erinnerung zurück) und/oder das Kontrollintervall ändern */
+function falleKontrolle_(d, s) {
+  var a = anfrageHolen_(d.id);
+  if (!darfBearbeiten_(a, s) || s.rolle === 'behoerde' || istAufnahme_(s.rolle)) throw fehler_('Keine Berechtigung', 403);
+  if (a.status !== 'falle') throw fehler_('Es ist gerade keine Falle gestellt', 409);
+  var intervall = d.intervallStd !== undefined ? Math.max(1, Math.min(48, Math.round(Number(d.intervallStd) || 4))) : 0;
+  var kontrolle = d.kontrolliert !== false;
+  var notiz = txtFeld_(d.notiz, 300);
+  mitSperre_(function () {
+    aktualisiereZeile_('Anfragen', 'id', a.id, function (r) {
+      var j = details_(r);
+      j.falle = j.falle || { gestelltAm: jetzt_(), intervallStd: 4, kontrollen: [] };
+      if (intervall) j.falle.intervallStd = intervall;
+      if (kontrolle) {
+        j.falle.letzteKontrolle = jetzt_();
+        j.falle.kontrollen = (j.falle.kontrollen || []).concat([{ am: jetzt_(), von: s.name, notiz: notiz }]).slice(-50);
+      }
+      r.json = JSON.stringify(j); r.geaendert = txt_(jetzt_()); return r;
+    });
+    if (kontrolle) verlauf_(a.id, s, 'Falle kontrolliert', '', notiz);
+    if (intervall) verlauf_(a.id, s, 'Kontrollintervall: alle ' + intervall + ' Std.', '', '');
+  });
+  return anfrageDetail_({ id: d.id }, s);
+}
+
+/** Alle 5 Minuten: ist eine Falle überfällig, das Team (sonst die Leitung) an die Kontrolle erinnern – einmal je Intervall */
+function falleErinnern_() {
+  zeilen_('Anfragen').forEach(function (a) {
+    if (a.status !== 'falle') return;
+    var j = details_(a), f = j.falle;
+    if (!f) return;
+    var min = (Number(f.intervallStd) || 4) * 60;
+    var basis = [f.letzteKontrolle, f.erinnertAm, f.gestelltAm].filter(Boolean).sort().pop();
+    if (!vorbei_(basis, min)) return;
+    jsonSetzen_(a.id, function (x) { if (x.falle) x.falle.erinnertAm = jetzt_(); });
+    var team = [a.uebernommenVon].concat(helferListe_(a).map(function (h) { return h.id; })).filter(Boolean);
+    var text = 'Letzte Kontrolle vor mehr als ' + (Number(f.intervallStd) || 4) + ' Std. – bitte kontrollieren und eintragen.';
+    if (team.length) pushSenden_('status', 'Falle kontrollieren: ' + a.nummer, text, '#/anfragen/' + a.id, null, team);
+    else pushAnLeitung_([a.region], 'Falle kontrollieren: ' + a.nummer, text, '#/anfragen/' + a.id);
+  });
+}
+
+var VERBLEIB = { halter: 'zurück an den Halter', vermittelt: 'vermittelt', tierheim: 'dauerhaft im Tierheim', pflegestelle: 'bleibt in der Pflegestelle', verstorben: 'verstorben', sonstiges: 'sonstiges' };
+
+/** Nachsorge: Verbleib des Hundes eintragen (Regionalleitung oder Team) – je Hund */
+function verbleibSetzen_(d, s) {
+  var a = anfrageHolen_(d.id);
+  if (!(leitetRegion_(s, a.region) || imTeam_(a, s.mitgliedId))) throw fehler_('Den Verbleib tragen die Regionalleitung oder das Team ein', 403);
+  var j0 = details_(a), nr = hundNr_(j0, d.hund);
+  if (!VERBLEIB[d.art]) throw fehler_('Bitte den Verbleib wählen', 400);
+  var notiz = txtFeld_(d.notiz, 300);
+  mitSperre_(function () {
+    aktualisiereZeile_('Anfragen', 'id', a.id, function (r) {
+      var j = details_(r); j.verbleib = j.verbleib || {};
+      j.verbleib[nr] = { art: d.art, notiz: notiz, von: s.name, am: jetzt_() };
+      r.json = JSON.stringify(j); r.geaendert = txt_(jetzt_()); return r;
+    });
+    verlauf_(a.id, s, (hundZahl_(j0) > 1 ? 'Hund ' + nr + ' – ' : '') + 'Verbleib: ' + VERBLEIB[d.art], '', notiz);
+  });
+  return anfrageDetail_({ id: d.id }, s);
+}
+
+/** Alle 5 Minuten (ab 8 Uhr): Frist der Endlösung naht – Regionalleitung einen Tag vorher und am Fristtag erinnern, bis der Verbleib eingetragen ist */
+function nachsorgeErinnern_() {
+  var jetzt = new Date();
+  if (Number(Utilities.formatDate(jetzt, TZ, 'H')) < 8) return;
+  var heute = Utilities.formatDate(jetzt, TZ, 'yyyy-MM-dd');
+  var morgen = Utilities.formatDate(new Date(jetzt.getTime() + 864e5), TZ, 'yyyy-MM-dd');
+  zeilen_('Anfragen').forEach(function (a) {
+    if (a.status === 'verworfen' || String(a.anonymisiert) === 'true') return;
+    var j = details_(a);
+    alleProtokolle_(j).forEach(function (x) {
+      var frist = x.p.fristBis;
+      if (!frist || (j.verbleib || {})[x.nr]) return;
+      var stufe = frist <= heute ? 2 : frist === morgen ? 1 : 0;
+      if (!stufe || (j.nachsorge || {})[x.nr + '_' + stufe]) return;
+      jsonSetzen_(a.id, function (y) { y.nachsorge = y.nachsorge || {}; y.nachsorge[x.nr + '_' + stufe] = jetzt_(); if (stufe === 2) y.nachsorge[x.nr + '_1'] = y.nachsorge[x.nr + '_1'] || jetzt_(); });
+      var hund = hundZahl_(j) > 1 ? ' (Hund ' + x.nr + ')' : '';
+      pushAnLeitung_([a.region], (stufe === 2 ? 'Frist abgelaufen: ' : 'Frist morgen: ') + a.nummer + hund,
+        'Endlösung bei ' + x.p.uebernehmer + ' bis ' + frist + ' – bitte den Verbleib des Hundes eintragen.', '#/anfragen/' + a.id);
+    });
+  });
+}
+
+/** Folgefall: ein beendeter Fall wird nicht wieder geöffnet, sondern es entsteht ein neuer Fall mit Verweis auf den alten */
+function folgefallAnlegen_(d, s) {
+  var a = anfrageHolen_(d.id);
+  if (!darfSehen_(a, s)) throw fehler_('Keine Berechtigung für diese Anfrage', 403);
+  if (['abgeschlossen', 'abgebrochen'].indexOf(a.status) < 0) throw fehler_('Ein Folgefall ist nur bei beendeten Fällen möglich', 409);
+  if (!(leitetRegion_(s, a.region) || imTeam_(a, s.mitgliedId) || a.erstelltVon === s.mitgliedId)) throw fehler_('Keine Berechtigung', 403);
+  var alt = details_(a);
+  if (alt.nachfolger) throw fehler_('Es gibt schon den Folgefall ' + alt.nachfolger.nummer, 409);
+  var daten = JSON.parse(JSON.stringify({ beschreibung: alt.beschreibung, vorfall: alt.vorfall, hund: alt.hund, adresse: alt.adresse, auftraggeber: alt.auftraggeber,
+    kosten: alt.kosten && alt.kosten.akzeptiert ? { akzeptiert: true, zeit: alt.kosten.zeit, prognose: alt.kosten.prognose, saetze: alt.kosten.saetze } : undefined,
+    beauftragung: alt.beauftragung, behoerde: alt.behoerde }));
+  daten.vorgaenger = { id: a.id, nummer: a.nummer };
+  var grund = txtFeld_(d.grund, 300);
+  if (grund) daten.vorfall = ('Folgefall zu ' + a.nummer + ': ' + grund + (daten.vorfall ? '\n\n' + daten.vorfall : '')).slice(0, 2000);
+  var leitung = leitetRegion_(s, a.region);
+  if (leitung) daten.bestaetigt = { von: s.name, am: jetzt_() };
+  if (leitung && helferBenoetigt_(a)) daten.helferBenoetigt = helferBenoetigt_(a);
+  var erg = anfrageSpeichern_(daten, a.dringlichkeit, a.quelle, leitung ? 'offen' : 'ungeprueft', s, []);
+  mitSperre_(function () {
+    aktualisiereZeile_('Anfragen', 'id', a.id, function (r) { var j = details_(r); j.nachfolger = { id: erg.id, nummer: erg.nummer }; r.json = JSON.stringify(j); return r; });
+    // die neue Region gilt wie beim Original (falls von Hand zugeordnet)
+    if (a.region && a.region !== erg.region) aktualisiereZeile_('Anfragen', 'id', erg.id, function (r) { r.region = a.region; return r; });
+    verlauf_(a.id, s, 'Folgefall angelegt: ' + erg.nummer, '', grund);
+    verlauf_(erg.id, s, 'Folgefall zu ' + a.nummer, '', grund);
+  });
+  var neu = anfrageHolen_(erg.id);
+  if (leitung) sosPush_(neu, 'neu', s.mitgliedId);
+  else meldungPushAnLeitung_({ id: neu.id, nummer: neu.nummer, region: neu.region }, daten);
+  return { id: erg.id, nummer: erg.nummer, status: neu.status };
+}
+
 /** Regionalleitung ändert die benötigte Helferzahl (1–5) */
 function helferBenoetigtSetzen_(d, s) {
   var a = anfrageHolen_(d.id);
@@ -2321,7 +2516,7 @@ function helferBenoetigtSetzen_(d, s) {
 function abbruchAnfragen_(d, s) {
   var a = anfrageHolen_(d.id);
   if (s.rolle !== 'behoerde' || !gleicheBehoerde_(a, s)) throw fehler_('Keine Berechtigung', 403);
-  if (['uebernommen', 'vor_ort', 'gesichert'].indexOf(a.status) < 0) throw fehler_('Der Einsatz läuft nicht – bitte direkt zurückziehen', 409);
+  if (LAUFEND.indexOf(a.status) < 0) throw fehler_('Der Einsatz läuft nicht – bitte direkt zurückziehen', 409);
   var grund = txtFeld_(d.grund, 300);
   mitSperre_(function () {
     aktualisiereZeile_('Anfragen', 'id', a.id, function (r) {
@@ -2339,7 +2534,7 @@ function anfrageBestaetigen_(d, s) {
   var a = anfrageHolen_(d.id);
   if (!leitetRegion_(s, a.region)) throw fehler_('Nur die Regionalleitung kann bestätigen', 403);
   if (istBestaetigt_(a, details_(a))) return anfrageDetail_({ id: d.id }, s);
-  if (['offen', 'uebernommen', 'vor_ort', 'gesichert'].indexOf(a.status) < 0) throw fehler_('Diese Anfrage kann nicht mehr bestätigt werden', 400);
+  if (['offen'].concat(LAUFEND).indexOf(a.status) < 0) throw fehler_('Diese Anfrage kann nicht mehr bestätigt werden', 400);
   mitSperre_(function () {
     aktualisiereZeile_('Anfragen', 'id', a.id, function (r) {
       var j = details_(r); j.bestaetigt = { von: s.name, am: jetzt_() }; r.json = JSON.stringify(j); r.geaendert = txt_(jetzt_()); return r;
@@ -2366,11 +2561,18 @@ function protokollSpeichern_(d, s) {
   if (!pr.uebernehmer) throw fehler_('Bitte angeben, wer den Hund übernimmt', 400);
   if (!pr.fristBis) throw fehler_('Bitte eine Frist für die Endlösung angeben', 400);
   pr.erstelltVon = s.name; pr.erstelltAm = jetzt_();
+  var nr = hundNr_(details_(a), d.hund);
+  var mehrere = hundZahl_(details_(a)) > 1;
+  pr.hund = nr;
   mitSperre_(function () {
     aktualisiereZeile_('Anfragen', 'id', a.id, function (r) {
-      var j = details_(r); j.protokoll = pr; r.json = JSON.stringify(j); r.geaendert = txt_(jetzt_()); return r;
+      var j = details_(r);
+      if (nr === 1) j.protokoll = pr; else { j.weitereProtokolle = j.weitereProtokolle || {}; j.weitereProtokolle[nr] = pr; }
+      // neue Frist: Nachsorge-Erinnerungen für diesen Hund neu starten
+      if (j.nachsorge) { delete j.nachsorge[nr + '_1']; delete j.nachsorge[nr + '_2']; }
+      r.json = JSON.stringify(j); r.geaendert = txt_(jetzt_()); return r;
     });
-    verlauf_(a.id, s, 'Übernahmeprotokoll: ' + pr.uebernehmer + ' bis ' + pr.fristBis, '', '');
+    verlauf_(a.id, s, (mehrere ? 'Hund ' + nr + ' – ' : '') + 'Übernahmeprotokoll: ' + pr.uebernehmer + ' bis ' + pr.fristBis, '', '');
   });
   return anfrageDetail_({ id: d.id }, s);
 }
@@ -2478,7 +2680,7 @@ function kostenAbrechnen_(d, s) {
 // Punkt je Person; sichtbar für Team, Regionalleitung und Admins. Gelöscht beim Abschluss des Falls, beim
 // Verlassen des Teams, beim Ausschalten und spätestens nach STANDORT_MAX_STUNDEN.
 // ---------------------------------------------------------------------
-var STANDORT_AKTIV = ['uebernommen', 'vor_ort', 'gesichert'];
+var STANDORT_AKTIV = LAUFEND;
 var STANDORT_MAX_STUNDEN = 12;
 var STANDORT_MIN_ABSTAND_S = 10;
 
@@ -2560,6 +2762,7 @@ var STATUS_TEXT_AUFTRAGGEBER = {
   offen: 'Freigegeben – Helfer in der Nähe sind informiert',
   uebernommen: 'Ein Einsatz-Team hat den Fall übernommen',
   vor_ort: 'Das Einsatz-Team ist vor Ort',
+  falle: 'Eine Falle ist gestellt – das Team kontrolliert sie regelmäßig',
   gesichert: 'Der Hund ist gesichert',
   abgeschlossen: 'Einsatz abgeschlossen',
   abgebrochen: 'Einsatz abgebrochen',
@@ -2638,7 +2841,7 @@ function fotosDazu_(d, s) {
   return anfrageDetail_({ id: d.id }, s);
 }
 
-var STATUS_SETZBAR = ['vor_ort', 'gesichert', 'abgeschlossen', 'abgebrochen'];
+var STATUS_SETZBAR = ['vor_ort', 'falle', 'gesichert', 'abgeschlossen', 'abgebrochen'];
 
 /** Status ändern und/oder Notiz zum Verlauf hinzufügen */
 function anfrageStatus_(d, s) {
@@ -2650,15 +2853,26 @@ function anfrageStatus_(d, s) {
   if (s.rolle === 'behoerde' && neu === 'abgebrochen' && ['ungeprueft', 'angebot', 'offen'].indexOf(a.status) < 0) {
     throw fehler_('Der Einsatz läuft bereits – bitte den Abbruch beim Team anfragen', 409);
   }
-  var unvollstaendig = neu === 'vor_ort' && a.status === 'uebernommen' && helferBenoetigt_(a) && teamGroesse_(a) < helferBenoetigt_(a);
+  var unvollstaendig = (neu === 'vor_ort' || neu === 'falle') && a.status === 'uebernommen' && helferBenoetigt_(a) && teamGroesse_(a) < helferBenoetigt_(a);
+  var intervall = Math.max(1, Math.min(48, Math.round(Number(d.intervallStd) || 4)));
   if (neu && STATUS_ENDE.indexOf(a.status) >= 0) throw fehler_('Die Anfrage ist bereits beendet', 409);
-  if ((neu === 'vor_ort' || neu === 'gesichert') && ['uebernommen', 'vor_ort', 'gesichert'].indexOf(a.status) < 0) {
+  if ((neu === 'vor_ort' || neu === 'falle' || neu === 'gesichert') && LAUFEND.indexOf(a.status) < 0) {
     throw fehler_('Bitte die Anfrage zuerst übernehmen', 409);
   }
   if (!neu && !String(d.notiz || '').trim()) throw fehler_('Bitte eine Notiz eingeben', 400);
   mitSperre_(function () {
     aktualisiereZeile_('Anfragen', 'id', a.id, function (r) {
       if (neu) r.status = neu;
+      // Falle gestellt: Kontrollintervall (Stunden), Erinnerung an das Team; beim Verlassen des Standes endet die Falle
+      if (neu === 'falle' && a.status !== 'falle') {
+        var jf = details_(r);
+        jf.falle = { gestelltAm: jetzt_(), von: s.name, intervallStd: intervall, letzteKontrolle: jetzt_(), kontrollen: [] };
+        r.json = JSON.stringify(jf);
+      } else if (neu && neu !== 'falle' && a.status === 'falle') {
+        var je = details_(r);
+        if (je.falle) je.falle.endeAm = jetzt_();
+        r.json = JSON.stringify(je);
+      }
       if (neu && STATUS_ENDE.indexOf(neu) >= 0) {
         r.abgeschlossenAm = txt_(jetzt_());
         var j = details_(r);
@@ -2670,7 +2884,7 @@ function anfrageStatus_(d, s) {
       r.geaendert = txt_(jetzt_());
       return r;
     });
-    verlauf_(a.id, s, neu ? 'Status: ' + STATUS_NAME[neu] : 'Notiz', neu, d.notiz);
+    verlauf_(a.id, s, neu ? 'Status: ' + STATUS_NAME[neu] + (neu === 'falle' && a.status !== 'falle' ? ' (Kontrolle alle ' + intervall + ' Std.)' : '') : 'Notiz', neu, d.notiz);
     if (unvollstaendig) verlauf_(a.id, s, 'Start mit unvollständigem Team (' + teamGroesse_(a) + ' von ' + helferBenoetigt_(a) + ')', '', '');
     if (neu && STATUS_ENDE.indexOf(neu) >= 0) standorteLoeschen_(function (r) { return r.anfrageId === a.id; });
   });
@@ -2940,7 +3154,7 @@ function angeboteErinnern_() {
 function helferNachfragen_() {
   var e = einstellungenLesen_();
   zeilen_('Anfragen').forEach(function (a) {
-    if (['uebernommen', 'vor_ort'].indexOf(a.status) < 0 || !a.uebernommenVon) return;
+    if (LAUFEND_FRUEH.indexOf(a.status) < 0 || !a.uebernommenVon) return;
     var soll = helferBenoetigt_(a), ist = teamGroesse_(a), j = details_(a);
     if (!soll || ist >= soll || j.nachgefragtAm) return;
     if (!vorbei_(zelle_(a.uebernommenAm), minuten_(e, a, 'helferNachfrageMin', 'helferNachfrageAkutMin'))) return;

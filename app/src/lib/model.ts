@@ -2,7 +2,9 @@ import type { Einsatz, EinsatzRolle, MaterialPosten } from './einsatz';
 /** Datentypen – entsprechen den Antworten des Backends (apps-script/Code.gs) */
 
 export type Rolle = 'mitglied' | 'regionalleiter' | 'admin' | 'behoerde' | 'tierheim' | 'pflegestelle';
-export type Status = 'ungeprueft' | 'angebot' | 'offen' | 'uebernommen' | 'vor_ort' | 'gesichert' | 'abgeschlossen' | 'abgebrochen' | 'verworfen';
+export type Status = 'ungeprueft' | 'angebot' | 'offen' | 'uebernommen' | 'vor_ort' | 'falle' | 'gesichert' | 'abgeschlossen' | 'abgebrochen' | 'verworfen';
+/** laufender Einsatz (übernommen bis gesichert) */
+export const LAUFEND: Status[] = ['uebernommen', 'vor_ort', 'falle', 'gesichert'];
 export type Dringlichkeit = 'normal' | 'dringend' | 'akut';
 
 export interface Sitzung {
@@ -26,6 +28,12 @@ export interface Profil {
   ausruestung?: { name: string; anzahl: number }[];
   /** Wohnort-PLZ (freiwillig) – Punkt auf der Karte der Regionalleitung */
   wohnPlz?: string;
+  /** Freigabe für P1 (Übernehmen) durch die Regionalleitung */
+  p1?: { von: string; am: string };
+  /** Einführung nach der ersten Anmeldung abgeschlossen (Zeitpunkt) */
+  einfuehrung?: string;
+  /** Leitung: abwesend bis (Datum) */
+  abwesendBis?: string;
 }
 
 export interface Mitglied {
@@ -43,6 +51,9 @@ export interface Mitglied {
   superAdmin: boolean;
   letzteAnmeldung: string;
   angemeldet?: boolean;
+  /** nur in der Zugangsliste: P1-Freigabe (Leitung immer) und Zahl der Geräte mit Push */
+  p1Frei?: boolean;
+  pushGeraete?: number;
 }
 
 export interface Region {
@@ -164,7 +175,16 @@ export interface AnfrageKurz {
   rueckgabe?: { von: string; am: string } | null;
   /** Behörde bittet um Abbruch */
   abbruchAnfrage?: { von: string; am: string; grund: string } | null;
+  /** Zahl weiterer Transportziele (Hund 2, 3 …) */
+  weitereZiele?: number;
 }
+
+export type VerbleibArt = 'halter' | 'vermittelt' | 'tierheim' | 'pflegestelle' | 'verstorben' | 'sonstiges';
+export const VERBLEIB: { id: VerbleibArt; titel: string }[] = [
+  { id: 'halter', titel: 'zurück an den Halter' }, { id: 'vermittelt', titel: 'vermittelt' }, { id: 'tierheim', titel: 'dauerhaft im Tierheim' },
+  { id: 'pflegestelle', titel: 'bleibt in der Pflegestelle' }, { id: 'verstorben', titel: 'verstorben' }, { id: 'sonstiges', titel: 'sonstiges' },
+];
+export interface Falle { gestelltAm: string; von?: string; intervallStd: number; letzteKontrolle?: string; erinnertAm?: string; endeAm?: string; kontrollen?: { am: string; von: string; notiz: string }[] }
 
 export interface VerlaufEintrag {
   zeit: string;
@@ -175,9 +195,12 @@ export interface VerlaufEintrag {
 }
 
 export interface AnfrageDetail extends AnfrageKurz {
-  details: Partial<Omit<AnfrageEingabe, 'dringlichkeit'>> & { hund?: Partial<Hund>; adresse?: Partial<Adresse>; auftraggeber?: Partial<Auftraggeber>; einsatz?: Einsatz; transport?: Transport | null; kartenZiele?: KartenZiel[]; kosten?: Kosten; angebot?: Angebot; protokoll?: Protokoll; aufgaben?: Partial<Record<AufgabeKey, Zustaendig>>; abschluss?: { text: string; von: string; am: string; status: string }; beauftragung?: 'angebot' | 'sofort'; behoerde?: string; helferBenoetigt?: number };
+  details: Partial<Omit<AnfrageEingabe, 'dringlichkeit'>> & { hund?: Partial<Hund>; adresse?: Partial<Adresse>; auftraggeber?: Partial<Auftraggeber>; einsatz?: Einsatz; transport?: Transport | null; kartenZiele?: KartenZiel[]; kosten?: Kosten; angebot?: Angebot; protokoll?: Protokoll; aufgaben?: Partial<Record<AufgabeKey, Zustaendig>>; abschluss?: { text: string; von: string; am: string; status: string }; beauftragung?: 'angebot' | 'sofort'; behoerde?: string; helferBenoetigt?: number;
+    falle?: Falle; weitereZiele?: Record<string, Transport>; weitereProtokolle?: Record<string, Protokoll>;
+    verbleib?: Record<string, { art: VerbleibArt; notiz: string; von: string; am: string }>;
+    vorgaenger?: { id: string; nummer: string }; nachfolger?: { id: string; nummer: string } };
   verlauf: VerlaufEintrag[];
-  rechte: { bearbeiten: boolean; leiten: boolean; uebernehmen: boolean; helfen: boolean; zurueckgeben: boolean; aendern: boolean; eigene: boolean; imTeam?: boolean; aufgaben?: boolean; aufnahmeAntworten?: boolean; bestaetigen?: boolean; abrechnen?: boolean; kostenAngabe?: boolean; helferZahl?: boolean; zurueckziehen?: boolean; abbruchAnfragen?: boolean };
+  rechte: { bearbeiten: boolean; leiten: boolean; uebernehmen: boolean; helfen: boolean; zurueckgeben: boolean; aendern: boolean; eigene: boolean; imTeam?: boolean; aufgaben?: boolean; aufnahmeAntworten?: boolean; bestaetigen?: boolean; abrechnen?: boolean; kostenAngabe?: boolean; helferZahl?: boolean; zurueckziehen?: boolean; abbruchAnfragen?: boolean; p1Fehlt?: boolean };
   team: { id: string; name: string; telefon: string; rolle: string; einsatzRolle?: EinsatzRolle | ''; material?: MaterialPosten[] }[];
 }
 
@@ -258,6 +281,9 @@ export interface Einstellungen {
 
 export interface StartDaten {
   einstellungen: Einstellungen;
+  /** false: Einführung (Push-Test, Installation) noch nicht abgeschlossen */
+  einfuehrung?: boolean;
+  p1Frei?: boolean;
   regionen: number;
   offen?: number;
   akut?: number;
@@ -307,6 +333,7 @@ export const STATUS_NAME: Record<Status, string> = {
   offen: 'offen',
   uebernommen: 'übernommen',
   vor_ort: 'vor Ort',
+  falle: 'Falle gestellt',
   gesichert: 'gesichert',
   abgeschlossen: 'abgeschlossen',
   abgebrochen: 'abgebrochen',
@@ -453,4 +480,10 @@ export interface Kosten {
   prognose?: { von: number; bis: number };
   saetze?: KostenSaetze;
   abrechnung?: Abrechnung;
+}
+
+/** Sicht auf einen Fall für Hund n (bei mehreren Hunden): Ziel und Protokoll dieses Hundes */
+export function fuerHund(a: AnfrageDetail, n: number): AnfrageDetail {
+  if (n <= 1) return a;
+  return { ...a, details: { ...a.details, transport: a.details.weitereZiele?.[n], protokoll: a.details.weitereProtokolle?.[n] } };
 }

@@ -95,7 +95,7 @@ function Fuss() {
   const s = useSitzung();
   const punkte: { zu: string; icon: string; text: string; ende?: boolean; gross?: boolean }[] = [
     { zu: '/', icon: 'start', text: 'Start', ende: true },
-    { zu: '/anfragen', icon: 'liste', text: 'Anfragen' },
+    { zu: '/anfragen', icon: 'liste', text: 'Aufträge' },
     { zu: '/info', icon: 'info', text: 'Info' },
     s && (s.rolle === 'regionalleiter' || s.rolle === 'admin') ? { zu: '/verwaltung', icon: 'zahnrad', text: 'Verwaltung' } : { zu: '/konto', icon: 'person', text: s ? 'Konto' : 'Anmelden' },
   ];

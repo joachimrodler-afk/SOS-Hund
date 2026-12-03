@@ -8,19 +8,20 @@ import { ApiFehler, api, erinnere, merke } from '../lib/api';
 import { klassen, markdown } from '../lib/helfer';
 import { ROLLEN_NAME, istAufnahme, istHelfer, istLeitung, type AnfrageKurz, type StartDaten } from '../lib/model';
 import { useSitzung } from '../lib/sitzung';
-import { pushAuffrischen } from '../lib/push';
+import { pushAuffrischen, pushEinschalten, pushErlaubnis, pushMoeglich, pushStatus, pushTesten } from '../lib/push';
+import { Hinweis } from '../components/ui';
 import { TierheimPflege } from '../components/Tierheime';
 import { eigeneMeldungEntfernen, eigeneMeldungErledigt, eigeneMeldungen, lesen as alleGemerkten } from '../lib/statuslink';
 
 type Reiter = 'offen' | 'laufend' | 'abgeschlossen';
 const REITER_STATUS: Record<Reiter, string[]> = {
   offen: ['ungeprueft', 'angebot', 'offen'],
-  laufend: ['uebernommen', 'vor_ort', 'gesichert'],
+  laufend: ['uebernommen', 'vor_ort', 'falle', 'gesichert'],
   abgeschlossen: ['abgeschlossen', 'abgebrochen'],
 };
-const REITER_TITEL: Record<Reiter, string> = { offen: 'Offene Anfragen', laufend: 'In Bearbeitung', abgeschlossen: 'Abgeschlossen (letzte 30 Tage)' };
+const REITER_TITEL: Record<Reiter, string> = { offen: 'Offene Meldungen und Aufträge', laufend: 'Laufende Einsätze', abgeschlossen: 'Abgeschlossen (letzte 30 Tage)' };
 const REITER_LEER: Record<Reiter, string> = {
-  offen: 'Gerade keine offenen Anfragen in deinen Regionen. 🐾',
+  offen: 'Gerade keine offenen Meldungen oder Aufträge in deinen Regionen. 🐾',
   laufend: 'Gerade läuft kein Einsatz.',
   abgeschlossen: 'In den letzten 30 Tagen wurde nichts abgeschlossen.',
 };
@@ -67,12 +68,14 @@ function Angemeldet({ d, neu }: { d: StartDaten; neu: () => void }) {
         <p className="text-sm text-slate-500">{ROLLEN_NAME[s.rolle]}{s.organisation ? ` · ${s.organisation}` : ''}</p>
       </div>
 
+      {d.einfuehrung === false && <Einfuehrung p1Frei={!!d.p1Frei} fertig={neu} />}
+
       {istAufnahme(s.rolle) && d.tierheim && <TierheimPflege start={d.tierheim} />}
 
       {istHelfer(s) && (
         <div className="karte overflow-hidden">
           <Schalter an={verfuegbar} onChange={setzeVerfuegbar} label={verfuegbar ? 'Ich bin einsatzbereit' : 'Ich bin gerade nicht verfügbar'}
-            text={verfuegbar ? 'Du bekommst Push-Nachrichten zu neuen Anfragen.' : 'Keine Push-Nachrichten zu neuen Anfragen (z. B. Urlaub).'} />
+            text={verfuegbar ? 'Du bekommst Push-Nachrichten zu neuen Aufträgen.' : 'Keine Push-Nachrichten zu neuen Aufträgen (z. B. Urlaub).'} />
         </div>
       )}
       {istLeitung(s) && <LeitungAnwesend bis={d.abwesendBis ?? ''} neu={neu} />}
@@ -255,6 +258,64 @@ function EigeneMeldungen() {
             onClick={() => { if (confirm(`Meldung ${m.nummer} aus dieser Liste entfernen? Die Meldung selbst bleibt bestehen.`)) { eigeneMeldungEntfernen(m.token); setListe(eigeneMeldungen()); } }}>×</button>
         </div>
       ))}
+    </div>
+  );
+}
+
+/** Einführung nach der ersten Anmeldung: App installieren, Push einschalten und testen, kurz erklärt */
+function Einfuehrung({ p1Frei, fertig }: { p1Frei: boolean; fertig: () => void }) {
+  const [laedt, setLaedt] = useState('');
+  const [fehler, setFehler] = useState('');
+  const [test, setTest] = useState('');
+  const [st, setSt] = useState(pushStatus);
+  const moeglich = pushMoeglich();
+  const pushAn = !!st.token && moeglich.ok && pushErlaubnis() === 'granted';
+  const installiert = window.matchMedia('(display-mode: standalone)').matches;
+  async function an() {
+    setLaedt('an'); setFehler('');
+    try { await pushEinschalten(st.einstellungen); setSt(pushStatus()); } catch (e) { setFehler((e as Error).message); } finally { setLaedt(''); }
+  }
+  async function testen() {
+    setLaedt('test'); setFehler(''); setTest('');
+    try { const n = await pushTesten(); setTest(n ? 'Test-Nachricht gesendet – ist sie angekommen?' : 'Kein Gerät registriert – bitte Push noch einmal einschalten.'); } catch (e) { setFehler((e as Error).message); } finally { setLaedt(''); }
+  }
+  async function abschliessen() {
+    setLaedt('fertig'); setFehler('');
+    try { await api('profil_speichern', { einfuehrungFertig: true }); fertig(); } catch (e) { setFehler((e as Error).message); setLaedt(''); }
+  }
+  const schritt = (ok: boolean, titel: string, inhalt: React.ReactNode) => (
+    <li className="flex gap-3">
+      <span className={klassen('mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-sm font-bold', ok ? 'bg-green-600 text-white' : 'bg-himmel-100 text-himmel-800 dark:bg-slate-700 dark:text-himmel-200')}>{ok ? '✓' : '•'}</span>
+      <div className="flex-1 space-y-1"><p className="font-semibold">{titel}</p>{inhalt}</div>
+    </li>
+  );
+  return (
+    <div className="karte space-y-3 p-4 ring-2 ring-himmel-300">
+      <p className="text-lg font-bold">Willkommen – kurz einrichten</p>
+      <ol className="space-y-3 text-sm">
+        {schritt(installiert, 'App auf den Home-Bildschirm', installiert ? <p className="text-slate-500">Erledigt.</p>
+          : <p className="text-slate-500">iPhone: Teilen-Symbol → „Zum Home-Bildschirm“. Android: Menü ⋮ → „App installieren“. Danach die App von dort öffnen – auf dem iPhone geht Push nur so.</p>)}
+        {schritt(pushAn && !!test, 'Push einschalten und testen', (
+          <>
+            <p className="text-slate-500">Ohne Push bekommst du keine Alarme zu neuen Aufträgen. Die Regionalleitung sieht, wer noch keinen Push hat.</p>
+            {!moeglich.ok ? <Hinweis>{moeglich.grund}</Hinweis> : (
+              <div className="flex flex-wrap gap-2">
+                {!pushAn && <Knopf laedt={laedt === 'an'} onClick={an}><Icon name="glocke" className="h-5 w-5" /> Push einschalten</Knopf>}
+                {pushAn && <Knopf art="sekundaer" laedt={laedt === 'test'} onClick={testen}>Test-Nachricht senden</Knopf>}
+              </div>
+            )}
+            {test && <p className="font-semibold">{test}</p>}
+          </>
+        ))}
+        {schritt(false, 'So läuft ein Fall', (
+          <p className="text-slate-500">
+            <b>Meldung</b> (jemand meldet einen Hund) → die Regionalleitung prüft → <b>Auftrag</b> (freigegeben, Team gesucht) → <b>Einsatz</b> (das Team ist vor Ort).
+            {p1Frei ? ' Du darfst Aufträge übernehmen (P1 – am Hund und Einsatzleitung).' : ' Übernehmen (P1) geht nach der Freigabe durch deine Regionalleitung – mithelfen kannst du sofort.'}
+          </p>
+        ))}
+      </ol>
+      {fehler && <Fehler fehler={fehler} />}
+      <Knopf className="w-full" laedt={laedt === 'fertig'} onClick={abschliessen}>{pushAn ? 'Fertig' : 'Später – Einführung schließen'}</Knopf>
     </div>
   );
 }

@@ -224,7 +224,7 @@ function SperreWenn({ an, a, setA, children }: { an: boolean; a: AnfrageDetail; 
 }
 
 /** ohneSperre: die Sperre liegt schon außen um die ganze Karte (Karte „Unterbringung“ vor der Übernahme) */
-export function TransportZiel({ a, setA, ohneSperre }: { a: AnfrageDetail; setA: (a: AnfrageDetail) => void; ohneSperre?: boolean }) {
+export function TransportZiel({ a, setA, ohneSperre, hund }: { a: AnfrageDetail; setA: (a: AnfrageDetail) => void; ohneSperre?: boolean; hund?: number }) {
   const tr = a.details.transport;
   const darf = a.rechte.bearbeiten && !['abgeschlossen', 'abgebrochen', 'verworfen'].includes(a.status) && !a.anonymisiert;
   const [auswahl, setAuswahl] = useState(false);
@@ -236,7 +236,7 @@ export function TransportZiel({ a, setA, ohneSperre }: { a: AnfrageDetail; setA:
   const [haken, setHaken] = useState('');
   const markiert = new Set((a.details.kartenZiele ?? []).map((z) => z.schluessel));
   // Häkchen nur für die Vorauswahl, solange noch kein Ziel feststeht
-  const markieren: Markieren | undefined = tr ? undefined : async (z, an) => {
+  const markieren: Markieren | undefined = tr || (hund ?? 1) > 1 ? undefined : async (z, an) => {
     setHaken(z.schluessel); setFehler('');
     try {
       let { lat, lon } = z;
@@ -253,12 +253,12 @@ export function TransportZiel({ a, setA, ohneSperre }: { a: AnfrageDetail; setA:
     const notiz = prompt(zusage === 'zugesagt' ? 'Mit wem gesprochen? (optional)' : 'Grund (optional):');
     if (notiz === null) return;
     setLaedt(zusage); setFehler('');
-    try { setA(await api<AnfrageDetail>('aufnahme_antworten', { id: a.id, zusage, notiz })); } catch (e) { setFehler((e as Error).message); } finally { setLaedt(''); }
+    try { setA(await api<AnfrageDetail>('aufnahme_antworten', { id: a.id, zusage, notiz, hund })); } catch (e) { setFehler((e as Error).message); } finally { setLaedt(''); }
   }
 
   async function setzen(tierheimId: string, verzeichnis?: VerzeichnisTierheim) {
     setLaedt(verzeichnis?.id || tierheimId || 'weg'); setFehler('');
-    const basis = { id: a.id, modus };
+    const basis = { id: a.id, modus, hund };
     try { setA(await api<AnfrageDetail>('transport_setzen', verzeichnis ? { ...basis, verzeichnis } : { ...basis, tierheimId })); setAuswahl(false); } catch (e) { setFehler((e as Error).message); } finally { setLaedt(''); }
   }
 

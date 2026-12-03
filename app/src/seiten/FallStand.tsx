@@ -26,7 +26,7 @@ const SCHRITTE: { status: Status[]; text: string }[] = [
   { status: ['angebot'], text: 'Angebot' },
   { status: ['offen'], text: 'Bestä\u00adtigt' },
   { status: ['uebernommen'], text: 'Über\u00adnommen' },
-  { status: ['vor_ort'], text: 'Vor Ort' },
+  { status: ['vor_ort', 'falle'], text: 'Vor Ort' },
   { status: ['gesichert'], text: 'Gesichert' },
   { status: ['abgeschlossen', 'abgebrochen'], text: 'Erledigt' },
 ];

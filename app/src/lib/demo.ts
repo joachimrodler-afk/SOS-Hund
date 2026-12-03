@@ -19,7 +19,7 @@ import code from '../../../apps-script/Code.gs?raw';
 import { backendLaden, gasDienste, neueTabelle, sha256 } from './gasMock.js';
 import { MELDUNGEN_KEY } from './statuslink';
 
-const KEY = 'sos.demo.v28';
+const KEY = 'sos.demo.v29';
 const KEY_DATEIEN = 'sos.demo.dateien';
 
 export const DEMO_ZUGAENGE = [
@@ -65,7 +65,7 @@ function speichern() {
 
 function laden() {
   // ältere Stände v18–v27 entfernen
-  try { for (let v = 18; v <= 27; v++) localStorage.removeItem('sos.demo.v' + v); } catch { /* ignorieren */ }
+  try { for (let v = 18; v <= 28; v++) localStorage.removeItem('sos.demo.v' + v); } catch { /* ignorieren */ }
   try { localStorage.removeItem('sos.demo.v1'); localStorage.removeItem('sos.demo.v2'); localStorage.removeItem('sos.demo.v3'); localStorage.removeItem('sos.demo.v4'); localStorage.removeItem('sos.demo.v5'); localStorage.removeItem('sos.demo.v6'); localStorage.removeItem('sos.demo.v7'); localStorage.removeItem('sos.demo.v8'); localStorage.removeItem('sos.demo.v9'); localStorage.removeItem('sos.demo.v10'); localStorage.removeItem('sos.demo.v11'); localStorage.removeItem('sos.demo.v12'); localStorage.removeItem('sos.demo.v13'); localStorage.removeItem('sos.demo.v14'); localStorage.removeItem('sos.demo.v15'); localStorage.removeItem('sos.demo.v16'); localStorage.removeItem('sos.demo.v17'); } catch { /* alte Demo-Daten */ }
   let gespeichert: Zustand | null = null;
   try {
@@ -261,6 +261,13 @@ function beispieldaten() {
     r.profil = JSON.stringify({ ...p, wohnPlz: plz }); return r;
   });
   wohnPlz('Rita', '85737'); wohnPlz('Rolf', '85386'); wohnPlz('Max', '85748'); wohnPlz('Mia', '85716');
+  // P1-Freigabe durch die Regionalleitung: alle Helfer außer Erik und dem Doppel-Eintrag Maximilian; Einführung bei allen erledigt
+  (intern.zeilen_('Mitglieder') as { id: string; vorname: string; rolle: string }[]).forEach((m) => intern.aktualisiereZeile_('Mitglieder', 'id', m.id, (r: Record<string, unknown>) => {
+    let p: Record<string, unknown> = {}; try { p = JSON.parse(String(r.profil || '{}')); } catch { /* leer */ }
+    if (m.rolle === 'mitglied' && !['Erik', 'Maximilian'].includes(m.vorname)) p.p1 = { von: 'Rita Regional', am: new Date(Date.now() - 30 * 864e5).toISOString() };
+    p.einfuehrung = new Date(Date.now() - 30 * 864e5).toISOString();
+    r.profil = JSON.stringify(p); return r;
+  }));
 
   const login = (name: string, pin: string) => ok<{ token: string }>(aufruf('login', { name, pin })).token;
   const vera = login('Vera Veterinär', '444444');
@@ -344,7 +351,10 @@ function beispieldaten() {
   // Live-Standorte des Teams (in der Demo fest; im echten Einsatz sendet die App alle 20 s)
   ok(aufruf('standort_senden', { id: a3, lat: 48.2824, lon: 11.5738, genau: 8 }, max));
   ok(aufruf('standort_senden', { id: a3, lat: 48.2788, lon: 11.5813, genau: 15 }, mia));
-  ok(aufruf('anfrage_status', { id: a3, status: 'vor_ort', notiz: 'Falle aufgestellt, Futterstelle eingerichtet' }, max));
+  ok(aufruf('anfrage_status', { id: a3, status: 'vor_ort', notiz: 'Futterstelle eingerichtet' }, max));
+  // Falle gestellt: Kontrolle alle 4 Stunden, Mia hat zuletzt kontrolliert
+  ok(aufruf('anfrage_status', { id: a3, status: 'falle', notiz: 'Lebendfalle am Feldrand, Futter ausgelegt', intervallStd: 4 }, max));
+  ok(aufruf('falle_kontrolle', { id: a3, notiz: 'Futter angenommen, Falle noch leer' }, mia));
   // Laufender Fall: alle Aufgaben der Leitung sind besetzt (Prüfen hat Rita bei der Freigabe, Unterbringung Max über das Transportziel)
   ok(aufruf('aufgabe_setzen', { id: a3, aufgabe: 'abrechnung', an: true }, rita));
   // 4) Abgeschlossen
@@ -377,8 +387,14 @@ function beispieldaten() {
   // abgeschlossener Fall gestern, laufender Fall seit heute Morgen, Behördenfall vor 40 Min., Angebot vor 25 Min., akute Meldung vor 3 Min.
   // a4: angelegt, Angebot, Helferzahl, angenommen, übernommen, hilft mit, Transportziel, Zusage, gesichert, abgeschlossen, Abrechnung übernommen
   zeitleiste(a4, [1620, 1595, 1595, 1570, 1555, 1548, 1540, 1532, 1440, 1405, 1380]);
-  // a3: angelegt, freigegeben, Helferzahl, übernommen, hilft mit, Transportziel, Zusage, vor Ort, unvollständiges Team, Abrechnung übernommen
-  zeitleiste(a3, [300, 285, 285, 270, 262, 250, 235, 200, 200, 120]);
+  // a3: angelegt, freigegeben, Helferzahl, übernommen, hilft mit, Transportziel, Zusage, vor Ort, unvollständiges Team, Falle gestellt, Falle kontrolliert, Abrechnung übernommen
+  zeitleiste(a3, [300, 285, 285, 270, 262, 250, 235, 200, 200, 190, 150, 120]);
+  backend!.intern.aktualisiereZeile_('Anfragen', 'id', a3, (r: Zeile) => {
+    const j = JSON.parse(String(r.json));
+    j.falle.gestelltAm = vorMin(190); j.falle.letzteKontrolle = vorMin(150);
+    j.falle.kontrollen = j.falle.kontrollen.map((k: Record<string, string>) => ({ ...k, am: vorMin(150) }));
+    r.json = JSON.stringify(j); return r;
+  });
   // Team unvollständig: die App hat 15 Min. nach der Übernahme weitere Helfer gesucht
   backend!.intern.aktualisiereZeile_('Anfragen', 'id', a3, (r: Zeile) => { const j = JSON.parse(String(r.json)); j.nachgefragtAm = vorMin(255); r.json = JSON.stringify(j); return r; });
   backend!.intern.zeileAnhaengen_('Verlauf', ['vdemo1', a3, vorMin(255), '', 'Automatisch', 'Team unvollständig (2 von 3) – weitere Helfer angefragt', '', '']);

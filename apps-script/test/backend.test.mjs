@@ -111,7 +111,9 @@ const neu = (rolle, regionen, vorname, nachname, extra = {}) => {
   ok(aufruf('registrieren', { code: c, vorname, nachname, telefon: '0171 ' + vorname, datenschutz: true, ...extra }));
   const r = ok(aufruf('registrierungen_liste', {}, admin.token)).find((x) => x.vorname === vorname);
   const f = ok(aufruf('registrierung_freigeben', { id: r.id }, regionen[0] === ebe ? admin.token : rita.token));
-  return ok(aufruf('login', { name: vorname + ' ' + nachname, pin: f.pin }));
+  const sitzung = ok(aufruf('login', { name: vorname + ' ' + nachname, pin: f.pin }));
+  if (rolle === 'mitglied') ok(aufruf('p1_freigabe', { id: sitzung.mitgliedId, an: true }, admin.token)); // P1-Freigabe für die bestehenden Tests
+  return sitzung;
 };
 const max = neu('mitglied', [muc], 'Max', 'Muster');
 const mia = neu('mitglied', [muc], 'Mia', 'Helfer');
@@ -853,7 +855,9 @@ const mitChip = behoerdeAnlegen({ ...anfrage, hund: { ...anfrage.hund, chip: '27
     ok(aufruf('registrieren', { code: c, vorname, nachname, telefon: '0172 ' + vorname, datenschutz: true, ...extra }));
     const r = ok(aufruf('registrierungen_liste', {}, admin.token)).find((x) => x.vorname === vorname);
     const f = ok(aufruf('registrierung_freigeben', { id: r.id }, admin.token));
-    return ok(aufruf('login', { name: vorname + ' ' + nachname, pin: f.pin }));
+    const sitzung = ok(aufruf('login', { name: vorname + ' ' + nachname, pin: f.pin }));
+    if (rolle === 'mitglied' && extra.p1 !== false) ok(aufruf('p1_freigabe', { id: sitzung.mitgliedId, an: true }, admin.token));
+    return sitzung;
   };
   const ALLES = { sos: true, uebernahme: true, status: true, verwaltung: true, mitteilungen: true };
   const rolf = neuA('regionalleiter', [muc], 'Rolf', 'Vertreter');
@@ -992,6 +996,118 @@ const mitChip = behoerdeAnlegen({ ...anfrage, hund: { ...anfrage.hund, chip: '27
   assert.equal(vs.team.length, 1, 'Behörde sieht das Team');
   assert.equal(ok(aufruf('anfrage_detail', { id: sf.id }, h3.token)).rechte.kostenAngabe, true, 'abgebrochener Einsatz wird nach Aufwand abgerechnet');
   nein(aufruf('anfrage_detail', { id: sf.id }, eva.token), 'andere sehen den Behördenfall nicht');
+}
+
+// ---------------------------------------------------------------- Entscheidungen des Auftraggebers (Paket 2)
+{
+  const neuB = (rolle, vorname, nachname, p1) => {
+    const c = ok(aufruf('einladung_erstellen', { rolle, regionen: [muc] }, admin.token)).code;
+    ok(aufruf('registrieren', { code: c, vorname, nachname, telefon: '0173 ' + vorname, datenschutz: true, organisation: rolle === 'mitglied' ? '' : vorname + 's Heim' }));
+    const r = ok(aufruf('registrierungen_liste', {}, admin.token)).find((x) => x.vorname === vorname);
+    const f = ok(aufruf('registrierung_freigeben', { id: r.id }, admin.token));
+    const x = ok(aufruf('login', { name: vorname + ' ' + nachname, pin: f.pin }));
+    if (p1) ok(aufruf('p1_freigabe', { id: x.mitgliedId, an: true }, rita.token));
+    ok(aufruf('push_abo', { fcmToken: 'T-' + vorname, einstellungen: { sos: true, uebernahme: true, status: true, verwaltung: true, mitteilungen: true } }, x.token));
+    return x;
+  };
+  // 7.6 P1-Freigabe
+  const neuling = neuB('mitglied', 'Nora', 'Neuling', false);
+  const profi = neuB('mitglied', 'Paul', 'Profi', true);
+  const fall = behoerdeAnlegen({ ...anfrage, beschreibung: 'Paket-2-Test', hund: { ...anfrage.hund, anzahl: 2 } }, vet.token);
+  let d = ok(aufruf('anfrage_detail', { id: fall.id }, neuling.token));
+  assert.equal(d.rechte.uebernehmen, false); assert.equal(d.rechte.p1Fehlt, true, 'Hinweis „Freigabe fehlt“');
+  assert.equal(nein(aufruf('anfrage_uebernehmen', { id: fall.id }, neuling.token)).status, 403, 'ohne P1-Freigabe kein Übernehmen');
+  nein(aufruf('p1_freigabe', { id: neuling.mitgliedId, an: true }, max.token), 'nur die Leitung gibt frei');
+  nein(aufruf('p1_freigabe', { id: rita.mitgliedId, an: true }, admin.token), 'Leitung ist immer frei');
+  const ml = ok(aufruf('mitglieder_liste', {}, rita.token));
+  assert.equal(ml.find((m) => m.id === neuling.mitgliedId).p1Frei, false);
+  assert.equal(ml.find((m) => m.id === rita.mitgliedId).p1Frei, true, 'Regionalleitung immer freigegeben');
+  assert.equal(ml.find((m) => m.id === profi.mitgliedId).pushGeraete, 1, 'Push-Geräte je Zugang (7.10)');
+  ok(aufruf('anfrage_uebernehmen', { id: fall.id }, profi.token));
+  ok(aufruf('anfrage_helfen', { id: fall.id, rolle: 'P2' }, neuling.token)); // mithelfen geht ohne Freigabe
+
+  // 7.4 Falle gestellt
+  nein(aufruf('falle_kontrolle', { id: fall.id }, profi.token), 'noch keine Falle');
+  pushes.length = 0;
+  d = ok(aufruf('anfrage_status', { id: fall.id, status: 'falle', intervallStd: 4, notiz: 'Falle am Waldrand' }, profi.token));
+  assert.equal(d.status, 'falle'); assert.equal(d.details.falle.intervallStd, 4);
+  assert.ok(d.verlauf.some((v) => /Falle gestellt \(Kontrolle alle 4 Std\.\)/.test(v.aktion)));
+  intern.falleErinnern_(); assert.equal(pushAn('T-Paul').length, 0, 'Kontrolle noch nicht fällig');
+  intern.aktualisiereZeile_('Anfragen', 'id', fall.id, (r) => { const j = JSON.parse(r.json); j.falle.letzteKontrolle = j.falle.gestelltAm = new Date(Date.now() - 5 * 3600e3).toISOString(); r.json = JSON.stringify(j); return r; });
+  intern.falleErinnern_();
+  assert.ok(pushAn('T-Paul').some((m) => /Falle kontrollieren/.test(m.data.titel)), 'Team wird erinnert');
+  assert.ok(pushAn('T-Nora').length >= 1, 'auch Mithelfer');
+  intern.falleErinnern_(); assert.equal(pushAn('T-Paul').filter((m) => /Falle kontrollieren/.test(m.data.titel)).length, 1, 'nur einmal je Intervall');
+  d = ok(aufruf('falle_kontrolle', { id: fall.id, notiz: 'leer, Futter erneuert', intervallStd: 2 }, neuling.token));
+  assert.equal(d.details.falle.intervallStd, 2); assert.equal(d.details.falle.kontrollen.length, 1);
+  assert.match(ok(aufruf('fall_status', { token: fall.statusToken })).statusText, /Falle ist gestellt/);
+  assert.equal(ok(aufruf('start', {}, rita.token)).inBearbeitung >= 1, true, 'Falle zählt als „In Bearbeitung“');
+  // Übergabe an das nächste Team: Rückgabe geht auch bei gestellter Falle
+  ok(aufruf('anfrage_zurueckgeben', { id: fall.id }, profi.token));
+  nein(aufruf('anfrage_uebernehmen', { id: fall.id }, neuling.token), 'Nachfolge als P1 nur mit Freigabe');
+  ok(aufruf('anfrage_helfen', { id: fall.id, dabei: false }, neuling.token));
+  intern.aktualisiereZeile_('Anfragen', 'id', fall.id, (r) => { const j = JSON.parse(r.json); delete j.rueckgabe; r.json = JSON.stringify(j); r.status = 'offen'; return r; });
+  ok(aufruf('anfrage_uebernehmen', { id: fall.id }, profi.token));
+  ok(aufruf('anfrage_status', { id: fall.id, status: 'falle' }, profi.token));
+  ok(aufruf('anfrage_status', { id: fall.id, status: 'gesichert' }, profi.token));
+  assert.ok(ok(aufruf('anfrage_detail', { id: fall.id }, rita.token)).details.falle.endeAm, 'Falle beendet beim Sichern');
+
+  // 7.9 Ziel und Protokoll je Hund
+  const heimA = neuB('tierheim', 'Anton', 'Heim', false); const heimB = neuB('pflegestelle', 'Berta', 'Pflege', false);
+  nein(aufruf('transport_setzen', { id: fall.id, tierheimId: heimA.mitgliedId, hund: 3 }, profi.token), 'nur Hund 1 und 2');
+  ok(aufruf('transport_setzen', { id: fall.id, tierheimId: heimA.mitgliedId, hund: 1 }, profi.token));
+  d = ok(aufruf('transport_setzen', { id: fall.id, tierheimId: heimB.mitgliedId, hund: 2 }, profi.token));
+  assert.equal(d.details.transport.name, 'Antons Heim');
+  assert.equal(d.details.weitereZiele[2].tierheimId, heimB.mitgliedId, 'eigenes Ziel für Hund 2');
+  assert.equal(d.weitereZiele, 1, 'Liste: ein weiteres Ziel');
+  assert.ok(d.verlauf.some((v) => /^Hund 2 – Transportziel/.test(v.aktion)));
+  assert.equal(ok(aufruf('anfragen_liste', {}, heimB.token)).length, 1, 'Pflegestelle sieht den Fall wegen Hund 2');
+  assert.equal(ok(aufruf('anfrage_detail', { id: fall.id }, heimB.token)).rechte.aufnahmeAntworten, true);
+  d = ok(aufruf('aufnahme_antworten', { id: fall.id, zusage: 'zugesagt' }, heimB.token));
+  assert.equal(d.details.weitereZiele[2].zusage, 'zugesagt', 'Zusage gilt für Hund 2');
+  assert.equal(d.details.transport.zusage, 'angefragt', 'Hund 1 unverändert');
+  ok(aufruf('protokoll_speichern', { id: fall.id, hund: 1, protokoll: { uebernehmer: 'Heim A', fristBis: '2026-12-20' } }, profi.token));
+  d = ok(aufruf('protokoll_speichern', { id: fall.id, hund: 2, protokoll: { uebernehmer: 'Pflege B', fristBis: '2026-12-10' } }, profi.token));
+  assert.equal(d.details.protokoll.uebernehmer, 'Heim A'); assert.equal(d.details.weitereProtokolle[2].uebernehmer, 'Pflege B');
+
+  // 7.5 Nachsorge: Fristerinnerung und Verbleib
+  ok(aufruf('anfrage_status', { id: fall.id, status: 'abgeschlossen', notiz: 'beide untergebracht' }, profi.token));
+  const heute = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const morgen = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(Date.now() + 864e5));
+  intern.aktualisiereZeile_('Anfragen', 'id', fall.id, (r) => { const j = JSON.parse(r.json); j.protokoll.fristBis = morgen; j.weitereProtokolle[2].fristBis = heute; r.json = JSON.stringify(j); return r; });
+  const stunde = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
+  pushes.length = 0;
+  intern.nachsorgeErinnern_();
+  if (stunde >= 8) {
+    assert.ok(pushAn('T-rita').some((m) => /Frist morgen/.test(m.data.titel)), 'Erinnerung einen Tag vorher');
+    assert.ok(pushAn('T-rita').some((m) => /Frist abgelaufen.*Hund 2/.test(m.data.titel)), 'Erinnerung am Fristtag');
+    const vorher = pushAn('T-rita').length; intern.nachsorgeErinnern_(); assert.equal(pushAn('T-rita').length, vorher, 'nicht doppelt');
+  }
+  nein(aufruf('verbleib_setzen', { id: fall.id, hund: 2, art: 'quatsch' }, rita.token), 'Verbleib prüfen');
+  nein(aufruf('verbleib_setzen', { id: fall.id, hund: 2, art: 'vermittelt' }, eva.token), 'nur Leitung oder Team');
+  d = ok(aufruf('verbleib_setzen', { id: fall.id, hund: 2, art: 'vermittelt', notiz: 'an Familie K.' }, rita.token));
+  assert.equal(d.details.verbleib[2].art, 'vermittelt');
+
+  // 7.8 Folgefall statt Wiederaufnehmen
+  nein(aufruf('folgefall_anlegen', { id: behoerdeAnlegen({ ...anfrage, beschreibung: 'läuft noch' }, vet.token).id }, rita.token), 'nur beendete Fälle');
+  const ff = ok(aufruf('folgefall_anlegen', { id: fall.id, grund: 'Hund 1 wieder entlaufen' }, rita.token));
+  assert.equal(ff.status, 'offen', 'Leitung legt an: sofort offen');
+  nein(aufruf('folgefall_anlegen', { id: fall.id }, rita.token), 'nur ein Folgefall');
+  const altF = ok(aufruf('anfrage_detail', { id: fall.id }, rita.token)), neuF = ok(aufruf('anfrage_detail', { id: ff.id }, rita.token));
+  assert.equal(altF.details.nachfolger.nummer, ff.nummer); assert.equal(neuF.details.vorgaenger.id, fall.id);
+  assert.match(neuF.details.vorfall, /^Folgefall zu .*Hund 1 wieder entlaufen/);
+  assert.equal(neuF.quelle, 'behoerde'); assert.ok(ok(aufruf('anfrage_detail', { id: ff.id }, vet.token)), 'Behörde sieht den Folgefall');
+  pushes.length = 0; Object.keys(cache).filter((k) => k.startsWith('leitpush_')).forEach((k) => delete cache[k]);
+  // Folgefall durch ein Team-Mitglied: erst ungeprüft, die Leitung prüft
+  const altM = behoerdeAnlegen({ ...anfrage, beschreibung: 'Team-Folgefall' }, vet.token);
+  ok(aufruf('anfrage_uebernehmen', { id: altM.id }, profi.token));
+  ok(aufruf('anfrage_status', { id: altM.id, status: 'abgebrochen', notiz: 'nicht angetroffen' }, profi.token));
+  assert.equal(ok(aufruf('folgefall_anlegen', { id: altM.id }, profi.token)).status, 'ungeprueft', 'Team legt an: Leitung prüft');
+  assert.ok(pushAn('T-rita').length >= 1, 'Leitung soll den Folgefall prüfen');
+
+  // 7.10 Einführung abgeschlossen
+  ok(aufruf('profil_speichern', { einfuehrungFertig: true }, neuling.token));
+  assert.ok(ok(aufruf('ich', {}, neuling.token)).profil.einfuehrung, 'Einführung gemerkt');
 }
 
 console.log('Backend-Ablauftest: alles ok');

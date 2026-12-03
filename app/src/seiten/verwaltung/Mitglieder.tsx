@@ -56,6 +56,15 @@ function Eintrag({ m, neu, onPin, ziel = false }: { m: Mitglied; neu: () => void
             {ROLLEN_NAME[m.rolle]}{m.organisation && ` · ${m.organisation}`} · {regionenNamen(m.regionen, alle) || 'keine Region'}
             {!m.aktiv && ' · deaktiviert'}{m.aktiv && m.rolle !== 'behoerde' && !istAufnahme(m.rolle) && !m.verfuegbar && ' · nicht verfügbar'}{!m.angemeldet && ' · noch nie angemeldet'}
           </span>
+          {m.aktiv && m.rolle !== 'behoerde' && !istAufnahme(m.rolle) && (
+            <span className="mt-0.5 flex flex-wrap gap-1">
+              {m.rolle === 'mitglied' && (m.p1Frei
+                ? <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-semibold text-green-800 dark:bg-green-900/40 dark:text-green-200">P1 frei</span>
+                : <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-300">ohne P1</span>)}
+              {m.angemeldet && !m.pushGeraete && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">Push fehlt</span>}
+              {m.angemeldet && !m.profil.einfuehrung && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">Einführung offen</span>}
+            </span>
+          )}
         </span>
         <Icon name={offen ? 'x' : 'rechts'} className="h-5 w-5 text-slate-400" />
       </button>
@@ -77,6 +86,21 @@ function Eintrag({ m, neu, onPin, ziel = false }: { m: Mitglied; neu: () => void
                     {ROLLEN.map((r) => <option key={r} value={r}>{ROLLEN_NAME[r]}</option>)}
                   </select>
                 </Feld>
+              )}
+              {m.rolle === 'mitglied' && !ich && (
+                <label className="flex items-start gap-2">
+                  <input type="checkbox" className="mt-1 h-5 w-5" checked={!!m.p1Frei} disabled={arbeitet}
+                    onChange={async (e) => {
+                      const an = e.target.checked;
+                      if (!an && !confirm(`P1-Freigabe für ${m.vorname} entziehen? Laufende Einsätze bleiben unberührt.`)) return;
+                      setArbeitet(true); setFehler('');
+                      try { await api('p1_freigabe', { id: m.id, an }); neu(); } catch (err) { setFehler((err as Error).message); } finally { setArbeitet(false); }
+                    }} />
+                  <span><b>Freigabe für P1</b> – darf Einsätze übernehmen (am Hund und Einsatzleitung){m.profil.p1 && <span className="block text-xs text-slate-500">erteilt von {m.profil.p1.von} am {datumKurz(m.profil.p1.am)}</span>}</span>
+                </label>
+              )}
+              {m.angemeldet && !m.pushGeraete && m.rolle !== 'behoerde' && !istAufnahme(m.rolle) && (
+                <p className="text-xs text-amber-800 dark:text-amber-200">Kein Gerät mit Push-Benachrichtigungen – {m.vorname} bekommt Alarme nicht mit. Bitte Push in der App einschalten lassen.</p>
               )}
               <Feld label="Regionen">
                 <RegionenWahl alle={waehlbar} wert={m.regionen} gesperrt={arbeitet} klein onChange={(neu) => aendern({ regionen: neu })} />

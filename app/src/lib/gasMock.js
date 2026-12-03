@@ -197,7 +197,9 @@ export function gasDienste({ tabelle, props = {}, geocoder, mails = [], pushes =
     Utilities: {
       getUuid: uuid,
       // nur das Format „yyyy-MM-dd“ wird im Backend benutzt
-      formatDate: (datum, tz) => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(datum),
+      formatDate: (datum, tz, format) => (format === 'H'
+        ? String(Number(new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', hourCycle: 'h23' }).format(datum)))
+        : new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(datum)),
       computeDigest: (_alg, s) => sha256(s).map((b) => (b > 127 ? b - 256 : b)),
       computeHmacSha256Signature: (wert, schluessel) => hmacSha256(wert, schluessel).map((b) => (b > 127 ? b - 256 : b)),
       base64Encode: (b) => base64(b.map((x) => (x + 256) % 256)),
@@ -240,7 +242,7 @@ export function gasDienste({ tabelle, props = {}, geocoder, mails = [], pushes =
 /** Namen, die das Backend nach außen gibt (Aktionen + Trigger + Hilfsfunktionen für Tests/Demo) */
 const EXPORTE = ['doPost', 'setup', 'taeglich', 'alleFuenfMinuten', 'eskalieren_', 'anonymisieren_', 'mitgliedSchreiben_',
   'regionSpeichern_', 'regionFuerPlz_', 'zeilen_', 'aktualisiereZeile_', 'zeileAnhaengen_', 'regionenNachPlzAnlegen_', 'BLAETTER',
-  'leitung_', 'leitungErinnern_', 'angeboteErinnern_', 'helferNachfragen_', 'rueckgabenAbschliessen_', 'alarmieren_'];
+  'leitung_', 'leitungErinnern_', 'angeboteErinnern_', 'helferNachfragen_', 'rueckgabenAbschliessen_', 'alarmieren_', 'falleErinnern_', 'nachsorgeErinnern_'];
 
 /**
  * Lädt den Text von Code.gs mit den nachgebildeten Diensten.

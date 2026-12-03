@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { NurAngemeldet } from '../components/Anmelden';
 import { DringlichkeitMarke, StatusMarke, TelLink, ZielZeile } from '../components/Anfrage';
 import { TransportZiel } from '../components/Tierheime';
@@ -9,7 +9,7 @@ import { Icon } from '../components/Icon';
 import { Fehler, Hinweis, Knopf, Laden, Seite, useLaden } from '../components/ui';
 import { api } from '../lib/api';
 import { klassen, vorZeit } from '../lib/helfer';
-import { istAufnahme, istLeitung, STATUS_NAME, type Adresse, type AnfrageDetail as Detail, type Auftraggeber, type Hund, type Status } from '../lib/model';
+import { istAufnahme, istLeitung, STATUS_NAME, VERBLEIB, type Adresse, type AnfrageDetail as Detail, type Auftraggeber, type Hund, type Status } from '../lib/model';
 import { useSitzung } from '../lib/sitzung';
 import { chipFormat, chipPruefen } from '../lib/chip';
 import { AmpelAnzeige, AmpelFelder, EinsatzPlanung, EquipmentWahl, RolleMarke, RolleWahl, ampelVollstaendig, andereRollen, belegteRollen, leereAmpel, type AmpelWerte } from '../components/Einsatz';
@@ -37,8 +37,9 @@ function Zeile({ label, children }: { label: string; children: ReactNode }) {
 }
 
 const NAECHSTER: Partial<Record<Status, Status[]>> = {
-  uebernommen: ['vor_ort', 'gesichert', 'abgeschlossen', 'abgebrochen'],
-  vor_ort: ['gesichert', 'abgeschlossen', 'abgebrochen'],
+  uebernommen: ['vor_ort', 'falle', 'gesichert', 'abgeschlossen', 'abgebrochen'],
+  vor_ort: ['falle', 'gesichert', 'abgeschlossen', 'abgebrochen'],
+  falle: ['vor_ort', 'gesichert', 'abgeschlossen', 'abgebrochen'],
   gesichert: ['abgeschlossen'],
 };
 
@@ -46,7 +47,12 @@ function Inhalt({ id, setTitel }: { id: string; setTitel: (t: string) => void })
   const s = useSitzung()!;
   const { daten: a, setDaten, fehler, laedt, neu } = useLaden(() => api<Detail>('anfrage_detail', { id }), [id]);
   // Auftrag erst, wenn das Netzwerk den Fall bestätigt hat (Freigabe bzw. Bestätigung durch die Regionalleitung)
-  useEffect(() => { setTitel(a?.bestaetigt ? 'Auftrag' : 'Anfrage'); }, [a?.bestaetigt, setTitel]);
+  // Begriffe: Meldung (bis zur Prüfung) → Auftrag (nach der Freigabe) → Einsatz (vor Ort)
+  useEffect(() => {
+    if (!a) return;
+    setTitel(['vor_ort', 'falle', 'gesichert'].includes(a.status) ? 'Einsatz' : a.bestaetigt ? 'Auftrag' : 'Meldung');
+  }, [a, setTitel]);
+  const nav = useNavigate();
   const [arbeitet, setArbeitet] = useState('');
   const [fehler2, setFehler2] = useState('');
   const [meldung, setMeldung] = useState('');
@@ -110,7 +116,7 @@ function Inhalt({ id, setTitel }: { id: string; setTitel: (t: string) => void })
   const ichVerantwortlich = a.uebernommenVon === s.mitgliedId;
   const naechste = a.rechte.bearbeiten && s.rolle !== 'behoerde' ? NAECHSTER[a.status] ?? [] : [];
   // im laufenden Einsatz zählen Karte und Planung – Auftraggeber und Verlauf starten zugeklappt
-  const laufend = ['uebernommen', 'vor_ort', 'gesichert'].includes(a.status);
+  const laufend = ['uebernommen', 'vor_ort', 'falle', 'gesichert'].includes(a.status);
   const mitPlanung = s.rolle !== 'behoerde' && a.team.length > 0;
   const adresseText = [ad.strasse, `${ad.plz ?? ''} ${ad.ort ?? ''}`.trim()].filter(Boolean).join(', ');
   const sprung: [string, string][] = [
@@ -133,6 +139,13 @@ function Inhalt({ id, setTitel }: { id: string; setTitel: (t: string) => void })
           {a.regionName || 'ohne Region'} · {a.quelle === 'oeffentlich' ? 'öffentliche Meldung' : a.quelle === 'behoerde' ? 'Behörde' : 'Netzwerk'} · {vorZeit(a.erstellt)}
         </p>
         {a.ziel && <ZielZeile ziel={a.ziel} />}
+        {!!a.weitereZiele && <p className="text-sm text-slate-500">+ {a.weitereZiele} weiteres Ziel für einen anderen Hund (siehe Unterbringung)</p>}
+        {(a.details.vorgaenger || a.details.nachfolger) && (
+          <p className="text-sm">
+            {a.details.vorgaenger && <>Folgefall zu <Link className="font-semibold underline" to={`/anfragen/${a.details.vorgaenger.id}`}>{a.details.vorgaenger.nummer}</Link>. </>}
+            {a.details.nachfolger && <>Folgefall: <Link className="font-semibold underline" to={`/anfragen/${a.details.nachfolger.id}`}>{a.details.nachfolger.nummer}</Link></>}
+          </p>
+        )}
         {a.uebernommenName && (
           <p className="rounded-xl bg-himmel-100 px-3 py-2 text-sm font-semibold text-himmel-900 dark:bg-himmel-900/40 dark:text-himmel-100">
             Übernommen von {a.uebernommenName} (P1) · {zeit(a.uebernommenAm)}
@@ -308,6 +321,9 @@ function Inhalt({ id, setTitel }: { id: string; setTitel: (t: string) => void })
             </Knopf>
           </div>
         )}
+        {a.rechte.p1Fehlt && (
+          <Hinweis art="warnung">Übernehmen (P1 – am Hund und Einsatzleitung) geht erst mit der Freigabe deiner Regionalleitung. Du kannst aber mithelfen, sobald jemand übernommen hat.</Hinweis>
+        )}
         {a.rechte.uebernehmen && (
           <Knopf className="min-h-16 w-full text-lg" laedt={arbeitet === 'uebernehmen'} onClick={() => { setRolleFuer('uebernehmen'); setRolleGewaehlt('P1'); }}>
             <Icon name="haken" /> {a.rueckgabe ? 'Ich übernehme als P1' : 'Ich übernehme (P1)'}
@@ -327,8 +343,16 @@ function Inhalt({ id, setTitel }: { id: string; setTitel: (t: string) => void })
             <div className="grid grid-cols-2 gap-2">
               {naechste.map((st) => (
                 <Knopf key={st} art={st === 'abgebrochen' ? 'gefahr' : st === 'abgeschlossen' ? 'primaer' : 'sekundaer'} laedt={arbeitet === st}
-                  onClick={() => aktion(st, 'anfrage_status', { status: st, notiz }, st === 'abgebrochen' ? 'Anfrage wirklich abbrechen?'
-                    : st === 'vor_ort' && a.status === 'uebernommen' && teamUnvollstaendig ? `Das Team ist noch unvollständig (${a.teamZahl ?? a.team.length} von ${a.helferBenoetigt}). Trotzdem starten? Die Regionalleitung wird informiert.` : undefined)}>
+                  onClick={() => {
+                    if (st === 'falle') {
+                      const h = prompt('Falle gestellt – Kontrolle alle wie viele Stunden?', '4');
+                      if (h === null) return;
+                      void aktion(st, 'anfrage_status', { status: st, notiz, intervallStd: Number(h) || 4 }, a.status === 'uebernommen' && teamUnvollstaendig ? `Das Team ist noch unvollständig (${a.teamZahl ?? a.team.length} von ${a.helferBenoetigt}). Trotzdem starten? Die Regionalleitung wird informiert.` : undefined);
+                      return;
+                    }
+                    void aktion(st, 'anfrage_status', { status: st, notiz }, st === 'abgebrochen' ? 'Auftrag wirklich abbrechen?'
+                    : st === 'vor_ort' && a.status === 'uebernommen' && teamUnvollstaendig ? `Das Team ist noch unvollständig (${a.teamZahl ?? a.team.length} von ${a.helferBenoetigt}). Trotzdem starten? Die Regionalleitung wird informiert.` : undefined);
+                  }}>
                   {STATUS_NAME[st]}
                 </Knopf>
               ))}
@@ -373,6 +397,20 @@ function Inhalt({ id, setTitel }: { id: string; setTitel: (t: string) => void })
           }} />
       )}
 
+      {a.status === 'falle' && d.falle && <FalleKarte a={a} darf={a.rechte.bearbeiten && s.rolle !== 'behoerde' && !istAufnahme(s.rolle)} arbeitet={arbeitet} aktion={aktion} />}
+      <NachsorgeKarte a={a} darf={!!a.rechte.leiten || !!a.rechte.imTeam} arbeitet={arbeitet} aktion={aktion} />
+      {['abgeschlossen', 'abgebrochen'].includes(a.status) && !d.nachfolger && s.rolle !== 'behoerde' && !istAufnahme(s.rolle) && (a.rechte.leiten || a.rechte.imTeam || a.rechte.eigene) && (
+        <div className="karte space-y-2 p-4">
+          <p className="font-semibold">Hund wieder aufgetaucht?</p>
+          <p className="text-sm text-slate-500">Ein beendeter Fall wird nicht wieder geöffnet. Lege einen Folgefall an – er übernimmt Hund, Ort und Auftraggeber und verweist auf diesen Fall.{a.rechte.leiten ? '' : ' Die Regionalleitung prüft ihn zuerst.'}</p>
+          <Knopf art="sekundaer" className="w-full" laedt={arbeitet === 'folgefall'} onClick={async () => {
+            const g = prompt('Was ist neu? (z. B. „Hund wieder gesichtet am Feldrand“)');
+            if (g === null) return;
+            setArbeitet('folgefall'); setFehler2('');
+            try { const r = await api<{ id: string }>('folgefall_anlegen', { id, grund: g }); nav(`/anfragen/${r.id}`); } catch (e) { setFehler2((e as Error).message); } finally { setArbeitet(''); }
+          }}>Folgefall anlegen</Knopf>
+        </div>
+      )}
       <KostenAngabeKarte a={a} setA={setDaten} />
       <KostenAbschnitt a={a} setA={setDaten} />
 
@@ -564,6 +602,82 @@ function LinkFuerAuftraggeber({ a }: { a: Detail }) {
           <Knopf art="leise" className="w-full" onClick={() => setOffen(false)}>Zuklappen</Knopf>
         </div>
       )}
+    </div>
+  );
+}
+
+const uhr = (iso?: string) => (iso ? new Date(iso).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ' Uhr' : '');
+type Aktion = (name: string, aufruf: string, daten?: Record<string, unknown>, frage?: string) => Promise<void>;
+
+/** Falle gestellt: letzte Kontrolle, nächste fällig, Kontrolle eintragen, Intervall ändern */
+function FalleKarte({ a, darf, arbeitet, aktion }: { a: Detail; darf: boolean; arbeitet: string; aktion: Aktion }) {
+  const f = a.details.falle!;
+  const letzte = f.letzteKontrolle || f.gestelltAm;
+  const faellig = new Date(new Date(letzte).getTime() + (f.intervallStd || 4) * 3600e3);
+  const ueberfaellig = faellig.getTime() < Date.now();
+  return (
+    <div className={klassen('karte space-y-2 p-4 ring-2', ueberfaellig ? 'ring-red-400' : 'ring-violet-300')}>
+      <p className="font-semibold">Falle gestellt · Kontrolle alle {f.intervallStd} Std.</p>
+      <p className="text-sm">Gestellt {uhr(f.gestelltAm)}{f.von ? ` von ${f.von}` : ''} · letzte Kontrolle {uhr(letzte)}</p>
+      <p className={klassen('text-sm font-semibold', ueberfaellig ? 'text-red-700' : 'text-slate-600 dark:text-slate-300')}>
+        {ueberfaellig ? `Kontrolle überfällig seit ${uhr(faellig.toISOString())}` : `Nächste Kontrolle bis ${uhr(faellig.toISOString())}`}
+      </p>
+      {!!f.kontrollen?.length && (
+        <ul className="space-y-0.5 text-sm text-slate-600 dark:text-slate-300">
+          {f.kontrollen.slice(-3).reverse().map((k, i) => <li key={i}>{uhr(k.am)} · {k.von}{k.notiz ? ` – ${k.notiz}` : ''}</li>)}
+        </ul>
+      )}
+      {darf && (
+        <div className="grid grid-cols-2 gap-2">
+          <Knopf laedt={arbeitet === 'kontrolle'} onClick={() => { const n = prompt('Kurz, was war? (optional)'); if (n !== null) void aktion('kontrolle', 'falle_kontrolle', { notiz: n }); }}>
+            <Icon name="haken" className="h-5 w-5" /> Kontrolliert
+          </Knopf>
+          <Knopf art="leise" laedt={arbeitet === 'intervall'} onClick={() => { const h = prompt('Kontrolle alle wie viele Stunden?', String(f.intervallStd || 4)); if (h !== null) void aktion('intervall', 'falle_kontrolle', { kontrolliert: false, intervallStd: Number(h) || 4 }); }}>
+            Intervall ändern
+          </Knopf>
+        </div>
+      )}
+      <p className="text-xs text-slate-500">Das Team bekommt eine Erinnerung, wenn die Kontrolle fällig ist. Übergabe an ein anderes Team: „Fall zurückgeben“ – die Mithelfer werden gefragt.</p>
+    </div>
+  );
+}
+
+/** Nachsorge: Frist der Endlösung aus dem Übernahmeprotokoll und Verbleib des Hundes – je Hund */
+function NachsorgeKarte({ a, darf, arbeitet, aktion }: { a: Detail; darf: boolean; arbeitet: string; aktion: Aktion }) {
+  const d = a.details;
+  const liste = [
+    ...(d.protokoll ? [{ nr: 1, p: d.protokoll }] : []),
+    ...Object.entries(d.weitereProtokolle ?? {}).map(([k, p]) => ({ nr: Number(k), p })),
+  ].filter((x) => x.p?.fristBis);
+  if (!liste.length) return null;
+  const mehrere = (d.hund?.anzahl ?? 1) > 1;
+  const heute = new Date().toLocaleDateString('sv-SE');
+  return (
+    <div className="karte space-y-2 p-4">
+      <p className="font-semibold">Nachsorge</p>
+      <ul className="space-y-3">
+        {liste.map(({ nr, p }) => {
+          const v = d.verbleib?.[nr];
+          const abgelaufen = !v && p.fristBis <= heute;
+          return (
+            <li key={nr} className="space-y-1">
+              <p className="text-sm">{mehrere && <b>Hund {nr}: </b>}bei {p.uebernehmer}, Endlösung bis <b className={abgelaufen ? 'text-red-700' : ''}>{new Date(p.fristBis + 'T12:00').toLocaleDateString('de-DE')}</b></p>
+              {v ? (
+                <p className="text-sm font-semibold text-green-800 dark:text-green-300">Verbleib: {VERBLEIB.find((x) => x.id === v.art)?.titel}{v.notiz ? ` – ${v.notiz}` : ''} <span className="font-normal text-slate-500">({v.von})</span></p>
+              ) : darf ? (
+                <label className="flex flex-wrap items-center gap-2 text-sm">Verbleib eintragen:
+                  <select className="rounded-lg bg-white px-2 py-1 ring-1 ring-himmel-200 dark:bg-slate-800 dark:ring-slate-600" defaultValue="" disabled={arbeitet === 'verbleib' + nr}
+                    onChange={(e) => { if (!e.target.value) return; const n = prompt('Anmerkung (optional), z. B. an wen vermittelt:'); if (n === null) { e.target.value = ''; return; } void aktion('verbleib' + nr, 'verbleib_setzen', { hund: nr, art: e.target.value, notiz: n }); }}>
+                    <option value="">– wählen –</option>
+                    {VERBLEIB.map((x) => <option key={x.id} value={x.id}>{x.titel}</option>)}
+                  </select>
+                </label>
+              ) : <p className="text-sm text-slate-500">Verbleib noch offen</p>}
+            </li>
+          );
+        })}
+      </ul>
+      <p className="text-xs text-slate-500">Die Regionalleitung wird einen Tag vor der Frist und am Fristtag erinnert, bis der Verbleib eingetragen ist.</p>
     </div>
   );
 }

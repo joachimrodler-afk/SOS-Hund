@@ -401,6 +401,16 @@ und Status-Token stehen im `json` der Anfrage, ebenso `helferBenoetigt`, `rueckg
 `beauftragung`, `behoerde` und die Zeitstempel der Erinnerungen; Ausrüstung, Wohnort-PLZ, `abwesendBis` (Leitung) und
 Tierheim-/Pflegestellen-Angaben im `profil` des Mitglieds.
 
+## Entscheidungen des Auftraggebers (Dezember 2026, Version 24)
+- **Begriffe:** Meldung (bis zur Prüfung) → Auftrag (nach der Freigabe) → Einsatz (vor Ort). Menü „Aufträge“; der Seitentitel eines Falls folgt seinem Stand.
+- **P1-Freigabe:** Mitglieder dürfen einen Auftrag erst übernehmen (P1), wenn die Regionalleitung sie in der Mitgliederliste einzeln freigegeben hat (`p1_freigabe`, `profil.p1`). Regionalleiter und Admins sind immer frei. Ohne Freigabe nur Mithelfen (P2–P5); Rückgabe-Push nur an freigegebene Helfer.
+- **Falle gestellt:** eigener Stand `falle` zwischen „vor Ort“ und „gesichert“. Kontrollintervall beim Stellen (Standard 4 Std., 1–48), Kontrolle mit `falle_kontrolle`; `falleErinnern_` erinnert das Team (ohne Team die Leitung) einmal je Intervall. Übergabe an ein anderes Team über „Fall zurückgeben“.
+- **Nachsorge:** je Übernahmeprotokoll Erinnerung an die Regionalleitung einen Tag vor der Frist und am Fristtag (`nachsorgeErinnern_`, ab 8 Uhr), bis der Verbleib eingetragen ist (`verbleib_setzen`: Halter, vermittelt, Tierheim, Pflegestelle, verstorben, sonstiges).
+- **Folgefall:** beendete Fälle werden nicht wieder geöffnet; `folgefall_anlegen` übernimmt Hund, Ort und Auftraggeber, beide Fälle verweisen aufeinander. Von der Leitung angelegt sofort offen, vom Team erst nach Prüfung.
+- **Mehrere Hunde:** Transportziel, Zusage, Übernahmeprotokoll (inkl. PDF `?hund=n`) und Nachsorge je Hund (Parameter `hund`, `weitereZiele`, `weitereProtokolle`); im Einsatz Reiter „Hund 1, Hund 2 …“.
+- **Einführung:** nach der ersten Anmeldung Karte auf der Startseite (App installieren, Push einschalten und testen, Ablauf); Abschluss speichert `profil.einfuehrung`. Mitgliederliste zeigt „Push fehlt“, „Einführung offen“, „ohne P1“.
+- Noch offen (entschieden, folgt einzeln): Offline speichern und nachsenden, SMS als Rückfall bei akuten Fällen (Anbieter nötig), Chat je Fall auch für Behörde und Tierheim.
+
 ## Demo
 - Eigener Link zum Verschicken (`…/demo/`), gelbes Band „Demo-Modus – Beispieldaten, nur auf diesem
   Gerät gespeichert“, Schnell-Anmeldung je Rolle: Demo Admin, Rita Regional (Regionalleiterin),
