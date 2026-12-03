@@ -19,7 +19,7 @@ import code from '../../../apps-script/Code.gs?raw';
 import { backendLaden, gasDienste, neueTabelle, sha256 } from './gasMock.js';
 import { MELDUNGEN_KEY } from './statuslink';
 
-const KEY = 'sos.demo.v27';
+const KEY = 'sos.demo.v28';
 const KEY_DATEIEN = 'sos.demo.dateien';
 
 export const DEMO_ZUGAENGE = [
@@ -64,8 +64,8 @@ function speichern() {
 }
 
 function laden() {
-  // ältere Stände v18–v26 entfernen
-  try { for (let v = 18; v <= 26; v++) localStorage.removeItem('sos.demo.v' + v); } catch { /* ignorieren */ }
+  // ältere Stände v18–v27 entfernen
+  try { for (let v = 18; v <= 27; v++) localStorage.removeItem('sos.demo.v' + v); } catch { /* ignorieren */ }
   try { localStorage.removeItem('sos.demo.v1'); localStorage.removeItem('sos.demo.v2'); localStorage.removeItem('sos.demo.v3'); localStorage.removeItem('sos.demo.v4'); localStorage.removeItem('sos.demo.v5'); localStorage.removeItem('sos.demo.v6'); localStorage.removeItem('sos.demo.v7'); localStorage.removeItem('sos.demo.v8'); localStorage.removeItem('sos.demo.v9'); localStorage.removeItem('sos.demo.v10'); localStorage.removeItem('sos.demo.v11'); localStorage.removeItem('sos.demo.v12'); localStorage.removeItem('sos.demo.v13'); localStorage.removeItem('sos.demo.v14'); localStorage.removeItem('sos.demo.v15'); localStorage.removeItem('sos.demo.v16'); localStorage.removeItem('sos.demo.v17'); } catch { /* alte Demo-Daten */ }
   let gespeichert: Zustand | null = null;
   try {
@@ -105,11 +105,60 @@ function aufgabe(aufruf: (a: string, d: Record<string, unknown>) => { ok: boolea
   throw new Error('Demo-Daten: Aufgabe nicht lösbar');
 }
 
-function vorMinuten(id: string, min: number, feld = 'erstellt') {
-  backend!.intern.aktualisiereZeile_('Anfragen', 'id', id, (r: Record<string, unknown>) => {
-    r[feld] = new Date(Date.now() - min * 60000).toISOString();
+type Zeile = Record<string, unknown>;
+const vorMin = (m: number) => new Date(Date.now() - m * 60000).toISOString();
+
+/**
+ * Stimmige Zeitleiste eines Demo-Falls: Die Aktionen laufen beim Aufbau alle in derselben Sekunde ab.
+ * Hier bekommen die Verlaufseinträge der Reihe nach ihre Zeit („vor … Minuten“), und alle Zeitfelder des
+ * Falls (Meldedatum, offen seit, Übernahme, Abschluss, Angebot, Zuständigkeiten, Transportziel …) folgen ihnen.
+ */
+function zeitleiste(id: string, minuten: number[]) {
+  const intern = backend!.intern;
+  const eintraege = (intern.zeilen_('Verlauf') as Zeile[]).filter((v) => v.anfrageId === id);
+  if (eintraege.length !== minuten.length) throw new Error(`Demo-Zeitleiste: ${eintraege.length} Einträge, aber ${minuten.length} Zeiten`);
+  const zeit = eintraege.map((v, i) => {
+    const t = vorMin(minuten[i]);
+    intern.aktualisiereZeile_('Verlauf', 'id', String(v.id), (r: Zeile) => { r.zeit = t; return r; });
+    return { aktion: String(v.aktion), status: String(v.status), t };
+  });
+  const erst = (f: (x: (typeof zeit)[0]) => boolean) => zeit.find(f)?.t;
+  const letzt = (f: (x: (typeof zeit)[0]) => boolean) => [...zeit].reverse().find(f)?.t;
+  intern.aktualisiereZeile_('Anfragen', 'id', id, (r: Zeile) => {
+    const j = JSON.parse(String(r.json));
+    const offen = letzt((x) => x.status === 'offen');
+    const ueb = erst((x) => x.status === 'uebernommen');
+    const ende = erst((x) => ['abgeschlossen', 'abgebrochen'].includes(x.status));
+    const pruef = erst((x) => /geprüft/.test(x.aktion));
+    const ziel = erst((x) => x.aktion.startsWith('Transportziel'));
+    r.erstellt = zeit[0].t;
+    if (r.offenSeit) r.offenSeit = offen ?? zeit[0].t;
+    if (r.uebernommenAm && ueb) r.uebernommenAm = ueb;
+    if (r.abgeschlossenAm && ende) r.abgeschlossenAm = ende;
+    r.geaendert = zeit[zeit.length - 1].t;
+    if (j.kosten?.zeit) j.kosten.zeit = zeit[0].t;
+    if (j.angebot) { j.angebot.erstellt = erst((x) => x.status === 'angebot') ?? j.angebot.erstellt; if (j.angebot.angenommen) j.angebot.angenommen = offen; }
+    if (j.bestaetigt && pruef) j.bestaetigt.am = pruef;
+    const a = j.aufgaben ?? {};
+    if (a.pruefen && pruef) a.pruefen.seit = pruef;
+    const unt = erst((x) => x.aktion.startsWith('Unterbringung übernommen')) ?? ziel;
+    if (a.unterbringung && unt) a.unterbringung.seit = unt;
+    const abr = erst((x) => x.aktion.startsWith('Abrechnung übernommen'));
+    if (a.abrechnung && abr) a.abrechnung.seit = abr;
+    if (j.transport && ziel) { j.transport.gewaehltAm = ziel; const zu = erst((x) => x.aktion.startsWith('Aufnahme zugesagt')); if (zu) j.transport.zusageAm = zu; }
+    if (j.abschluss && ende) j.abschluss.am = ende;
+    if (j.kosten?.angaben && ende) Object.values(j.kosten.angaben as Record<string, { zeit: string }>).forEach((k) => { k.zeit = new Date(new Date(ende).getTime() + 40 * 60000).toISOString(); });
+    r.json = JSON.stringify(j);
     return r;
   });
+}
+
+/** Nummern in der Reihenfolge des Meldedatums vergeben (wie im echten Betrieb fortlaufend) */
+function nummernNachZeit() {
+  const intern = backend!.intern;
+  const liste = (intern.zeilen_('Anfragen') as Zeile[]).slice().sort((x, y) => String(x.erstellt).localeCompare(String(y.erstellt)));
+  const jahr = new Date().getFullYear();
+  liste.forEach((a, i) => intern.aktualisiereZeile_('Anfragen', 'id', String(a.id), (r: Zeile) => { r.nummer = `SOS-${jahr}-${String(i + 1).padStart(4, '0')}`; return r; }));
 }
 
 /** Beispieldaten: 95 Regionen nach PLZ-Leitbereich, rund 20 % mit Regionalleitung, Helfer verteilt, fünf Zugänge, einige Anfragen in verschiedenen Zuständen */
@@ -245,7 +294,6 @@ function beispieldaten() {
     ok(aufruf('angebot_antwort', { token, annehmen: true }));
   };
   behoerdeFreigeben(a1, 'schwer', { hund: { farbe: 'rot', notiz: 'hat bereits gebissen' }, mensch: { farbe: 'gelb', notiz: 'Halter aufgebracht' }, umgebung: { farbe: 'gelb', notiz: 'Hinterhof, Hoftor nur von innen zu öffnen' } });
-  vorMinuten(a1, 12);
   // 2) Öffentliche Meldung: akut, ungeprüft
   ok(aufruf('melden', {
     kostenAkzeptiert: true,
@@ -299,7 +347,6 @@ function beispieldaten() {
   ok(aufruf('anfrage_status', { id: a3, status: 'vor_ort', notiz: 'Falle aufgestellt, Futterstelle eingerichtet' }, max));
   // Laufender Fall: alle Aufgaben der Leitung sind besetzt (Prüfen hat Rita bei der Freigabe, Unterbringung Max über das Transportziel)
   ok(aufruf('aufgabe_setzen', { id: a3, aufgabe: 'abrechnung', an: true }, rita));
-  vorMinuten(a3, 300);
   // 4) Abgeschlossen
   const a4 = ok<{ id: string }>(aufruf('anfrage_anlegen', {
     kostenAkzeptiert: true,
@@ -313,17 +360,35 @@ function beispieldaten() {
   behoerdeFreigeben(a4, 'mittel', { hund: { farbe: 'gruen', notiz: 'alt und ruhig' }, mensch: { farbe: 'gruen' }, umgebung: { farbe: 'gelb', notiz: 'vermüllte Wohnung' } });
   ok(aufruf('anfrage_uebernehmen', { id: a4, rolle: 'P1' }, mia));
   ok(aufruf('anfrage_helfen', { id: a4, dabei: true, rolle: 'P2' }, max));
-  // Abgeschlossener Fall: alle Aufgaben besetzt – Mia bringt die Hunde nach Riem, Rita rechnet ab
+  // Abgeschlossener Fall: alle Aufgaben besetzt – Mia fragt Riem an, Riem sagt zu, Hunde abgegeben, danach übernimmt Rita die Abrechnung
   ok(aufruf('transport_setzen', { id: a4, tierheimId: riem }, mia));
-  ok(aufruf('aufgabe_setzen', { id: a4, aufgabe: 'abrechnung', an: true }, rita));
+  ok(aufruf('aufnahme_antworten', { id: a4, zusage: 'zugesagt', notiz: 'zwei Zwinger frei' }, login('Tina Tierheim', '666666')));
   ok(aufruf('anfrage_status', { id: a4, status: 'gesichert', notiz: 'Beide Hunde ruhig gesichert' }, mia));
   ok(aufruf('anfrage_status', { id: a4, status: 'abgeschlossen', notiz: 'Im Tierheim Riem abgegeben' }, mia));
+  ok(aufruf('aufgabe_setzen', { id: a4, aufgabe: 'abrechnung', an: true }, rita));
   // Kosten- und Rechnungsangaben
   const adminR = login('Demo Admin', '123456');
   ok(aufruf('einstellungen_speichern', { kostenPauschale: 10, rechnungAbsender: 'SOS Hund – Netzwerk zur Sicherung auffälliger Hunde\nMusterstraße 1\n85737 Ismaning', rechnungFuss: 'Bitte überweisen Sie den Betrag innerhalb von 14 Tagen unter Angabe der Rechnungsnummer.\nIBAN DE00 1234 5678 9000 0000 00 · Demo-Bank' }, adminR));
   // Nach Abschluss: Mia hat Zeit und km eingetragen, bei Max fehlt es noch (Hinweis auf seiner Startseite);
   // Rita (Regionalleitung) erstellt daraus die Abrechnung
   ok(aufruf('kosten_angabe', { id: a4, stunden: 2.5, km: 38.4, stauMin: 20, start: '85748 Garching' }, mia));
+
+  // Stimmige Zeitleisten (Minuten vor jetzt, je Verlaufseintrag der Reihe nach):
+  // abgeschlossener Fall gestern, laufender Fall seit heute Morgen, Behördenfall vor 40 Min., Angebot vor 25 Min., akute Meldung vor 3 Min.
+  // a4: angelegt, Angebot, Helferzahl, angenommen, übernommen, hilft mit, Transportziel, Zusage, gesichert, abgeschlossen, Abrechnung übernommen
+  zeitleiste(a4, [1620, 1595, 1595, 1570, 1555, 1548, 1540, 1532, 1440, 1405, 1380]);
+  // a3: angelegt, freigegeben, Helferzahl, übernommen, hilft mit, Transportziel, Zusage, vor Ort, unvollständiges Team, Abrechnung übernommen
+  zeitleiste(a3, [300, 285, 285, 270, 262, 250, 235, 200, 200, 120]);
+  // Team unvollständig: die App hat 15 Min. nach der Übernahme weitere Helfer gesucht
+  backend!.intern.aktualisiereZeile_('Anfragen', 'id', a3, (r: Zeile) => { const j = JSON.parse(String(r.json)); j.nachgefragtAm = vorMin(255); r.json = JSON.stringify(j); return r; });
+  backend!.intern.zeileAnhaengen_('Verlauf', ['vdemo1', a3, vorMin(255), '', 'Automatisch', 'Team unvollständig (2 von 3) – weitere Helfer angefragt', '', '']);
+  // a1: angelegt, Angebot, Helferzahl, angenommen
+  zeitleiste(a1, [40, 30, 30, 22]);
+  // aA: eingegangen, Angebot, Unterbringung übernommen
+  zeitleiste(aA, [25, 15, 10]);
+  const akut = (backend!.intern.zeilen_('Anfragen') as Zeile[]).find((x) => String(x.json).includes('Staatsstraße'))!.id as string;
+  zeitleiste(akut, [3]);
+  nummernNachZeit();
 
   // Nachrichten zwischen Regionalleitern und Admin
   ok(aufruf('nachricht_an_admins', { titel: 'Transportbox gesucht', text: 'Unsere große Box ist kaputt. Kann das Netzwerk eine neue anschaffen?' }, rita));

@@ -1391,7 +1391,7 @@ function anfrageDetail_(d, s) {
 
 function verlauf_(anfrageId, s, aktion, status, notiz) {
   zeileAnhaengen_('Verlauf', ['v' + Utilities.getUuid().slice(0, 8), anfrageId, txt_(jetzt_()), s ? s.mitgliedId : '',
-    s ? s.name : 'Öffentliche Meldung', aktion, status || '', String(notiz || '').slice(0, 500)]);
+    s ? s.name : aktion === 'Meldung eingegangen' ? 'Öffentliche Meldung' : 'Automatisch', aktion, status || '', String(notiz || '').slice(0, 500)]);
 }
 
 function protokoll_(s, aktion, anfrageId) {
