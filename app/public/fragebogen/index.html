@@ -38,7 +38,7 @@ h1,h2,h3{line-height:1.12;text-wrap:balance;margin:0}
   <p>Zu jedem Punkt gibt es Lösungsvorschläge. Bitte tippen Sie den Vorschlag an, der für Sie passt, und ergänzen Sie bei Bedarf eine Anmerkung. Am Ende schicken Sie die Antworten mit einem Tipp per WhatsApp zurück.</p>
 </div></header>
 <div class="band"><div class="wrap">
-  <span class="zahl" id="zahl">0 von 10 entschieden</span>
+  <span class="zahl" id="zahl">0 entschieden</span>
   <div class="leiste" aria-hidden="true"><i id="balken"></i></div>
   <span class="stand" id="stand" role="status"></span>
 </div></div>
@@ -52,6 +52,7 @@ textarea{min-height:70px;resize:vertical}
 input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid var(--blau);outline-offset:2px}
 .punkt{background:var(--blatt);border:1px solid var(--linie);border-radius:14px;padding:18px;margin-bottom:16px}
 .punkt.fertig{border-color:var(--blau)}
+.gruppe{font-size:26px;font-weight:800;margin:30px 0 14px}
 .nr{display:inline-block;font-weight:800;color:var(--rot);margin-right:6px}
 .punkt h2{font-size:21px;font-weight:800}
 .punkt .lage{color:var(--leise);margin:.5em 0 .9em}
@@ -95,7 +96,7 @@ pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--linie);bord
 <script>
 {
 const FRAGEN = [
-  { id: 'offline', titel: 'Kein Netz am Einsatzort', lage: 'Status, Notizen und Fotos brauchen eine Verbindung. Im Wald oder in Kellern geht dann nichts, und es gibt keine Warteschlange, die später sendet.',
+  { id: 'offline', gruppe: 'Offene Fragen zu Bedienung und Ablauf', titel: 'Kein Netz am Einsatzort', lage: 'Status, Notizen und Fotos brauchen eine Verbindung. Im Wald oder in Kellern geht dann nichts, und es gibt keine Warteschlange, die später sendet.',
     opt: [['a', 'Offline speichern und automatisch nachsenden', 'Eingaben bleiben auf dem Handy und gehen raus, sobald wieder Netz da ist.', true],
           ['b', 'Nur ein deutlicher Hinweis', '„Kein Netz – bitte später erneut senden“, ohne automatisches Nachsenden.'],
           ['c', 'Nicht nötig', 'So lassen wie bisher.']] },
@@ -137,6 +138,63 @@ const FRAGEN = [
     opt: [['a', 'Einführung mit Push-Test', 'Nach der ersten Anmeldung kurze Einführung mit Push-Test; die Leitung sieht, wer Push noch nicht eingerichtet hat.', true],
           ['b', 'Nur Push-Test als Pflicht', 'Ohne erfolgreichen Push-Test gilt man als nicht einsatzbereit.'],
           ['c', 'Anleitung genügt', 'Hinweis auf das Handbuch (PDF), keine Einführung in der App.']] },
+  { id: 'datenschutz', gruppe: 'Weitere Fragen', titel: 'Datenschutz vor der Übernahme', lage: 'Alle Helfer der Region sehen einen offenen Fall mit vollständiger Adresse, Halterdaten und Telefonnummern – schon bevor jemand übernimmt.',
+    opt: [['a', 'Vorher nur Ort, Hund und Ampel', 'Adresse, Halter- und Kontaktdaten sieht erst, wer im Team ist.', true],
+          ['b', 'Vorher ohne Telefonnummern', 'Adresse sichtbar, Telefonnummern erst nach der Übernahme.'],
+          ['c', 'So lassen', 'Alle Helfer der Region sehen alles.']] },
+  { id: 'ampelvorort', titel: 'Ampel vor Ort', lage: 'Die Gefahren-Ampel darf nur die Regionalleitung ändern. Das Team vor Ort erkennt eine neue Gefahr aber zuerst, z. B. einen aggressiven Halter.',
+    opt: [['a', 'P1 darf hochstufen, Leitung wird informiert', 'Nur strenger (grün → gelb → rot), mit Push an die Leitung; herabstufen bleibt Sache der Leitung.', true],
+          ['b', 'Das ganze Team darf ändern', 'Jede Änderung mit Vermerk im Verlauf.'],
+          ['c', 'Nur die Leitung', 'So lassen wie bisher.']] },
+  { id: 'dokumente', titel: 'Dokumente der Behörde', lage: 'Anhänge sind nur Fotos. Eine Sicherstellungsanordnung oder ein Bescheid als PDF lässt sich nicht anhängen.',
+    opt: [['a', 'PDF-Anhänge im Fall', 'Behörde, Leitung und Team können PDFs anhängen und öffnen.', true],
+          ['b', 'Nur Fotos (z. B. abfotografierte Anordnung)', 'So lassen wie bisher.']] },
+  { id: 'agb', titel: 'Vertragsbedingungen bei der Annahme', lage: 'Wer das Angebot annimmt, bestätigt nur den Preisrahmen – ohne Geschäftsbedingungen, Haftungshinweis oder Widerrufsbelehrung. Ob das rechtlich nötig ist, sollte ein Anwalt klären.',
+    opt: [['a', 'Häkchen mit Link zu den Bedingungen', 'Der Verein stellt die Texte (z. B. geprüft durch einen Anwalt), die App verlinkt sie bei der Annahme.', true],
+          ['b', 'Erst rechtlich klären lassen', 'Bis dahin keine Änderung.'],
+          ['c', 'Nicht nötig', 'So lassen wie bisher.']] },
+  { id: 'auswertung', titel: 'Auswertung', lage: 'Es gibt einen Export (CSV, PDF), aber keine Statistik – z. B. Einsätze je Region und Monat, Zeit bis zur Übernahme, Anteil der Abbrüche.',
+    opt: [['a', 'Statistik-Seite für Leitung und Admins', 'Kennzahlen je Region und Zeitraum, als PDF für Jahresberichte und Förderanträge.', true],
+          ['b', 'Export genügt', 'Auswertung selbst in Excel.']] },
+  { id: 'superadmin', titel: 'Ausfall des Super-Admins', lage: 'Der Super-Admin kann von niemandem sonst geändert werden. Fällt diese Person aus, kommt keiner mehr an diesen Zugang.',
+    opt: [['a', 'Zweiter Super-Admin als Vertretung', 'Zwei gleichberechtigte Super-Admins.', true],
+          ['b', 'Notfall-Zugang beim Vorstand', 'Hinterlegter Zugang (z. B. versiegelt), Wechsel über die Google-Einstellungen.'],
+          ['c', 'So lassen', 'Keine Vertretung.']] },
+  { id: 'fundhund', titel: 'Wer zahlt bei Fundhunden?', lage: 'Bei einer öffentlichen Meldung geht die Rechnung an den Melder. Meldet ein Passant einen herrenlosen Hund, ist meist die Gemeinde (Fundtier) zuständig.',
+    opt: [['a', 'Leitung legt den Rechnungsempfänger fest', 'Beim Prüfen bzw. vor der Abrechnung: Melder, Halter, Gemeinde oder Behörde.', true],
+          ['b', 'Fundhunde immer an die Gemeinde', 'Bei herrenlosen Hunden geht die Rechnung automatisch an die zuständige Gemeinde.'],
+          ['c', 'So lassen', 'Rechnung an den Melder.']] },
+  { id: 'doppelt', titel: 'Doppelte Meldungen', lage: 'Melden zwei Personen denselben Hund, entstehen zwei Fälle mit zwei Angeboten.',
+    opt: [['a', 'Leitung kann Meldungen zusammenführen', 'Die zweite Meldung wird dem ersten Fall zugeordnet; der Melder sieht den Stand des gemeinsamen Falls.', true],
+          ['b', 'Nur Hinweis auf mögliche Dublette', 'Gleicher Ort und Zeitraum werden markiert, zusammenführen von Hand.'],
+          ['c', 'So lassen', 'Die zweite Meldung wird verworfen.']] },
+  { id: 'nachtruhe', titel: 'Nachtruhe', lage: 'Push-Nachrichten kommen rund um die Uhr, auch für „normale“ Fälle um 3 Uhr nachts.',
+    opt: [['a', 'Ruhezeiten je Helfer, akut kommt immer durch', 'Jeder stellt z. B. 22–7 Uhr ein; nur akute Fälle stören.', true],
+          ['b', 'Feste Nachtruhe für alle', 'Nachts nur akute Fälle für alle Helfer.'],
+          ['c', 'So lassen', 'Alles rund um die Uhr.']] },
+  { id: 'wegfall', titel: 'Helfer fällt im Einsatz weg', lage: 'Wird ein Helfer deaktiviert oder tritt aus, während er P1 eines laufenden Falls ist, bleibt er dort verantwortlich.',
+    opt: [['a', 'Automatisch zurückgeben', 'Wie bei „Fall zurückgeben“: die Mithelfer werden gefragt, sonst ist der Fall wieder offen.', true],
+          ['b', 'Erst nach Rückfrage bei der Leitung', 'Deaktivieren ist gesperrt, bis die Leitung den Fall neu vergeben hat.']] },
+  { id: 'plaetze', titel: 'Freie Plätze bei Tierheimen', lage: 'Sagt ein Tierheim oder eine Pflegestelle die Aufnahme zu, zählt die App die freien Plätze nicht herunter.',
+    opt: [['a', 'Automatisch herunterzählen', 'Bei der Zusage einen Platz abziehen; das Tierheim kann korrigieren.', true],
+          ['b', 'Nur Erinnerung ans Tierheim', '„Bitte freie Plätze aktualisieren“ nach der Zusage.'],
+          ['c', 'So lassen', 'Das Tierheim pflegt die Plätze selbst.']] },
+  { id: 'rechenzeit', gruppe: 'Hinweise zum Betrieb', titel: 'Rechenzeit des Backends', lage: 'Die zeitgesteuerten Prüfungen lesen alle 5 Minuten die ganze Anfragen-Tabelle. Bei mehreren tausend Fällen können die Tageslimits von Google knapp werden.',
+    opt: [['a', 'Beendete Fälle archivieren', 'Ältere beendete Fälle wandern automatisch in ein Archiv-Blatt.', true],
+          ['b', 'Später, bei Bedarf', 'Erst angehen, wenn die Datenmenge wächst.']] },
+  { id: 'sicherung', titel: 'Datensicherung', lage: 'Alle Daten liegen in einer einzigen Google-Tabelle. Eine regelmäßige Kopie gibt es nicht; bei versehentlichem Löschen hilft nur der Versionsverlauf.',
+    opt: [['a', 'Wöchentliche automatische Kopie', 'Kopie der Tabelle in einen Ordner, die letzten 8 Wochen bleiben.', true],
+          ['b', 'Tägliche automatische Kopie', 'Die letzten 30 Tage bleiben.'],
+          ['c', 'Versionsverlauf genügt', 'Keine zusätzliche Sicherung.']] },
+  { id: 'probelauf', titel: 'Probelauf auf echten Geräten', lage: 'Push, Live-Standort und WhatsApp-Knopf sind bisher nur im Browser getestet.',
+    opt: [['a', 'Probelauf mit Test-Region', 'Zwei bis drei Helfer mit iPhone und Android spielen einen Testfall durch, ohne echte Helfer zu alarmieren.', true],
+          ['b', 'Direkt im Echtbetrieb starten', 'Fehler werden im Betrieb behoben.']] },
+  { id: 'dsgvo', titel: 'Datenschutz-Unterlagen', lage: 'Die App verarbeitet Namen, Adressen, Telefonnummern und Standorte. Dafür braucht der Verein ein Verzeichnis der Verarbeitungstätigkeiten und den Auftragsverarbeitungsvertrag mit Google.',
+    opt: [['a', 'Verein kümmert sich', 'Der Verein (bzw. sein Datenschutzbeauftragter) erstellt die Unterlagen.', true],
+          ['b', 'Bitte Entwurf vorbereiten', 'Ein Entwurf als Grundlage, den der Verein prüfen lässt.']] },
+  { id: 'handbuch', titel: 'Handbuch aktualisieren', lage: 'Das PDF-Handbuch ist durch die Änderungen vom Dezember veraltet (P1, Rückgabe, Helferzahl, Hauptleitung, Abbruch durch die Behörde).',
+    opt: [['a', 'Nach den Entscheidungen aktualisieren', 'Sobald dieser Fragebogen beantwortet ist.', true],
+          ['b', 'Sofort aktualisieren', 'Mit dem heutigen Stand, später ergänzen.']] },
 ];
 
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -147,7 +205,7 @@ const $ = (id) => document.getElementById(id);
 function zeichnen() {
   $('liste').innerHTML = FRAGEN.map((f, i) => {
     const a = antworten[f.id] || {};
-    return `<section class="punkt${a.wahl ? ' fertig' : ''}" id="p-${f.id}">
+    return `${f.gruppe ? `<h2 class="gruppe">${esc(f.gruppe)}</h2>` : ''}<section class="punkt${a.wahl ? ' fertig' : ''}" id="p-${f.id}">
       <h2><span class="nr">${i + 1}</span>${esc(f.titel)}</h2>
       <p class="lage">${esc(f.lage)}</p>
       <div class="optionen" role="radiogroup" aria-label="${esc(f.titel)}">
