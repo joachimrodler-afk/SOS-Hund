@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SOS Hund – Abstimmung</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: sachlich, freundlich – ein Abstimmungsbogen für den Auftraggeber
+   IDEA: ein Einsatz-Formblatt mit nummerierten Feldern zum Ankreuzen
+   PICTURE: der Bogen selbst, oben ein Fortschrittsband „x von 10 entschieden“
+   COLOUR and TYPE: Weiß, Tinte, Rettungsrot #c8102e als Akzent, Himmelblau #1f5fa8 für Auswahl; Libre Franklin
+   LAYOUT: eine ruhige Spalte bis 760px, Punkt für Punkt */
+:root{color-scheme:light dark;--bg:light-dark(#f4f6f9,#12161c);--blatt:light-dark(#fff,#1b2129);--ink:light-dark(#18202a,#e8edf3);--leise:light-dark(#5a6573,#9aa6b4);--linie:light-dark(#d9e0e8,#2c3540);--rot:#c8102e;--blau:light-dark(#1f5fa8,#6ea8ec);--wahl:light-dark(#e8f0fb,#1d2c40)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.12;text-wrap:balance;margin:0}
+.wrap{max-width:760px;margin:0 auto;padding:0 max(4vw,14px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.kopf{background:var(--rot);color:#fff;padding:clamp(22px,4vw,44px) 0 clamp(20px,3vw,30px)}
+.kopf h1{font-size:clamp(28px,5vw,44px);font-weight:800}
+.kopf p{margin:.6em 0 0;max-width:60ch;opacity:.95}
+.band{position:sticky;top:0;z-index:5;background:var(--blatt);border-bottom:1px solid var(--linie)}
+.band .wrap{display:flex;align-items:center;gap:14px;padding-block:10px;flex-wrap:wrap}
+.leiste{flex:1 1 200px;height:10px;border-radius:5px;background:var(--linie);overflow:hidden}
+.leiste i{display:block;height:100%;width:0;background:var(--blau);transition:width .3s}
+.zahl{font-weight:800;white-space:nowrap}
+.stand{font-size:13px;color:var(--leise);white-space:nowrap}
+</style>
+<header class="kopf"><div class="wrap">
+  <h1>SOS Hund – offene Fragen zur App</h1>
+  <p>Zu jedem Punkt gibt es Lösungsvorschläge. Bitte tippen Sie den Vorschlag an, der für Sie passt, und ergänzen Sie bei Bedarf eine Anmerkung. Am Ende schicken Sie die Antworten mit einem Tipp per WhatsApp zurück.</p>
+</div></header>
+<div class="band"><div class="wrap">
+  <span class="zahl" id="zahl">0 von 10 entschieden</span>
+  <div class="leiste" aria-hidden="true"><i id="balken"></i></div>
+  <span class="stand" id="stand" role="status"></span>
+</div></div>
+
+<style>
+main{padding:22px 0 40px}
+.wer{background:var(--blatt);border:1px solid var(--linie);border-radius:14px;padding:16px;margin-bottom:18px}
+.wer label{display:block;font-weight:600;margin-bottom:6px}
+input[type=text],textarea{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--linie);border-radius:10px;padding:10px 12px}
+textarea{min-height:70px;resize:vertical}
+input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid var(--blau);outline-offset:2px}
+.punkt{background:var(--blatt);border:1px solid var(--linie);border-radius:14px;padding:18px;margin-bottom:16px}
+.punkt.fertig{border-color:var(--blau)}
+.nr{display:inline-block;font-weight:800;color:var(--rot);margin-right:6px}
+.punkt h2{font-size:21px;font-weight:800}
+.punkt .lage{color:var(--leise);margin:.5em 0 .9em}
+.optionen{display:grid;gap:8px}
+.opt{display:flex;gap:12px;align-items:flex-start;text-align:left;width:100%;min-height:44px;padding:12px 14px;border-radius:12px;border:1px solid var(--linie);background:transparent;color:var(--ink);font:inherit;cursor:pointer}
+.opt:hover{border-color:var(--blau)}
+.opt .kreis{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--leise);margin-top:1px;display:grid;place-items:center}
+.opt[aria-checked=true]{background:var(--wahl);border-color:var(--blau)}
+.opt[aria-checked=true] .kreis{border-color:var(--blau)}
+.opt[aria-checked=true] .kreis::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--blau)}
+.opt b{display:block}.opt span.t{display:block;font-size:14px;color:var(--leise)}
+.empf{display:inline-block;font-size:12px;font-weight:600;color:var(--blau);margin-left:4px}
+.anm{margin-top:10px}.anm label{font-size:14px;color:var(--leise)}
+.ende{background:var(--blatt);border:1px solid var(--linie);border-radius:14px;padding:18px}
+.knoepfe{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.knopf{min-height:44px;padding:0 18px;border-radius:10px;border:0;background:var(--blau);color:#fff;font:600 16px "Libre Franklin",sans-serif;cursor:pointer}
+.knopf.leise{background:transparent;color:var(--blau);border:1px solid var(--blau)}
+.knopf.wa{background:#1a8d4a;display:inline-flex;align-items:center;gap:8px;text-decoration:none}
+.knopf.wa svg{width:20px;height:20px;fill:currentColor}
+.hinweis{font-size:14px;color:var(--leise);margin:.6em 0 0}
+pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--linie);border-radius:10px;padding:12px;font-size:14px;max-height:320px;overflow:auto}
+</style>
+<main class="wrap">
+  <div class="wer">
+    <label for="name">Ihr Name</label>
+    <input type="text" id="name" autocomplete="name" placeholder="z. B. Maria Beispiel" maxlength="80">
+  </div>
+  <div id="liste"></div>
+  <section class="ende">
+    <h2>Fertig?</h2>
+    <p class="hinweis" id="endetext">Tippen Sie auf „Per WhatsApp senden“. WhatsApp öffnet sich mit Ihren Antworten als fertigem Text – wählen Sie den Chat mit dem Projektteam und tippen Sie auf Senden. Ihre Auswahl bleibt auf diesem Gerät gemerkt, falls Sie später weitermachen möchten.</p>
+    <div class="knoepfe">
+      <a class="knopf wa" id="whatsapp" href="https://wa.me/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7a2.8 2.8 0 0 0 1.8-1.3 2.3 2.3 0 0 0 .2-1.3c-.1-.1-.3-.2-.5-.3Z"/></svg> Per WhatsApp senden</a>
+      <button type="button" class="knopf leise" id="kopieren">Als Text kopieren</button>
+      <button type="button" class="knopf leise" id="zeigen">Text anzeigen</button>
+    </div>
+    <pre id="text" hidden></pre>
+  </section>
+</main>
+
+<script>
+{
+const FRAGEN = [
+  { id: 'offline', titel: 'Kein Netz am Einsatzort', lage: 'Status, Notizen und Fotos brauchen eine Verbindung. Im Wald oder in Kellern geht dann nichts, und es gibt keine Warteschlange, die später sendet.',
+    opt: [['a', 'Offline speichern und automatisch nachsenden', 'Eingaben bleiben auf dem Handy und gehen raus, sobald wieder Netz da ist.', true],
+          ['b', 'Nur ein deutlicher Hinweis', '„Kein Netz – bitte später erneut senden“, ohne automatisches Nachsenden.'],
+          ['c', 'Nicht nötig', 'So lassen wie bisher.']] },
+  { id: 'push', titel: 'Push-Nachrichten sind nicht verlässlich', lage: 'Auf dem iPhone kommen Push-Nachrichten nur, wenn die App installiert ist. Stumme Handys oder abgelaufene Abos fallen still aus. Bei akuten Fällen gibt es keinen Rückfallweg.',
+    opt: [['a', 'SMS als Rückfall bei akuten Fällen', 'Hat nach 5 Min. niemand reagiert, geht zusätzlich eine SMS an die verfügbaren Helfer.', true],
+          ['b', 'Automatischer Anruf bei akuten Fällen', 'Sprachansage an die Leitung bzw. an Helfer, wenn niemand reagiert.'],
+          ['c', 'Nur Anzeige für die Leitung', 'Die Leitung sieht, wer Push eingerichtet hat und wann er zuletzt erreichbar war.'],
+          ['d', 'Nicht nötig', 'So lassen wie bisher.']] },
+  { id: 'chat', titel: 'Kein Austausch im Fall', lage: 'Team, Regionalleitung, Behörde und Tierheim stimmen sich nur über Notizen im Verlauf oder per Telefon ab. Rückfragen an den Melder laufen außerhalb der App.',
+    opt: [['a', 'Chat je Fall für Team und Leitung', 'Interner Austausch mit Push, sichtbar nur für Team und Regionalleitung.', true],
+          ['b', 'Chat je Fall, auch für Behörde und Tierheim', 'Zusätzlich ein zweiter Bereich, in dem Behörde bzw. Tierheim mitlesen und schreiben.'],
+          ['c', 'Notizen im Verlauf genügen', 'So lassen wie bisher.']] },
+  { id: 'mehrtaegig', titel: 'Mehrtägige Einsätze', lage: 'Eine Lebendfalle kann tagelang stehen. Der Fall bleibt dann „vor Ort“, ohne Schichten, Übergabe oder Erinnerung, die Falle zu kontrollieren.',
+    opt: [['a', 'Eigener Stand „Falle gestellt“', 'Mit Kontrollintervall, Erinnerung per Push und Übergabe an das nächste Team.', true],
+          ['b', 'Nur Erinnerung zur Kontrolle', 'Push an das Team im eingestellten Abstand, ohne eigenen Stand.'],
+          ['c', 'Nicht nötig', 'So lassen wie bisher.']] },
+  { id: 'nachsorge', titel: 'Nachsorge nach der Sicherung', lage: 'Das Übernahmeprotokoll hat eine Frist für die Endlösung, aber niemand wird erinnert. Ob der Hund weitervermittelt oder zurückgegeben wurde, hält die App nicht fest.',
+    opt: [['a', 'Nachsorge mit Fristerinnerung und Verbleib', 'Die Regionalleitung wird vor Fristablauf erinnert und trägt den Verbleib des Hundes ein.', true],
+          ['b', 'Nur Fristerinnerung', 'Erinnerung an die Zuständige für die Unterbringung, ohne Verbleib.'],
+          ['c', 'Nicht nötig', 'So lassen wie bisher.']] },
+  { id: 'qualifikation', titel: 'Qualifikation für P1', lage: 'Jeder Helfer kann einen Fall übernehmen und wird damit P1 (am Hund und Einsatzleitung) – auch ohne Sachkunde und selbst bei roter Ampel.',
+    opt: [['a', 'Freigabe für P1, Pflicht bei roter Ampel', 'Die Leitung gibt Helfer für P1 frei; bei roter Ampel dürfen nur freigegebene Helfer übernehmen.', true],
+          ['b', 'Freigabe für P1 immer Pflicht', 'Ohne Freigabe nur Mithelfen (P2–P5).'],
+          ['c', 'Nur ein Hinweis', 'Bei roter Ampel erscheint ein Hinweis, gesperrt wird nichts.'],
+          ['d', 'Keine Prüfung', 'So lassen wie bisher.']] },
+  { id: 'begriffe', titel: 'Uneinheitliche Begriffe', lage: 'In der App wechseln „Meldung“, „Anfrage“, „Auftrag“, „Fall“ und „Einsatz“ für dieselbe Sache.',
+    opt: [['a', 'Meldung → Auftrag → Einsatz', '„Meldung“ bis zur Prüfung, „Auftrag“ nach der Freigabe, „Einsatz“ für die Arbeit vor Ort.', true],
+          ['b', 'Überall „Fall“', 'Ein Begriff für alles, der Stand zeigt die Phase.'],
+          ['c', 'So lassen', 'Keine Änderung.']] },
+  { id: 'wiederaufnahme', titel: 'Kein Wiederaufnehmen', lage: 'Ein beendeter Fall lässt sich nicht wieder öffnen, etwa wenn der Hund nach einem Fehlversuch wieder auftaucht.',
+    opt: [['a', 'Leitung öffnet innerhalb von 7 Tagen wieder', 'Mit Vermerk im Verlauf; danach wird ein neuer Fall mit Verweis angelegt.', true],
+          ['b', 'Leitung öffnet jederzeit wieder', 'Ohne Frist, mit Vermerk im Verlauf.'],
+          ['c', 'Neuer Fall mit Verweis', 'Kein Wiederöffnen; der neue Fall verlinkt den alten.']] },
+  { id: 'hunde', titel: 'Mehrere Hunde in einem Fall', lage: 'Ein Fall kann mehrere Hunde haben, aber nur ein Transportziel und ein Übernahmeprotokoll.',
+    opt: [['a', 'Ziel und Protokoll je Hund', 'Jeder Hund bekommt sein eigenes Transportziel und Protokoll im selben Fall.', true],
+          ['b', 'Fall teilen', 'Für jeden weiteren Hund wird ein verknüpfter Folgefall angelegt.'],
+          ['c', 'So lassen', 'Ein Ziel und ein Protokoll für alle Hunde.']] },
+  { id: 'einarbeitung', titel: 'Einarbeitung neuer Zugänge', lage: 'Neue Helfer, Behörden und Tierheime bekommen nach der Freigabe keine Einführung. Ob Push ankommt, merkt man erst im Ernstfall.',
+    opt: [['a', 'Einführung mit Push-Test', 'Nach der ersten Anmeldung kurze Einführung mit Push-Test; die Leitung sieht, wer Push noch nicht eingerichtet hat.', true],
+          ['b', 'Nur Push-Test als Pflicht', 'Ohne erfolgreichen Push-Test gilt man als nicht einsatzbereit.'],
+          ['c', 'Anleitung genügt', 'Hinweis auf das Handbuch (PDF), keine Einführung in der App.']] },
+];
+
+const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let antworten = {}; // id -> { wahl, notiz }
+let name = '';
+const $ = (id) => document.getElementById(id);
+
+function zeichnen() {
+  $('liste').innerHTML = FRAGEN.map((f, i) => {
+    const a = antworten[f.id] || {};
+    return `<section class="punkt${a.wahl ? ' fertig' : ''}" id="p-${f.id}">
+      <h2><span class="nr">${i + 1}</span>${esc(f.titel)}</h2>
+      <p class="lage">${esc(f.lage)}</p>
+      <div class="optionen" role="radiogroup" aria-label="${esc(f.titel)}">
+        ${f.opt.map(([k, t, txt, empf]) => `<button type="button" class="opt" role="radio" aria-checked="${a.wahl === k}" data-f="${f.id}" data-k="${k}">
+          <span class="kreis"></span><span><b>${esc(t)}${empf ? '<span class="empf">Vorschlag</span>' : ''}</b><span class="t">${esc(txt)}</span></span></button>`).join('')}
+      </div>
+      <div class="anm"><label for="n-${f.id}">Anmerkung (optional)</label>
+        <textarea id="n-${f.id}" data-f="${f.id}" maxlength="1000">${esc(a.notiz || '')}</textarea></div>
+    </section>`;
+  }).join('');
+  zaehlen();
+}
+
+function zaehlen() {
+  const n = FRAGEN.filter((f) => antworten[f.id]?.wahl).length;
+  $('zahl').textContent = `${n} von ${FRAGEN.length} entschieden`;
+  $('balken').style.width = (n / FRAGEN.length * 100) + '%';
+  $('text').textContent = alsText();
+  $('whatsapp').href = 'https://wa.me/?text=' + encodeURIComponent(alsText());
+}
+
+function alsText() {
+  const z = [`SOS Hund – Antworten zu den offenen Fragen${name ? ' von ' + name : ''}`, ''];
+  FRAGEN.forEach((f, i) => {
+    const a = antworten[f.id] || {};
+    const o = f.opt.find((x) => x[0] === a.wahl);
+    z.push(`${i + 1}. ${f.titel}: ${o ? o[1] : '– noch offen –'}`);
+    if (a.notiz) z.push(`   Anmerkung: ${a.notiz}`);
+  });
+  return z.join('\n');
+}
+
+// Speichern: nur auf diesem Gerät (zum Weitermachen); zurück geht es per WhatsApp
+function speichern() {
+  try { localStorage.setItem('sos-fragebogen', JSON.stringify({ name, antworten })); $('stand').textContent = 'auf diesem Gerät gemerkt'; } catch (e) { /* egal */ }
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.opt');
+  if (b) { const f = b.dataset.f; antworten[f] = { ...(antworten[f] || {}), wahl: b.dataset.k }; zeichnen(); speichern(); return; }
+});
+document.addEventListener('input', (e) => {
+  if (e.target.id === 'name') { name = e.target.value; zaehlen(); speichern(); return; }
+  const f = e.target.dataset && e.target.dataset.f;
+  if (f && e.target.tagName === 'TEXTAREA') { antworten[f] = { ...(antworten[f] || {}), notiz: e.target.value }; zaehlen(); speichern(); }
+});
+$('zeigen').addEventListener('click', () => { const p = $('text'); p.hidden = !p.hidden; $('zeigen').textContent = p.hidden ? 'Text anzeigen' : 'Text ausblenden'; });
+$('kopieren').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(alsText()); $('kopieren').textContent = 'Kopiert ✓'; }
+  catch (e) { $('text').hidden = false; $('kopieren').textContent = 'Bitte den Text unten markieren und kopieren'; }
+  setTimeout(() => { $('kopieren').textContent = 'Als Text kopieren'; }, 2500);
+});
+
+try { const l = JSON.parse(localStorage.getItem('sos-fragebogen') || 'null'); if (l) { antworten = l.antworten || {}; name = l.name || ''; } } catch (e) { /* leer */ }
+$('name').value = name;
+zeichnen();
+$('stand').textContent = 'auf diesem Gerät gemerkt';
+
+}
+</script>
+</body>
+</html>
