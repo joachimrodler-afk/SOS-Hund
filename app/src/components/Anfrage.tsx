@@ -65,8 +65,11 @@ export function AnfrageZeile({ a }: { a: AnfrageKurz }) {
       {a.uebernommenName && (
         <p className="mt-1.5 text-sm font-semibold text-himmel-700 dark:text-himmel-300">
           Übernommen von {a.uebernommenName}{a.helfer.length ? ` + ${a.helfer.length} Helfer` : ''}
+          {!!a.helferBenoetigt && <span className={(a.teamZahl ?? 0) < a.helferBenoetigt ? 'ml-1 text-amber-700 dark:text-amber-300' : 'ml-1 text-green-700 dark:text-green-300'}> · Team {a.teamZahl ?? 0}/{a.helferBenoetigt}</span>}
         </p>
       )}
+      {a.rueckgabe && <p className="mt-1.5 text-sm font-semibold text-amber-700 dark:text-amber-300">Zurückgegeben – Mithelfer können übernehmen</p>}
+      {a.status === 'offen' && !!a.helferBenoetigt && <p className="mt-1.5 text-xs text-slate-500">{a.helferBenoetigt} Helfer benötigt</p>}
     </Link>
   );
 }

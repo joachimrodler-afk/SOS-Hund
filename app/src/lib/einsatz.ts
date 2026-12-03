@@ -20,7 +20,7 @@ export interface Einsatz {
 }
 
 export const ROLLEN: { id: EinsatzRolle; titel: string; aufgabe: string; farbe: string; ring: string; material: string[] }[] = [
-  { id: 'P1', titel: 'P1 – am Hund', aufgabe: 'Geht in den Gefahrenbereich und arbeitet am Hund. Trägt die volle Schutzkleidung.', farbe: 'bg-red-600 text-white', ring: 'ring-red-600',
+  { id: 'P1', titel: 'P1 – am Hund und Einsatzleitung', aufgabe: 'Hat den Fall übernommen und leitet den Einsatz vor Ort. Geht in den Gefahrenbereich und arbeitet am Hund. Trägt die volle Schutzkleidung.', farbe: 'bg-red-600 text-white', ring: 'ring-red-600',
     material: ['Sicherheitsschuhe', 'Vollschutzhose', 'Vollschutzjacke', 'Helm inkl. Nackenschutz', 'Handschuhe', 'Moxon', 'Schild', 'Abwehrspray', 'Cat Grabber', 'Maulkorb', 'Kabelbinder', 'Funkgerät'] },
   { id: 'P2', titel: 'P2 – Zureicher', aufgabe: 'Reicht P1 das Material zu und sichert P1.', farbe: 'bg-yellow-400 text-slate-900', ring: 'ring-yellow-400',
     material: ['Sicherheitsschuhe', 'Moxon', 'Schild', 'Abwehrspray', 'Fangstange', 'Maulkorb', 'Kabelbinder', 'Funkgerät'] },

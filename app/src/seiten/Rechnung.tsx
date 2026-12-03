@@ -20,7 +20,11 @@ function Inhalt({ id }: { id: string }) {
   const ag: Partial<Auftraggeber> = a.details.auftraggeber ?? {};
   const ad: Partial<Adresse> = a.details.adresse ?? {};
   const k = ab.saetze;
-  const empfaenger = [ag.organisation, ag.name, ag.strasse, [ag.plz, ag.ort].filter(Boolean).join(' ')].filter(Boolean);
+  // Behördenaufträge: Rechnung immer an die Behörde (zu Händen des Ansprechpartners, mit Aktenzeichen)
+  const em = ab.empfaenger;
+  const empfaenger = em?.art === 'behoerde'
+    ? [em.name, em.zuHaenden ? `z. Hd. ${em.zuHaenden}` : '', em.aktenzeichen ? `Az. ${em.aktenzeichen}` : '', em.strasse, [em.plz, em.ort].filter(Boolean).join(' ')].filter(Boolean) as string[]
+    : [ag.organisation, ag.name, ag.strasse, [ag.plz, ag.ort].filter(Boolean).join(' ')].filter(Boolean) as string[];
   const mailText = `Guten Tag ${ag.name ?? ''},\n\nanbei unsere Rechnung ${ab.nummer} für den Einsatz ${a.nummer} (${a.details.beschreibung ?? ''}).\nBetrag: ${euro(ab.brutto)}\n\n${ab.fuss}\n\nViele Grüße\n${ab.netzwerk}`;
 
   return (

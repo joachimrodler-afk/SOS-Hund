@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
-import { Fehler, Laden, Schalter, useLaden } from '../components/ui';
+import { Fehler, Knopf, Laden, Schalter, useLaden } from '../components/ui';
 import { AnfrageZeile } from '../components/Anfrage';
 import { config } from '../config';
 import { ApiFehler, api, erinnere, merke } from '../lib/api';
@@ -75,6 +75,7 @@ function Angemeldet({ d, neu }: { d: StartDaten; neu: () => void }) {
             text={verfuegbar ? 'Du bekommst Push-Nachrichten zu neuen Anfragen.' : 'Keine Push-Nachrichten zu neuen Anfragen (z. B. Urlaub).'} />
         </div>
       )}
+      {istLeitung(s) && <LeitungAnwesend bis={d.abwesendBis ?? ''} neu={neu} />}
 
       {!istAufnahme(s.rolle) && <div role="tablist" aria-label="Anfragen nach Stand" className="grid grid-cols-3 gap-2">
         <Kachel aktiv={reiter === 'offen'} onClick={() => waehle('offen')} zahl={d.nochOffen ?? d.offen ?? 0} text="Offen" rot />
@@ -117,6 +118,38 @@ function Angemeldet({ d, neu }: { d: StartDaten; neu: () => void }) {
           {meine.map((a) => <AnfrageZeile key={a.id} a={a} />)}
         </section>
       )}
+    </div>
+  );
+}
+
+const datumDe = (iso: string) => (iso ? new Date(iso + 'T12:00:00').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '');
+
+/** Leitung: anwesend oder abwesend bis … – getrennt von „Ich bin einsatzbereit“ (Helfer-Nachrichten) */
+function LeitungAnwesend({ bis, neu }: { bis: string; neu: () => void }) {
+  const [abwesend, setAbwesend] = useState(bis);
+  const [waehlt, setWaehlt] = useState(false);
+  const [datum, setDatum] = useState(() => { const t = new Date(Date.now() + 7 * 864e5); return t.toISOString().slice(0, 10); });
+  const [fehler, setFehler] = useState('');
+  const heute = new Date().toISOString().slice(0, 10);
+  async function speichern(wert: string) {
+    setFehler('');
+    try { await api('profil_speichern', { abwesendBis: wert }); setAbwesend(wert); setWaehlt(false); neu(); } catch (e) { setFehler((e as Error).message); }
+  }
+  return (
+    <div className="karte overflow-hidden">
+      <Schalter an={!abwesend} onChange={(an) => (an ? void speichern('') : setWaehlt(true))}
+        label={abwesend ? `Leitung: abwesend bis ${datumDe(abwesend)}` : 'Leitung: anwesend'}
+        text={abwesend ? 'Keine Leitungsnachrichten – sie gehen an die Stellvertretung.' : 'Du bekommst die Leitungsnachrichten deiner Regionen.'} />
+      {waehlt && (
+        <div className="flex flex-wrap items-end gap-2 border-t border-himmel-100 p-3 dark:border-slate-700">
+          <label className="flex-1 text-sm font-semibold">Abwesend bis einschließlich
+            <input type="date" className="eingabe mt-1" min={heute} value={datum} onChange={(e) => setDatum(e.target.value)} />
+          </label>
+          <Knopf disabled={!datum} onClick={() => void speichern(datum)}>Speichern</Knopf>
+          <Knopf art="leise" onClick={() => setWaehlt(false)}>Abbrechen</Knopf>
+        </div>
+      )}
+      {fehler && <p className="px-4 pb-3 text-sm text-red-700">{fehler}</p>}
     </div>
   );
 }

@@ -183,7 +183,7 @@ const SCHRITT = 20;
 function useStueckweise<T>(liste: T[], start = SCHRITT) {
   const [n, setN] = useState(start);
   const knoepfe = liste.length > start ? (
-    <div className="flex gap-2">
+    <div className="flex gap-2" data-ohne-aufgabe>
       {n < liste.length && <Knopf art="leise" className="flex-1" onClick={() => setN(n + SCHRITT)}>Nächste {Math.min(SCHRITT, liste.length - n)} ({liste.length - n} weitere)</Knopf>}
       {n > start && <Knopf art="leise" className="flex-1" onClick={() => setN(start)}>Zuklappen</Knopf>}
     </div>

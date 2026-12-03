@@ -9,7 +9,8 @@ import { regionenNeuLaden } from '../../lib/regionen';
 import { useSitzung } from '../../lib/sitzung';
 
 function Formular({ r, alle, fertig }: { r: Partial<Region>; alle: Region[]; fertig: () => void }) {
-  const [d, setD] = useState({ id: r.id, name: r.name ?? '', plz: r.plz ?? '', nachbarn: r.nachbarn ?? [], aktiv: r.aktiv !== false });
+  const [d, setD] = useState({ id: r.id, name: r.name ?? '', plz: r.plz ?? '', nachbarn: r.nachbarn ?? [], aktiv: r.aktiv !== false, hauptleitung: r.hauptleitung ?? '' });
+  const leiter = (r.leiterIds ?? []).map((id, i) => ({ id, name: r.leiter?.[i] ?? id }));
   const [fehler, setFehler] = useState('');
   const [laedt, setLaedt] = useState(false);
   async function los(e: React.FormEvent) {
@@ -32,6 +33,14 @@ function Formular({ r, alle, fertig }: { r: Partial<Region>; alle: Region[]; fer
           })}
         </div>
       </Feld>
+      {r.id && (
+        <Feld label="Hauptleitung" hilfe="Bekommt neue Meldungen zuerst. Reagiert sie nicht (akut 5, sonst 15 Min.) oder ist sie abwesend, gehen sie an die übrigen Regionalleiter (Stellvertretung), danach an die Admins.">
+          <select className="eingabe" value={d.hauptleitung} onChange={(e) => setD({ ...d, hauptleitung: e.target.value })}>
+            <option value="">– keine (alle Regionalleiter gleichzeitig) –</option>
+            {leiter.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+          </select>
+        </Feld>
+      )}
       <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" className="h-5 w-5" checked={d.aktiv} onChange={(e) => setD({ ...d, aktiv: e.target.checked })} /> aktiv</label>
       {fehler && <Hinweis art="fehler">{fehler}</Hinweis>}
       <div className="flex gap-2">
@@ -66,7 +75,7 @@ function Inhalt() {
                 <div className="flex-1">
                   <p className="font-semibold">{r.name}{!r.aktiv && ' (inaktiv)'}{s.regionen.includes(r.id) && <span className="ml-2 rounded-full bg-himmel-100 px-2 py-0.5 text-xs text-himmel-900">meine</span>}</p>
                   <p className="font-mono text-xs text-slate-500">{r.plz || 'keine PLZ'}</p>
-                  {r.leiter?.length ? <p className="text-xs">Leitung: {r.leiter.join(', ')}</p> : null}
+                  {r.leiter?.length ? <p className="text-xs">Leitung: {(r.leiterIds ?? []).map((id, i) => `${r.leiter![i]}${id === r.hauptleitung ? ' (Hauptleitung)' : r.hauptleitung ? ' (Stellvertretung)' : ''}${r.leiterAbwesend?.[i] ? ' – abwesend' : ''}`).join(', ')}</p> : null}
                   <p className="text-xs text-slate-500">{r.mitglieder} Helfer{r.nachbarn?.length ? ` · Nachbarn: ${r.nachbarn.map(name).join(', ')}` : ''}</p>
                 </div>
                 {admin && <button onClick={() => setBearbeitet(r.id)} aria-label={`${r.name} bearbeiten`} className="p-2 text-himmel-700"><Icon name="stift" className="h-5 w-5" /></button>}

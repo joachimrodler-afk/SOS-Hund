@@ -58,6 +58,10 @@ export interface Region {
   leiterIds?: string[];
   /** Wohnort-PLZ der Regionalleiter, gleiche Reihenfolge (leer = nicht angegeben) */
   leiterPlz?: string[];
+  /** abwesend bis (Datum) je Regionalleiter, gleiche Reihenfolge (leer = anwesend) */
+  leiterAbwesend?: string[];
+  /** Hauptleitung der Region (Mitglieds-ID) – bekommt neue Meldungen zuerst */
+  hauptleitung?: string;
   /** IDs der Helfer (Mitglieder + Regionalleiter) bzw. der einsatzbereiten – für die Helfer-Karte */
   helferIds?: string[];
   bereitIds?: string[];
@@ -150,6 +154,16 @@ export interface AnfrageKurz {
   meine: boolean;
   anonymisiert: boolean;
   fotos: number;
+  /** seit wann der Fall offen ist (Freigabe, Annahme, Rückgabe) – das Meldedatum bleibt in „erstellt“ */
+  offenSeit?: string;
+  /** benötigte Helfer (1–5, legt die Regionalleitung fest), 0 = nicht festgelegt */
+  helferBenoetigt?: number;
+  /** Teamgröße: P1 und Mithelfer */
+  teamZahl?: number;
+  /** Fall zurückgegeben – Mithelfer können übernehmen */
+  rueckgabe?: { von: string; am: string } | null;
+  /** Behörde bittet um Abbruch */
+  abbruchAnfrage?: { von: string; am: string; grund: string } | null;
 }
 
 export interface VerlaufEintrag {
@@ -161,9 +175,9 @@ export interface VerlaufEintrag {
 }
 
 export interface AnfrageDetail extends AnfrageKurz {
-  details: Partial<Omit<AnfrageEingabe, 'dringlichkeit'>> & { hund?: Partial<Hund>; adresse?: Partial<Adresse>; auftraggeber?: Partial<Auftraggeber>; einsatz?: Einsatz; transport?: Transport | null; kartenZiele?: KartenZiel[]; kosten?: Kosten; angebot?: Angebot; protokoll?: Protokoll; aufgaben?: Partial<Record<AufgabeKey, Zustaendig>> };
+  details: Partial<Omit<AnfrageEingabe, 'dringlichkeit'>> & { hund?: Partial<Hund>; adresse?: Partial<Adresse>; auftraggeber?: Partial<Auftraggeber>; einsatz?: Einsatz; transport?: Transport | null; kartenZiele?: KartenZiel[]; kosten?: Kosten; angebot?: Angebot; protokoll?: Protokoll; aufgaben?: Partial<Record<AufgabeKey, Zustaendig>>; abschluss?: { text: string; von: string; am: string; status: string }; beauftragung?: 'angebot' | 'sofort'; behoerde?: string; helferBenoetigt?: number };
   verlauf: VerlaufEintrag[];
-  rechte: { bearbeiten: boolean; leiten: boolean; uebernehmen: boolean; helfen: boolean; zurueckgeben: boolean; aendern: boolean; eigene: boolean; imTeam?: boolean; aufgaben?: boolean; aufnahmeAntworten?: boolean; bestaetigen?: boolean; abrechnen?: boolean; kostenAngabe?: boolean };
+  rechte: { bearbeiten: boolean; leiten: boolean; uebernehmen: boolean; helfen: boolean; zurueckgeben: boolean; aendern: boolean; eigene: boolean; imTeam?: boolean; aufgaben?: boolean; aufnahmeAntworten?: boolean; bestaetigen?: boolean; abrechnen?: boolean; kostenAngabe?: boolean; helferZahl?: boolean; zurueckziehen?: boolean; abbruchAnfragen?: boolean };
   team: { id: string; name: string; telefon: string; rolle: string; einsatzRolle?: EinsatzRolle | ''; material?: MaterialPosten[] }[];
 }
 
@@ -203,6 +217,15 @@ export interface Einstellungen {
   eskalationAktiv?: boolean;
   eskalationMin?: number;
   eskalationAkutMin?: number;
+  alarmMin?: number;
+  alarmAkutMin?: number;
+  leitungStufeMin?: number;
+  leitungStufeAkutMin?: number;
+  angebotErinnerungStd?: number;
+  angebotVerfallStd?: number;
+  helferNachfrageMin?: number;
+  helferNachfrageAkutMin?: number;
+  rueckgabeMin?: number;
   auftraggeberMail?: boolean;
   /** Notschalter: öffentliches Meldeformular an/aus */
   meldenAktiv?: boolean;
@@ -253,6 +276,8 @@ export interface StartDaten {
   tierheim?: Tierheim;
   /** beendete Einsätze, bei denen die eigene Zeit/km noch fehlen */
   angabenFehlen?: { id: string; nummer: string; beschreibung: string }[];
+  /** Leitung: abwesend bis (Datum) – keine Leitungsnachrichten */
+  abwesendBis?: string;
 }
 
 export interface PushEinstellungen {
@@ -416,6 +441,8 @@ export interface KostenPosten { id: string; name: string; stunden: number; km: n
 export interface Abrechnung {
   nummer: string; datum: string; geaendert: string; posten: KostenPosten[]; saetze: KostenSaetze;
   netto: number; mwst: number; brutto: number; notiz: string; erstelltVon: string; absender: string; fuss: string; netzwerk: string;
+  /** Rechnungsempfänger – bei Behördenaufträgen immer die Behörde */
+  empfaenger?: { art: 'behoerde' | 'auftraggeber'; name: string; zuHaenden?: string; aktenzeichen?: string; organisation?: string; strasse?: string; plz?: string; ort?: string };
 }
 export interface KostenAngabe { stunden: number; km: number; stauMin: number; start: string; zeit: string; name: string }
 export interface Kosten {

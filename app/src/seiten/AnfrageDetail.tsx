@@ -56,6 +56,8 @@ function Inhalt({ id, setTitel }: { id: string; setTitel: (t: string) => void })
   const [pruefAmpelNeu, setPruefAmpel] = useState<AmpelWerte | null>(null);
   const [kategorieNeu, setKategorie] = useState<Kategorie | null>(null);
   const [angebotAendern, setAngebotAendern] = useState(false);
+  const [mitAngebotWahl, setMitAngebotWahl] = useState(false);
+  const [helferZahlNeu, setHelferZahl] = useState<number | null>(null);
   const einst = useLaden(() => (istLeitung(s) ? api<Einstellungen>('einstellungen') : Promise.resolve(null)), [s.token]);
 
   async function aktion(name: string, aufruf: string, daten: Record<string, unknown> = {}, frage?: string) {
@@ -77,6 +79,8 @@ function Inhalt({ id, setTitel }: { id: string; setTitel: (t: string) => void })
           : `Freigegeben – ${ra.benachrichtigt ?? 0} Helfer benachrichtigt.`);
       }
       if (aufruf === 'angebot_muendlich') setMeldung(`Zusage eingetragen – ${r.benachrichtigt ?? 0} Helfer benachrichtigt.`);
+      if (aufruf === 'abbruch_anfragen') setMeldung('Abbruch angefragt – das Einsatz-Team und die Regionalleitung sind informiert und bestätigen den Abbruch.');
+      if (aufruf === 'anfrage_zurueckgeben' && r.rueckgabe) setMeldung('Fall zurückgegeben. Deine Mithelfer werden gefragt, ob jemand als P1 übernimmt.');
     } catch (e) {
       setFehler2((e as Error).message);
       void neu();
@@ -90,7 +94,11 @@ function Inhalt({ id, setTitel }: { id: string; setTitel: (t: string) => void })
   if (laedt && !a) return <Laden />;
   if (!a) return null;
   const pruefAmpel = pruefAmpelNeu ?? leereAmpel(a.details.einsatz);
-  const mitAngebot = (a.quelle === 'oeffentlich' || a.quelle === 'behoerde') && einst.daten?.kostenAktiv !== false;
+  const kostenAn = einst.daten?.kostenAktiv !== false;
+  // Angebot: öffentliche Meldungen immer, Behörden nur wenn gewünscht, Mitglieder-Anfragen auf Wunsch der Leitung
+  const mitAngebot = kostenAn && (a.quelle === 'oeffentlich' || (a.quelle === 'behoerde' && a.details.beauftragung !== 'sofort') || (a.quelle === 'mitglied' && mitAngebotWahl));
+  const helferZahl = helferZahlNeu ?? (a.helferBenoetigt || 2);
+  const teamUnvollstaendig = !!a.helferBenoetigt && (a.teamZahl ?? a.team.length) < a.helferBenoetigt;
   const kategorie = kategorieNeu ?? a.details.angebot?.kategorie ?? null;
   const zeigePruefen = a.rechte.leiten && (a.status === 'ungeprueft' || (a.status === 'angebot' && angebotAendern));
 
@@ -127,9 +135,32 @@ function Inhalt({ id, setTitel }: { id: string; setTitel: (t: string) => void })
         {a.ziel && <ZielZeile ziel={a.ziel} />}
         {a.uebernommenName && (
           <p className="rounded-xl bg-himmel-100 px-3 py-2 text-sm font-semibold text-himmel-900 dark:bg-himmel-900/40 dark:text-himmel-100">
-            Übernommen von {a.uebernommenName} · {zeit(a.uebernommenAm)}
+            Übernommen von {a.uebernommenName} (P1) · {zeit(a.uebernommenAm)}
             {a.helfer.length > 0 && <span className="block font-normal">Helfer: {a.helfer.map((x) => x.name).join(', ')}</span>}
           </p>
+        )}
+        {a.rueckgabe && (
+          <p className="rounded-xl bg-amber-100 px-3 py-2 text-sm font-semibold text-amber-950">
+            {a.rueckgabe.von} hat den Fall zurückgegeben · {zeit(a.rueckgabe.am)}
+            <span className="block font-normal">Ein Mithelfer kann als P1 übernehmen – sonst wird der Fall in Kürze wieder offen.</span>
+          </p>
+        )}
+        {(!!a.helferBenoetigt || a.rechte.helferZahl) && s.rolle !== 'behoerde' && !['ungeprueft', 'angebot'].includes(a.status) && (
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span className={klassen('rounded-full px-2 py-0.5 font-bold', !a.helferBenoetigt ? 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200' : teamUnvollstaendig ? 'bg-amber-100 text-amber-900' : 'bg-green-100 text-green-900')}>
+              <Icon name="personen" className="-mt-0.5 mr-1 inline h-4 w-4" />
+              {a.helferBenoetigt ? `${a.teamZahl ?? a.team.length} von ${a.helferBenoetigt} Helfern` : 'Helferzahl nicht festgelegt'}
+            </span>
+            {a.rechte.helferZahl && (
+              <label className="flex items-center gap-1 text-slate-500">benötigt:
+                <select className="rounded-lg bg-white px-2 py-1 font-semibold ring-1 ring-himmel-200 dark:bg-slate-800 dark:ring-slate-600" value={a.helferBenoetigt || ''} disabled={arbeitet === 'helferzahl'}
+                  onChange={(e) => void aktion('helferzahl', 'helfer_benoetigt', { anzahl: Number(e.target.value) })} aria-label="Benötigte Helfer">
+                  {!a.helferBenoetigt && <option value="">–</option>}
+                  {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}
+                </select>
+              </label>
+            )}
+          </div>
         )}
       </div>
 
@@ -143,21 +174,63 @@ function Inhalt({ id, setTitel }: { id: string; setTitel: (t: string) => void })
       {meldung && <Hinweis art="ok">{meldung}</Hinweis>}
       {fehler2 && <Hinweis art="fehler">{fehler2}</Hinweis>}
 
+      {a.abbruchAnfrage && !['abgeschlossen', 'abgebrochen', 'verworfen'].includes(a.status) && (
+        <div className="karte space-y-2 p-4 ring-2 ring-red-300">
+          <p className="font-semibold">Die Behörde bittet um Abbruch</p>
+          <p className="text-sm">{a.abbruchAnfrage.von} · {zeit(a.abbruchAnfrage.am)}{a.abbruchAnfrage.grund ? ` – ${a.abbruchAnfrage.grund}` : ''}</p>
+          {s.rolle === 'behoerde'
+            ? <p className="text-sm text-slate-500">Das Einsatz-Team bzw. die Regionalleitung bestätigt den Abbruch. Angefallener Aufwand (Zeit und km) wird abgerechnet.</p>
+            : a.rechte.bearbeiten && (ichVerantwortlich || a.rechte.leiten) && (
+              <Knopf art="gefahr" className="w-full" laedt={arbeitet === 'abgebrochen'}
+                onClick={() => { const n = prompt('Kurzer Bericht für die Behörde (z. B. Stand beim Abbruch):'); if (n !== null) void aktion('abgebrochen', 'anfrage_status', { status: 'abgebrochen', notiz: n || 'Abbruch auf Wunsch der Behörde' }); }}>
+                Abbruch bestätigen
+              </Knopf>
+            )}
+        </div>
+      )}
+
+      {d.abschluss && (
+        <div className="karte space-y-1 p-4">
+          <p className="flex items-center gap-2 font-semibold"><Icon name="liste" className="h-5 w-5 text-himmel-700" /> Abschlussbericht</p>
+          <p className="whitespace-pre-line text-sm">{d.abschluss.text}</p>
+          <p className="text-xs text-slate-500">{d.abschluss.von} · {zeit(d.abschluss.am)}</p>
+        </div>
+      )}
+
       {(a.rechte.aufgaben || (a.rechte.imTeam && s.rolle !== 'behoerde' && !istAufnahme(s.rolle))) && <AufgabenKarte a={a} setA={setDaten} />}
 
       {/* Aktionen */}
       <div className="space-y-2">
-        {s.rolle === 'behoerde' && a.rechte.eigene && <BehoerdeAngebot a={a} />}
+        {s.rolle === 'behoerde' && <BehoerdeAngebot a={a} />}
         {a.status === 'angebot' && a.rechte.leiten && !angebotAendern && <AufgabeSperre a={a} setA={setDaten} k="pruefen"><AngebotKarte a={a} arbeitet={arbeitet}
           muendlich={() => aktion('muendlich', 'angebot_muendlich', { notiz: prompt('Notiz zur Zusage (optional):') ?? '' }, 'Hat der Melder das Angebot am Telefon angenommen? Danach werden die Helfer benachrichtigt.')}
           aendern={() => setAngebotAendern(true)}
           verwerfen={() => aktion('verwerfen', 'anfrage_pruefen', { freigeben: false, notiz: prompt('Grund (optional):') ?? '' }, 'Meldung verwerfen? Das Angebot wird zurückgezogen.')} /></AufgabeSperre>}
         {zeigePruefen && (<AufgabeSperre a={a} setA={setDaten} k="pruefen">
           <div className="karte space-y-2 p-4 ring-2 ring-amber-300">
-            <p className="font-semibold">{a.status === 'angebot' ? 'Angebot ändern' : a.quelle === 'behoerde' ? 'Anfrage der Behörde prüfen' : 'Öffentliche Meldung prüfen'}</p>
+            <p className="font-semibold">{a.status === 'angebot' ? 'Angebot ändern' : a.quelle === 'behoerde' ? 'Anfrage der Behörde prüfen' : a.quelle === 'mitglied' ? 'Anfrage eines Mitglieds prüfen' : 'Öffentliche Meldung prüfen'}</p>
             <p className="text-sm text-slate-500">{mitAngebot
               ? 'Bitte beim Melder anrufen, die Angaben prüfen und den Einsatz einstufen. Daraus wird ein Angebot, das der Melder über seinen Link annimmt – erst dann bekommen die Helfer eine Push-Nachricht.'
               : 'Bitte kurz beim Melder anrufen und prüfen, ob die Angaben stimmen. Erst nach der Freigabe bekommen die Helfer eine Push-Nachricht.'}</p>
+            {a.quelle === 'behoerde' && a.details.beauftragung === 'sofort' && <Hinweis>Die Behörde beauftragt sofort (Kosten nach Aufwand) – es gibt kein Angebot.</Hinweis>}
+            {a.quelle === 'mitglied' && a.status === 'ungeprueft' && kostenAn && (
+              <label className="flex items-start gap-2 rounded-xl bg-himmel-50 p-3 text-sm dark:bg-slate-800">
+                <input type="checkbox" className="mt-0.5 h-5 w-5" checked={mitAngebotWahl} onChange={(e) => setMitAngebotWahl(e.target.checked)} />
+                <span><b>Angebot an den Auftraggeber schicken</b><span className="block text-slate-500">Der Auftraggeber ({ag.name || 'siehe unten'}) nimmt es über seinen Link an. Ohne Angebot ist der Fall nach der Freigabe sofort offen.</span></span>
+              </label>
+            )}
+            {a.status !== 'angebot' && (
+              <div className="space-y-1 rounded-xl bg-himmel-50 p-3 dark:bg-slate-800">
+                <p className="text-sm font-semibold">Benötigte Helfer</p>
+                <div className="grid grid-cols-5 gap-1" role="radiogroup" aria-label="Benötigte Helfer">
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <button key={n} type="button" role="radio" aria-checked={helferZahl === n} onClick={() => setHelferZahl(n)}
+                      className={klassen('min-h-11 rounded-xl text-lg font-bold ring-1', helferZahl === n ? 'bg-himmel-600 text-white ring-himmel-600' : 'bg-white ring-himmel-200 dark:bg-slate-900 dark:ring-slate-600')}>{n}</button>
+                  ))}
+                </div>
+                <p className="text-xs text-slate-500">Ist das Team vollständig, ist „Ich helfe mit“ gesperrt. Fehlen nach der Übernahme noch Helfer, fragt die App automatisch nach.</p>
+              </div>
+            )}
             {!a.region && <Hinweis art="warnung">Die PLZ gehört zu keiner Region. Bitte zuerst über „Bearbeiten“ eine Region zuordnen.</Hinweis>}
             <div className="space-y-1 rounded-xl bg-himmel-50 p-3 dark:bg-slate-800">
               <p className="text-sm font-semibold">Gefahrenbeurteilung (Ampel) – Pflicht vor der Freigabe</p>
@@ -186,7 +259,7 @@ function Inhalt({ id, setTitel }: { id: string; setTitel: (t: string) => void })
                 ? <Knopf art="leise" onClick={() => { setAngebotAendern(false); setKategorie(null); }}>Abbrechen</Knopf>
                 : <Knopf art="gefahr" laedt={arbeitet === 'verwerfen'} onClick={() => aktion('verwerfen', 'anfrage_pruefen', { freigeben: false, notiz: prompt('Grund (optional):') ?? '' })}>Verwerfen</Knopf>}
               <Knopf laedt={arbeitet === 'freigeben'} disabled={!a.region || !ampelVollstaendig(pruefAmpel) || (mitAngebot && !kategorie)}
-                onClick={() => aktion('freigeben', 'anfrage_pruefen', { freigeben: true, ampel: pruefAmpel, ...(mitAngebot ? { kategorie } : {}) })}>
+                onClick={() => aktion('freigeben', 'anfrage_pruefen', { freigeben: true, ampel: pruefAmpel, ...(mitAngebot ? { kategorie } : {}), ...(a.status !== 'angebot' ? { helferBenoetigt: helferZahl } : {}), ...(a.quelle === 'mitglied' ? { mitAngebot: mitAngebotWahl } : {}) })}>
                 <Icon name="haken" className="h-5 w-5" /> {mitAngebot ? (a.status === 'angebot' ? 'Angebot ändern' : 'Angebot erstellen') : 'Freigeben'}
               </Knopf>
             </div>
@@ -236,8 +309,8 @@ function Inhalt({ id, setTitel }: { id: string; setTitel: (t: string) => void })
           </div>
         )}
         {a.rechte.uebernehmen && (
-          <Knopf className="min-h-16 w-full text-lg" laedt={arbeitet === 'uebernehmen'} onClick={() => setRolleFuer('uebernehmen')}>
-            <Icon name="haken" /> Ich übernehme
+          <Knopf className="min-h-16 w-full text-lg" laedt={arbeitet === 'uebernehmen'} onClick={() => { setRolleFuer('uebernehmen'); setRolleGewaehlt('P1'); }}>
+            <Icon name="haken" /> {a.rueckgabe ? 'Ich übernehme als P1' : 'Ich übernehme (P1)'}
           </Knopf>
         )}
         {a.rechte.helfen && !ichHelfe && (
@@ -254,22 +327,30 @@ function Inhalt({ id, setTitel }: { id: string; setTitel: (t: string) => void })
             <div className="grid grid-cols-2 gap-2">
               {naechste.map((st) => (
                 <Knopf key={st} art={st === 'abgebrochen' ? 'gefahr' : st === 'abgeschlossen' ? 'primaer' : 'sekundaer'} laedt={arbeitet === st}
-                  onClick={() => aktion(st, 'anfrage_status', { status: st, notiz }, st === 'abgebrochen' ? 'Anfrage wirklich abbrechen?' : undefined)}>
+                  onClick={() => aktion(st, 'anfrage_status', { status: st, notiz }, st === 'abgebrochen' ? 'Anfrage wirklich abbrechen?'
+                    : st === 'vor_ort' && a.status === 'uebernommen' && teamUnvollstaendig ? `Das Team ist noch unvollständig (${a.teamZahl ?? a.team.length} von ${a.helferBenoetigt}). Trotzdem starten? Die Regionalleitung wird informiert.` : undefined)}>
                   {STATUS_NAME[st]}
                 </Knopf>
               ))}
             </div>
           </div>
         )}
-        {s.rolle === 'behoerde' && a.rechte.eigene && !['abgeschlossen', 'abgebrochen', 'verworfen'].includes(a.status) && (
+        {s.rolle === 'behoerde' && a.rechte.zurueckziehen && (
           <Knopf art="gefahr" className="w-full" laedt={arbeitet === 'abgebrochen'}
             onClick={() => aktion('abgebrochen', 'anfrage_status', { status: 'abgebrochen', notiz: prompt('Grund für das Zurückziehen:') ?? '' }, 'Anfrage zurückziehen?')}>
             Anfrage zurückziehen
           </Knopf>
         )}
+        {s.rolle === 'behoerde' && a.rechte.abbruchAnfragen && (
+          <Knopf art="gefahr" className="w-full" laedt={arbeitet === 'abbruch'}
+            onClick={() => { const g = prompt('Der Einsatz läuft bereits. Grund für den Abbruch (das Team bestätigt den Abbruch):'); if (g !== null) void aktion('abbruch', 'abbruch_anfragen', { grund: g }); }}>
+            Abbruch anfragen
+          </Knopf>
+        )}
         <div className="flex flex-wrap gap-2">
           {a.rechte.zurueckgeben && (
-            <Knopf art="leise" laedt={arbeitet === 'zurueck'} onClick={() => aktion('zurueck', 'anfrage_zurueckgeben', { notiz: prompt('Warum gibst du die Anfrage zurück?') ?? '' }, 'Anfrage wieder freigeben? Die Region wird erneut benachrichtigt.')}>
+            <Knopf art="leise" laedt={arbeitet === 'zurueck'} onClick={() => aktion('zurueck', 'anfrage_zurueckgeben', { notiz: prompt('Warum gibst du die Anfrage zurück?') ?? '' },
+              a.helfer.length ? 'Fall zurückgeben? Deine Mithelfer werden gefragt, ob jemand als P1 übernimmt – sonst ist der Fall nach kurzer Zeit wieder offen.' : 'Anfrage wieder freigeben? Die Region wird erneut benachrichtigt.')}>
               {ichVerantwortlich ? 'Fall zurückgeben' : 'Übernahme aufheben'}
             </Knopf>
           )}
@@ -281,7 +362,7 @@ function Inhalt({ id, setTitel }: { id: string; setTitel: (t: string) => void })
       {rolleFuer && !rolleGewaehlt && (
         <RolleWahl titel={rolleFuer === 'uebernehmen' ? 'Ich übernehme – als …' : 'Ich helfe mit – als …'}
           text={rolleFuer === 'uebernehmen' ? 'Du übernimmst die Verantwortung für diese Anfrage. Welche Rolle hast du im Einsatz?' : 'Welche Rolle übernimmst du im Einsatz?'}
-          belegt={belegteRollen(a)} vergeben={andereRollen(a, s.mitgliedId)} onAbbrechen={() => setRolleFuer(null)}
+          belegt={belegteRollen(a)} vergeben={andereRollen(a, s.mitgliedId)} onAbbrechen={() => setRolleFuer(null)} ohne={['P1']}
           onWahl={(r: EinsatzRolle) => setRolleGewaehlt(r)} />
       )}
       {rolleFuer && rolleGewaehlt && (
@@ -412,7 +493,9 @@ function BehoerdeAngebot({ a }: { a: Detail }) {
   const token = (a.details as { statusToken?: string }).statusToken ?? '';
   const an = a.details.angebot;
   const ab = a.details.kosten?.abrechnung;
-  if (a.status === 'ungeprueft') return <Hinweis>Die Regionalleitung prüft Ihre Anfrage und setzt sich mit Ihnen in Verbindung. Danach erhalten Sie ein unverbindliches Angebot.</Hinweis>;
+  if (a.status === 'ungeprueft') return <Hinweis>{a.details.beauftragung === 'sofort'
+    ? 'Die Regionalleitung prüft Ihre Anfrage und setzt sich mit Ihnen in Verbindung. Danach werden die Helfer sofort informiert – abgerechnet wird nach Aufwand.'
+    : 'Die Regionalleitung prüft Ihre Anfrage und setzt sich mit Ihnen in Verbindung. Danach erhalten Sie ein unverbindliches Angebot.'}</Hinweis>;
   if (a.status === 'angebot') return (
     <div className="karte space-y-3 p-4 ring-2 ring-orange-300">
       <p className="font-semibold">Angebot liegt vor</p>

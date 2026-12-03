@@ -21,7 +21,8 @@ Die Oberfläche ist komplett deutsch, für das Handy gebaut und ohne App-Store i
   welche Push-Nachrichten es bekommt, mit Test-Nachricht und iPhone-Hinweis (Push nur, wenn die App vom
   Home-Bildschirm geöffnet wird). Push-Texte enthalten nie Adressen oder Namen.
 - **E-Mail** über MailApp als Ergänzung bzw. Ersatz, solange Push nicht eingerichtet ist.
-- **Zeitgesteuert:** alle 5 Minuten Eskalation prüfen, täglich um 3 Uhr anonymisieren.
+- **Zeitgesteuert:** alle 5 Minuten Eskalation, zweite Stufe (Alarm), Erinnerungen an die Leitung, Angebote
+  (Hinweis/Verfall), Helfer-Nachfrage und abgelaufene Rückgaben prüfen; täglich um 3 Uhr anonymisieren.
 - **Veröffentlichung** über GitHub Pages mit einem Workflow (`deploy.yml`): Frontend-Tests,
   Backend-Ablauftest, Build der App und zusätzlich der Demo unter `/demo/`.
 - **Tests:** Vitest für das Frontend, Node-Ablauftest für das Backend. Dafür eine Nachbildung der
@@ -60,11 +61,11 @@ Die Oberfläche ist komplett deutsch, für das Handy gebaut und ohne App-Store i
 | Rolle | Rechte |
 |---|---|
 | **Öffentlich** (ohne Anmeldung) | Infoseite, Notruf 112/110 mit einem Tipp, Verhaltenstipps, Datenschutz und Impressum, Seite **Kosten eines Einsatzes**. **Hund melden** über ein Formular, Status zuerst „ungeprüft“; nach der Prüfung bekommt der Melder ein **Angebot**, erst nach dessen Annahme geht der Push an die Helfer raus. Sieht keine Anfragen und keine personenbezogenen Daten, nur über den persönlichen Link **Stand Ihrer Meldung** den eigenen Fall (siehe unten). |
-| **Mitglied (Helfer)** | Regionen wählen, Push einstellen, „Ich bin einsatzbereit“ an/aus, Profil (Telefon, Fahrzeug, **Meine Ausrüstung** mit Anzahl, Standortfreigabe bei Einsätzen, freiwillige Wohnort-PLZ für die Karte der Regionalleitung), Anfragen der eigenen Regionen sehen, übernehmen, mithelfen (mit Rolle P1–P5 und Equipment), Status pflegen, nach dem Einsatz Zeit und km eintragen. |
-| **Behörde (Veterinäramt)** | Eigener Zugang per Einladung, an Region gebunden. Anfragen stellen (Auftraggeber ist vorausgefüllt, dazu Aktenzeichen und Ansprechpartner vor Ort; Ablauf **wie bei Privatpersonen**: Prüfung, unverbindliches Angebot, Annahme über den Link, Rechnung in der Anfrage), **nur die eigenen Anfragen** verfolgen, zurückziehen, Export als CSV und Druck/PDF. Sieht das Einsatz-Team mit **Namen, Rollen und Telefonnummern** (auch im Verlauf, im Export und auf der Rechnung); verborgen bleiben nur interne Einsatzplanung und die Zeit-/km-Angaben der Helfer. Bekommt Push bei Übernahme und Statuswechsel, optional E-Mail. |
+| **Mitglied (Helfer)** | Regionen wählen, Push einstellen, „Ich bin einsatzbereit“ an/aus, Profil (Telefon, Fahrzeug, **Meine Ausrüstung** mit Anzahl, Standortfreigabe bei Einsätzen, freiwillige Wohnort-PLZ für die Karte der Regionalleitung), Anfragen der eigenen Regionen sehen, übernehmen (wer übernimmt, ist **P1**), mithelfen (mit Rolle P2–P5 und Equipment, solange das Team nicht vollständig ist), Status pflegen, nach dem Einsatz Zeit und km eintragen. Eigene Anfragen anlegen: Sie starten **ungeprüft**, die Regionalleitung prüft sie zuerst; der Ersteller sieht sie schon vorher. |
+| **Behörde (Veterinäramt)** | Eigener Zugang per Einladung, an Region gebunden. Anfragen stellen (Auftraggeber ist vorausgefüllt, dazu Aktenzeichen und Ansprechpartner vor Ort). Beim Anlegen wählt sie **„Angebot gewünscht“** (Prüfung, unverbindliches Angebot, Annahme über den Link) oder **„Sofort beauftragen (Kosten nach Aufwand)“** (nach der Prüfung sofort offen, ohne Angebot). **Alle Konten derselben Behörde** (gleicher Behördenname, Groß-/Kleinschreibung und Leerzeichen egal) sehen die Fälle der Behörde gemeinsam. Selbst **zurückziehen nur bis zur Übernahme**; danach **„Abbruch anfragen“** (Grund, Push an P1 und Leitung, die den Abbruch bestätigen; abgerechnet wird der angefallene Aufwand). Sieht Stand, Transportziel und den **Abschlussbericht** (Notiz beim Abschluss bzw. Abbruch) mit Fotos. **Rechnungsempfänger ist immer die Behörde** (mit „z. Hd.“ und Aktenzeichen). Export als CSV und Druck/PDF. Sieht das Einsatz-Team mit **Namen, Rollen und Telefonnummern** (auch im Verlauf, im Export und auf der Rechnung); verborgen bleiben nur interne Einsatzplanung und die Zeit-/km-Angaben der Helfer. Bekommt Push bei Übernahme und Statuswechsel, optional E-Mail. |
 | **Tierheim** | Eigener Zugang per Einladung, an Region gebunden. Pflegt Anschrift, Telefon und **freie Plätze** selbst, bekommt Push, wenn es als Transportziel eines Falls gewählt wird. Legt keine Anfragen an und sieht keine fremden Fälle. |
 | **Pflegestelle (Notfall-Pflegestelle)** | Eigener Zugang per Einladung (Name optional), an Region gebunden. Pflegt Anschrift, Telefon, **freie Plätze**, Plätze gesamt, höchste Aufenthaltsdauer, Eignung, Qualifikation und Hinweis selbst. Wird als Transportziel gewählt, wenn kein Tierheim frei ist, und bekommt dann Push. Sieht nur Hunde, die zu ihr kommen; kein Helfer, legt keine Anfragen an. |
-| **Regionalleiter** | Helfer mit Zusatzaufgaben für die eigenen Regionen: öffentliche Meldungen prüfen (mit **Ampel** und **Kategorie**, beides Pflicht), daraus ein Angebot erstellen, telefonische Zusage eintragen oder verwerfen, Anfragen bearbeiten und neu zuordnen, Übernahme aufheben, Mitglieder, Behörden, Tierheime und Pflegestellen einladen, freigeben, neuen PIN erzeugen, deaktivieren, doppelte Zugänge zusammenführen, Mitteilung (Push) an die eigenen Regionen, **Abrechnung** nach dem Einsatz, **Admin kontaktieren** (siehe unten). |
+| **Regionalleiter** | Helfer mit Zusatzaufgaben für die eigenen Regionen: öffentliche Meldungen, Behörden- und Mitglieder-Anfragen prüfen (mit **Ampel**, **benötigter Helferzahl 1–5** und – bei Angebot – **Kategorie**), daraus ein Angebot erstellen, telefonische Zusage eintragen oder verwerfen, Anfragen bearbeiten und neu zuordnen, Übernahme aufheben, Mitglieder, Behörden, Tierheime und Pflegestellen einladen, freigeben, neuen PIN erzeugen, deaktivieren, doppelte Zugänge zusammenführen, Mitteilung (Push) an die eigenen Regionen, **Abrechnung** nach dem Einsatz, **Admin kontaktieren** (siehe unten). Mehrere Regionalleiter je Region: eine **Hauptleitung** (legt der Admin unter Regionen fest) bekommt neue Meldungen zuerst, die übrigen sind **Stellvertretung**. Eigener Schalter auf der Startseite **„Leitung: anwesend / abwesend bis …“** (Datum) – getrennt von „Ich bin einsatzbereit“; ist die Hauptleitung abwesend, gehen Leitungsnachrichten direkt an die Stellvertretung. Regionalleiter dürfen einander Aufgaben sofort abnehmen (Push an den bisherigen Zuständigen). |
 | **Admin** | Alles: Regionen und PLZ, alle Zugänge und Rollen, Einladungen aller Rollen, Einstellungen, Mitteilungen an alle oder an Regionen, Export, Zugriffsprotokoll, **Deutschlandkarte** und **Nachrichten** (siehe unten). Ein Super-Admin kann von anderen Admins nicht geändert werden. |
 
 ## Anfrage (Formular für Melden, Behörde und Mitglieder)
@@ -123,18 +124,41 @@ dürfen, jeder Abruf ins Zugriffsprotokoll, bei der Anonymisierung in den Papier
   Region, werden die Admins informiert.
 - **Eskalation:** Übernimmt niemand rechtzeitig, gehen Push-Nachrichten an die Nachbarregionen und die
   Regionalleitung. Standard: nach 30 Minuten (normal/dringend), nach 10 Minuten (akut), in den
-  Einstellungen änderbar (mind. 5 Minuten). In der Anfrage das Etikett „an Nachbarregionen“, bei den
-  Helfern der Nachbarregion „Nachbarregion“, Eintrag im Verlauf.
+  Einstellungen änderbar (mind. 5 Minuten). Gezählt wird ab **„offen seit“** (Feld `offenSeit`: Freigabe,
+  Annahme des Angebots oder Rückgabe) – das **Meldedatum (`erstellt`) bleibt immer erhalten**. In der Anfrage
+  das Etikett „an Nachbarregionen“, bei den Helfern der Nachbarregion „Nachbarregion“, Eintrag im Verlauf.
+- **Zweite Stufe (Alarm):** Übernimmt auch danach niemand (Standard 30 / akut 10 Min. nach der Weitergabe,
+  `alarmMin`/`alarmAkutMin`), dringende Push „Niemand übernimmt – bitte Melder anrufen“ an Regionalleitung und
+  Admins (einmal); der Melder sieht auf seinem Link „Freigegeben – wir suchen noch Helfer“.
+- **Leitungsnachrichten abgestuft:** neue ungeprüfte Meldungen gehen an die Hauptleitung (abwesend oder keine
+  eingetragen → alle Regionalleiter der Region; keine → Admins). Hat nach 15 / akut 5 Min.
+  (`leitungStufeMin`/`leitungStufeAkutMin`) niemand „Prüfen & Angebot“ übernommen, Erinnerung an alle
+  Regionalleiter der Region (Stellvertretung), nach derselben Zeit zusätzlich an die Admins. Admins bekommen
+  Leitungsnachrichten sonst nur, wenn in der Region keine Leitung erreichbar ist.
 
 ## Ablauf eines Einsatzes
-- **Ich übernehme**: sofort markiert (wer, wann), alle anderen sehen „übernommen von …“. Doppelte
+- **Ich übernehme (P1)**: wer übernimmt, ist automatisch **P1 – am Hund und Einsatzleitung** (keine
+  Rollenwahl, direkt Equipment). Sofort markiert (wer, wann), alle anderen sehen „übernommen von … (P1)“. Doppelte
   Übernahme verhindern; wer zu spät ist, sieht „Schon übernommen von …“. Danach Hinweis, jetzt den
   Auftraggeber anzurufen. Andere Helfer der Region bekommen eine kurze Push-Nachricht (abschaltbar), der
   Auftraggeber optional eine E-Mail.
-- **Ich helfe mit** / **Ich helfe doch nicht mit**: weitere Helfer im Team.
+- **Ich helfe mit** / **Ich helfe doch nicht mit**: weitere Helfer im Team (Rollen P2–P5).
+- **Benötigte Helfer (1–5):** legt die Regionalleitung beim Prüfen fest (bzw. beim Anlegen, wenn sie selbst
+  anlegt) und kann sie im Fall jederzeit ändern (Auswahl „benötigt“ in der Kopfkarte, Aktion
+  `helfer_benoetigt`). Anzeige „2 von 3 Helfern“ (gelb unvollständig, grün vollständig), in der Liste
+  „Team 2/3“. Ist das Team vollständig, ist **„Ich helfe mit“ gesperrt** (Backend 409). Fehlen 15 / akut 5 Min.
+  nach der Übernahme noch Helfer (`helferNachfrageMin`/`…AkutMin`), geht **einmal automatisch** eine Push
+  „Noch X Helfer gesucht“ an die verfügbaren Helfer der Region, die nicht im Team sind. P1 darf mit
+  unvollständigem Team **„vor Ort“** setzen (Rückfrage „Trotzdem starten?“); die Regionalleitung bekommt sofort
+  eine Push, im Verlauf steht „Start mit unvollständigem Team (2 von 3)“.
 - **Status:** (öffentlich: ungeprüft → Angebot offen →) offen → übernommen → vor Ort → gesichert → abgeschlossen bzw. abgebrochen, jeder Schritt
   mit Uhrzeit und optionaler Notiz im Verlauf. Dazu „Notiz hinzufügen“.
-- **Fall zurückgeben**: Anfrage wieder offen, Region erneut benachrichtigt.
+- **Fall zurückgeben**: P1 wird ausgetragen (Rolle und Material auch), das Meldedatum bleibt. Sind Mithelfer
+  im Team, bekommen sie eine Push und können mit einem Tipp **„Ich übernehme als P1“** übernehmen (Banner
+  „… hat den Fall zurückgegeben“); übernimmt niemand in 10 Min. (`rueckgabeMin`), ist der Fall wieder offen
+  und die Region wird benachrichtigt. Ohne Mithelfer ist er sofort wieder offen.
+- **Abschlussbericht:** die Notiz beim Abschließen oder Abbrechen wird als Abschlussbericht gespeichert
+  (`details.abschluss`) und oben im Fall angezeigt – auch für die Behörde.
 - **Anfrage-Ansicht:** Status, Dringlichkeit, Fotos (Vorschau, antippen vergrößert, weiter blättern),
   Ort mit Karte und „Route starten“ (Google/Apple Maps), Hund, Auftraggeber und Team mit Telefonnummern
   zum Antippen, Verlauf, Drucken.
@@ -151,20 +175,30 @@ dürfen, jeder Abruf ins Zugriffsprotokoll, bei der Anonymisierung in den Papier
    einfach / mittel / schwer. Jede Kategorie hat einen Preisrahmen von–bis (Einstellungen
    `katEinfachVon` … `katSchwerBis`, Standard 150–300, 300–600, 600–1.200 €). Daraus entsteht das
    Angebot (Kategorie, Rahmen, Stunden-/km-Satz, Pauschale, USt., Hinweis „Abrechnung nach Aufwand“).
-   Status `angebot` („Angebot offen“); Helfer sehen den Fall noch nicht, keine Eskalation.
+   Status `angebot` („Angebot offen“); Helfer sehen den Fall noch nicht, keine Eskalation. Beim Prüfen legt
+   die Regionalleitung außerdem die **benötigte Helferzahl** (1–5, vorausgewählt 2) fest.
 3. Das Angebot erscheint auf der Seite **Stand Ihrer Meldung** mit den Knöpfen „Angebot annehmen“ und
    „Ablehnen“. Hat der Melder eine E-Mail angegeben, bekommt er eine E-Mail mit dem Link; sonst schickt
    die Regionalleitung den Link per SMS/WhatsApp (Kopieren/Teilen in der Angebotskarte).
 4. **Annehmen** → Status `offen`, Push an die Helfer, Push „Angebot angenommen“ an die Regionalleitung.
    **Ablehnen** → Fall abgebrochen, Push an die Regionalleitung. Sagt der Melder am Telefon zu, trägt die
    Regionalleitung **„Am Telefon angenommen“** ein (Verlauf mit Name und Uhrzeit). Keine Frist; solange
-   offen, kann die Regionalleitung das Angebot ändern oder die Meldung verwerfen.
+   offen, kann die Regionalleitung das Angebot ändern oder die Meldung verwerfen. Nach **2 Stunden** ohne
+   Annahme Hinweis an die Zuständige für „Prüfen & Angebot“ („bitte anrufen“), nach **24 Stunden verfällt** das
+   Angebot: Fall „abgebrochen – Angebot nicht angenommen“, Push an die Leitung (`angebotErinnerungStd`,
+   `angebotVerfallStd`).
 5. **Behörden** durchlaufen denselben Ablauf: Anfrage → `ungeprüft` (Push „Meldung prüfen“ an die
    Regionalleitung) → Prüfung mit Ampel und Kategorie → Angebot (E-Mail an die Behörde und Push mit dem
    Link) → Annahme oder Ablehnung über den Status-Link. In ihrer Anfrage sieht die Behörde den Hinweis
    zur Prüfung, die Karte „Angebot liegt vor“ mit Knopf zum Link und nach der Abrechnung die Rechnung.
-   Kostenkasten und Häkchen wie bei Privatpersonen („gelesen“, kein Auftrag).
-6. Anfragen von Mitgliedern gehen ohne Angebot sofort raus. Ist „Einsätze sind kostenpflichtig“ aus,
+   Kostenkasten und Häkchen wie bei Privatpersonen („gelesen“, kein Auftrag). Hat die Behörde **„Sofort
+   beauftragen“** gewählt, gibt es kein Angebot: nach der Prüfung ist der Fall sofort offen (Kosten nach Aufwand).
+6. Anfragen von **Mitgliedern** starten **ungeprüft** (Push „Meldung prüfen“ an die Leitung, noch keine an die
+   Helfer). Das Mitglied trägt als Auftraggeber die Person oder Stelle ein, die den Einsatz beauftragt. Die
+   Regionalleitung prüft (Karte „Anfrage eines Mitglieds prüfen“) und kann mit dem Häkchen **„Angebot an den
+   Auftraggeber schicken“** ein Angebot über dessen Status-Link erstellen; sonst ist der Fall nach der Freigabe
+   sofort offen. Die Freigabe macht ihn zum Auftrag. Legt die Regionalleitung der Region oder ein Admin selbst an,
+   ist er sofort offen und ein Auftrag (mit Auswahl „Benötigte Helfer“). Ist „Einsätze sind kostenpflichtig“ aus,
    gibt die Regionalleitung Meldungen direkt frei.
 
 ## Ampel und Einsatzplanung (nach dem Handout „Ampelsystem und Planung“)
@@ -173,8 +207,9 @@ dürfen, jeder Abruf ins Zugriffsprotokoll, bei der Anonymisierung in den Papier
   vollständige Ampel keine Freigabe (im Backend geprüft). Gesamtpunkt = schlechteste Farbe. Helfer sehen
   die Ampel schon vor dem Übernehmen. Ändern kann sie nur die Regionalleitung (im Backend geprüft). Link zum Dokument
   „Ampelsystem und Planung“ (Einstellung `ampelLink`).
-- **Rollen:** Beim Übernehmen und beim Mithelfen wählt jeder seine Rolle: P1 am Hund, P2 Zureicher,
-  P3 Bindeglied (Kontakt zum Halter), P4 Behörden, P5 Reserve. Die Rollen werden **der Reihe nach**
+- **Rollen:** P1 ist fest, wer den Fall übernommen hat: **P1 – am Hund und Einsatzleitung**. Beim Mithelfen
+  wählt jeder seine Rolle: P2 Zureicher, P3 Bindeglied (Kontakt zum Halter), P4 Behörden, P5 Reserve (P1 nicht
+  wählbar, im Backend geprüft; der Verantwortliche kann seine Rolle nicht ändern). Die Rollen werden **der Reihe nach**
   besetzt: P2 erst, wenn P1 vergeben ist, P3 erst nach P1 und P2 usw. (im Backend geprüft; nicht
   zulässige Rollen erscheinen blass, ein Tipp darauf zeigt „Zuerst muss … vergeben werden“). Rolle im
   Fall änderbar, ohne dass eine Lücke entsteht; farbige Marke beim Namen.
@@ -207,7 +242,9 @@ dürfen, jeder Abruf ins Zugriffsprotokoll, bei der Anonymisierung in den Papier
   und „Abbrechen“ (wer nicht übernehmen darf, sieht nur „Abbrechen“).
   Bereiche: Prüfen & Angebot = Prüf-Karte und Angebot-Karte („Am Telefon angenommen“ usw.); Unterbringung =
   Karte Transportziel; Abrechnung = Kosten/Abrechnen. Das Backend prüft dasselbe (409). Ist niemand
-  zuständig, wird automatisch zuständig, wer handelt. In der Karte Unterbringung bzw. beim Transportziel der Einsatz-Ansicht steht
+  zuständig, wird automatisch zuständig, wer handelt – vorher fragt die App beim ersten Tipp in den Bereich:
+  „Damit übernimmst du die Aufgabe „…“ – fortfahren?“ mit „Übernehmen“ und „Abbrechen“ (Blättern in Listen
+  ausgenommen). In der Karte Unterbringung bzw. beim Transportziel der Einsatz-Ansicht steht
   „Du kümmerst dich um die Unterbringung“ oder – bei jemand anderem – nur der Sperr-Hinweis (keine Doppelung).
   Lange Listen stückweise: Tierheime und Pflegestellen je 20, Verzeichnis zuerst 5, dann Knopf
   „Nächste 20 (… weitere)“ und „Zuklappen“.
@@ -221,8 +258,8 @@ dürfen, jeder Abruf ins Zugriffsprotokoll, bei der Anonymisierung in den Papier
 - Titel der Seite eines einzelnen Falls: „Auftrag“, sobald das Netzwerk den Fall bestätigt hat, sonst
   „Anfrage“ (die Liste bleibt „Anfragen“). Bestätigt = freigegebene öffentliche/Behörden-Meldung, oder bei
   Anfragen von Mitgliedern die Bestätigung durch die Regionalleitung (Karte „Anfrage eines Mitglieds
-  bestätigen“ mit Knopf „Als Auftrag bestätigen“, Aktion `anfrage_bestaetigen`, Verlaufseintrag „Als Auftrag
-  bestätigt“). Legt die Regionalleitung der Region oder ein Admin selbst an, ist es sofort ein Auftrag.
+  bestätigen“ nur noch für ältere Fälle, Aktion `anfrage_bestaetigen`); neue Mitglieder-Anfragen werden durch
+  die Prüfung zum Auftrag. Legt die Regionalleitung der Region oder ein Admin selbst an, ist es sofort ein Auftrag.
 - Unter der Kopfkarte eine Sprungleiste (Karte · Einsatz · Ort · Hund · Kontakt · Verlauf), die die Karte
   öffnet und hinscrollt. Die Team-Liste steht nur noch unter „Rollen und Material“ (außer für Behörden).
 
@@ -273,9 +310,12 @@ dürfen, jeder Abruf ins Zugriffsprotokoll, bei der Anonymisierung in den Papier
 - **Regionenauswahl** (Mein Konto, Registrierung, Einladungen, Zugänge): gewählte Regionen oben, die
   volle Liste mit Suche erst nach dem Aufklappen.
 - **Einstellungen:** Name des Netzwerks, Info-Seite (Markdown), Notfall-Kontakte, Datenschutzhinweis,
-  Eskalation an/aus und Minuten, Anonymisierung nach Monaten, E-Mail an Auftraggeber bei Übernahme,
+  Eskalation an/aus und Minuten, zweite Stufe (Alarm), Karte **„Leitung, Angebote und Team“** (Minuten für
+  Erinnerung der Stellvertretung, Stunden für Angebots-Hinweis und -Verfall, Minuten für Helfer-Nachfrage und
+  Rückgabe), Anonymisierung nach Monaten, E-Mail an Auftraggeber bei Übernahme,
   Link zum Ampelsystem, **Kosten & Rechnung** (siehe oben).
-- In der Regionen-Liste die Namen der Regionalleiter anzeigen.
+- In der Regionen-Liste die Namen der Regionalleiter anzeigen, mit „(Hauptleitung)“ / „(Stellvertretung)“ und
+  „– abwesend“. Beim Bearbeiten einer Region wählt der Admin die **Hauptleitung** (nur Regionalleiter dieser Region).
 
 ### Deutschlandkarte (nur Admin)
 - Unter Verwaltung → Deutschlandkarte alle **2-stelligen PLZ-Bereiche** Deutschlands als Flächen.
@@ -347,15 +387,19 @@ dürfen, jeder Abruf ins Zugriffsprotokoll, bei der Anonymisierung in den Papier
 - Zugriffsprotokoll: wer welche Anfrage geöffnet, geändert oder exportiert hat.
 - Nach einstellbarer Frist (Standard 12 Monate) werden abgeschlossene Anfragen anonymisiert: Namen,
   Adressen, Telefonnummern, Notizen und Fotos weg; Hund, PLZ, Ort und Datum bleiben für die Statistik.
+  Fälle, die jemand übernommen hat, werden erst anonymisiert, wenn die **Abrechnung erstellt** ist
+  (Kosten aktiv); Rechnungsnummer, Betrag und Datum bleiben erhalten.
 - Datenschutzhinweis und Impressum pflegbar und in der App verlinkt. Die Tabelle wird nicht geteilt.
 
 ## Google-Tabelle (Blätter, von `setup()` bzw. beim ersten Zugriff angelegt, fehlende Spalten ergänzen)
-`Mitglieder`, `Sitzungen`, `Einstellungen`, `Regionen` (id, name, plz, nachbarn, aktiv),
+`Mitglieder`, `Sitzungen`, `Einstellungen`, `Regionen` (id, name, plz, nachbarn, aktiv, hauptleitung),
 `Einladungen`, `Registrierungen`, `Anfragen` (id, nummer, region, status, dringlichkeit, quelle,
 erstellt, erstelltVon, uebernommenVon/-Name/-Am, helfer, eskaliertAn/-Am, geaendert, abgeschlossenAm,
-anonymisiert, json), `Verlauf`, `Protokoll`, `PushAbos`, `Nachrichten`, `Standorte` (schluessel,
+anonymisiert, json, offenSeit), `Verlauf`, `Protokoll`, `PushAbos`, `Nachrichten`, `Standorte` (schluessel,
 anfrageId, mitgliedId, name, lat, lon, genau, zeit). Ampel, Rollen, Equipment, Transportziel, Kosten
-und Status-Token stehen im `json` der Anfrage; Ausrüstung, Wohnort-PLZ und Tierheim-/Pflegestellen-Angaben im `profil` des Mitglieds.
+und Status-Token stehen im `json` der Anfrage, ebenso `helferBenoetigt`, `rueckgabe`, `abbruchAnfrage`, `abschluss`,
+`beauftragung`, `behoerde` und die Zeitstempel der Erinnerungen; Ausrüstung, Wohnort-PLZ, `abwesendBis` (Leitung) und
+Tierheim-/Pflegestellen-Angaben im `profil` des Mitglieds.
 
 ## Demo
 - Eigener Link zum Verschicken (`…/demo/`), gelbes Band „Demo-Modus – Beispieldaten, nur auf diesem

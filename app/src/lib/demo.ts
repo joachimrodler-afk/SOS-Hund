@@ -8,7 +8,7 @@
  * Demo-Zugänge (Name / PIN):
  *   Demo Admin       123456   Admin
  *   Rita Regional    222222   Regionalleiterin LK München
- *   Rolf Zweitleiter 223223   zweiter Regionalleiter LK München
+ *   Rolf Zweitleiter 223223   zweiter Regionalleiter (Stellvertretung; Rita ist Hauptleitung)
  *   Max Muster       111111   Mitglied LK München
  *   Mia Helfer       333333   Mitglied LK München + LK Freising
  *   Vera Veterinär   444444   Veterinäramt LK München
@@ -19,7 +19,7 @@ import code from '../../../apps-script/Code.gs?raw';
 import { backendLaden, gasDienste, neueTabelle, sha256 } from './gasMock.js';
 import { MELDUNGEN_KEY } from './statuslink';
 
-const KEY = 'sos.demo.v26';
+const KEY = 'sos.demo.v27';
 const KEY_DATEIEN = 'sos.demo.dateien';
 
 export const DEMO_ZUGAENGE = [
@@ -64,8 +64,8 @@ function speichern() {
 }
 
 function laden() {
-  // ältere Stände v18–v25 entfernen
-  try { for (let v = 18; v <= 25; v++) localStorage.removeItem('sos.demo.v' + v); } catch { /* ignorieren */ }
+  // ältere Stände v18–v26 entfernen
+  try { for (let v = 18; v <= 26; v++) localStorage.removeItem('sos.demo.v' + v); } catch { /* ignorieren */ }
   try { localStorage.removeItem('sos.demo.v1'); localStorage.removeItem('sos.demo.v2'); localStorage.removeItem('sos.demo.v3'); localStorage.removeItem('sos.demo.v4'); localStorage.removeItem('sos.demo.v5'); localStorage.removeItem('sos.demo.v6'); localStorage.removeItem('sos.demo.v7'); localStorage.removeItem('sos.demo.v8'); localStorage.removeItem('sos.demo.v9'); localStorage.removeItem('sos.demo.v10'); localStorage.removeItem('sos.demo.v11'); localStorage.removeItem('sos.demo.v12'); localStorage.removeItem('sos.demo.v13'); localStorage.removeItem('sos.demo.v14'); localStorage.removeItem('sos.demo.v15'); localStorage.removeItem('sos.demo.v16'); localStorage.removeItem('sos.demo.v17'); } catch { /* alte Demo-Daten */ }
   let gespeichert: Zustand | null = null;
   try {
@@ -135,6 +135,10 @@ function beispieldaten() {
     intern.mitgliedSchreiben_({ vorname, nachname, rolle, regionen: regionen.join(','), telefon: extra.telefon ?? '0170 0000000', email: extra.email ?? '', organisation: extra.organisation ?? '' }, pin);
   neu('Rita', 'Regional', 'regionalleiter', [muc], '222222', { telefon: '0170 2222222' });
   neu('Rolf', 'Zweitleiter', 'regionalleiter', [muc], '223223', { telefon: '0170 2232232' }); // zweite Regionalleitung derselben Region
+  // Rita ist Hauptleitung, Rolf Stellvertretung
+  intern.aktualisiereZeile_('Regionen', 'id', muc, (r: Record<string, unknown>) => {
+    r.hauptleitung = (intern.zeilen_('Mitglieder') as { id: string; vorname: string }[]).find((m) => m.vorname === 'Rita')!.id; return r;
+  });
   neu('Max', 'Muster', 'mitglied', [muc], '111111', { telefon: '0171 1111111' });
   neu('Maximilian', 'Muster', 'mitglied', [fs], '119119', { telefon: '+49 171 1111111' }); // doppelt registriert – zum Ausprobieren „Zusammenführen“
   neu('Mia', 'Helfer', 'mitglied', [muc, fs], '333333', { telefon: '0172 3333333' });
@@ -236,7 +240,7 @@ function beispieldaten() {
   // Gefahrenbeurteilung der Regionalleitung – Helfer sehen sie vor dem Übernehmen
   // Behördenanfragen wie Privatmeldungen: Regionalleitung prüft (Ampel + Kategorie), Behörde nimmt das Angebot über ihren Link an
   const behoerdeFreigeben = (id: string, kategorie: string, ampel: Record<string, { farbe: string; notiz?: string }>) => {
-    ok(aufruf('anfrage_pruefen', { id, freigeben: true, kategorie, ampel }, rita));
+    ok(aufruf('anfrage_pruefen', { id, freigeben: true, kategorie, ampel, helferBenoetigt: 2 }, rita));
     const token = ok<{ details: { statusToken: string } }>(aufruf('anfrage_detail', { id }, rita)).details.statusToken;
     ok(aufruf('angebot_antwort', { token, annehmen: true }));
   };
@@ -276,13 +280,13 @@ function beispieldaten() {
     hund: { rasse: 'Podenco', groesse: 'mittel', farbe: 'rot-weiß', alter: '2 Jahre', geschlecht: 'Hündin', merkmale: 'Sicherheitsgeschirr', name: 'Luna', anzahl: 1, chip: '642093400123456', impfstatus: 'geimpft', bezugsperson: 'nein' },
     adresse: basis('85716', 'Unterschleißheim', 'Feldweg am Lohhofer See'),
     auftraggeber: { name: 'Tierschutzverein Nord', organisation: 'Tierschutzverein', telefon: '089 3333333', email: '', erreichbar: '' },
-  }, max)).id; // von einem Mitglied angelegt – noch nicht von der Regionalleitung bestätigt (heißt „Anfrage“)
-  ok(aufruf('anfrage_uebernehmen', { id: a3, notiz: 'Falle ist im Auto', rolle: 'P1' }, max));
-  ok(aufruf('anfrage_helfen', { id: a3, rolle: 'P2' }, mia));
-  // Einsatzplanung wie im Handout: Ampel und Material je Helfer
-  ok(aufruf('einsatz_speichern', { id: a3,
+  }, max)).id; // von einem Mitglied angelegt – die Regionalleitung prüft und gibt frei (danach ein Auftrag)
+  ok(aufruf('anfrage_pruefen', { id: a3, freigeben: true, helferBenoetigt: 3,
     ampel: { hund: { farbe: 'gelb', notiz: 'sehr ängstlich, flüchtet, beißt nur in die Enge getrieben' }, mensch: { farbe: 'gruen', notiz: '' },
       umgebung: { farbe: 'rot', notiz: 'Staatsstraße 300 m entfernt' } } }, rita));
+  ok(aufruf('anfrage_uebernehmen', { id: a3, notiz: 'Falle ist im Auto' }, max));
+  ok(aufruf('anfrage_helfen', { id: a3, rolle: 'P2' }, mia));
+  // Einsatzplanung wie im Handout: Ampel und Material je Helfer
   ok(aufruf('einsatz_speichern', { id: a3,
     material: [{ name: 'Lebendfalle', anzahl: 1 }, { name: 'Moxon', anzahl: 2 }, { name: 'Handschuhe', anzahl: 2 }, { name: 'Helm', anzahl: 1 }, { name: 'Funkgeräte', anzahl: 1 }],
   }, max));
@@ -293,8 +297,7 @@ function beispieldaten() {
   ok(aufruf('standort_senden', { id: a3, lat: 48.2824, lon: 11.5738, genau: 8 }, max));
   ok(aufruf('standort_senden', { id: a3, lat: 48.2788, lon: 11.5813, genau: 15 }, mia));
   ok(aufruf('anfrage_status', { id: a3, status: 'vor_ort', notiz: 'Falle aufgestellt, Futterstelle eingerichtet' }, max));
-  // Laufender Fall: alle Aufgaben der Leitung sind besetzt (Unterbringung hat Max über das Transportziel)
-  ok(aufruf('aufgabe_setzen', { id: a3, aufgabe: 'pruefen', an: true }, rita));
+  // Laufender Fall: alle Aufgaben der Leitung sind besetzt (Prüfen hat Rita bei der Freigabe, Unterbringung Max über das Transportziel)
   ok(aufruf('aufgabe_setzen', { id: a3, aufgabe: 'abrechnung', an: true }, rita));
   vorMinuten(a3, 300);
   // 4) Abgeschlossen

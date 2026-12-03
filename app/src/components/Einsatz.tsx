@@ -34,8 +34,10 @@ export function fehlendeVorRolle(rolle: EinsatzRolle, vergeben: EinsatzRolle[]):
   return ROLLEN.slice(0, Math.max(0, k)).map((r) => r.id).filter((id) => !vergeben.includes(id));
 }
 
-export function RolleWahl({ titel, text, belegt, vergeben, onWahl, onAbbrechen }: {
+export function RolleWahl({ titel, text, belegt, vergeben, onWahl, onAbbrechen, ohne = [] }: {
   titel: string; text: string; belegt: Partial<Record<EinsatzRolle, string[]>>;
+  /** Rollen, die hier nicht wählbar sind (P1 = Einsatzleitung, das ist, wer übernommen hat) */
+  ohne?: EinsatzRolle[];
   /** Rollen der anderen im Team – bestimmt, welche Rolle als nächste frei ist */
   vergeben: EinsatzRolle[];
   onWahl: (r: EinsatzRolle) => void; onAbbrechen: () => void;
@@ -56,7 +58,7 @@ export function RolleWahl({ titel, text, belegt, vergeben, onWahl, onAbbrechen }
         <h2 className="text-lg font-bold">{titel}</h2>
         <p className="text-sm text-slate-500">{text}</p>
         <div className="space-y-2">
-          {ROLLEN.map((r) => (
+          {ROLLEN.filter((r) => !ohne.includes(r.id)).map((r) => (
             <button key={r.id} type="button" onClick={() => waehlen(r.id)} aria-disabled={fehlendeVorRolle(r.id, vergeben).length > 0}
               className={klassen('flex w-full items-start gap-3 rounded-xl p-3 text-left ring-1 ring-himmel-200 hover:bg-himmel-50 dark:ring-slate-600 dark:hover:bg-slate-800',
                 fehlendeVorRolle(r.id, vergeben).length > 0 && 'opacity-50')}>
@@ -261,7 +263,7 @@ export function EinsatzPlanung({ a, setA }: { a: AnfrageDetail; setA: (a: Anfrag
         <AmpelFelder werte={alleAmpel()} darf={darf && !!a.rechte.leiten} laedt={arbeitet === 'ampel'} aendern={(neu) => speichern('ampel', { ampel: neu })} />
       </Abschnitt>
 
-      <Abschnitt titel="Rollen und Material" kurz={a.team.map((t) => t.einsatzRolle || '–').join(' · ')} aktion={imTeam && darf && (
+      <Abschnitt titel="Rollen und Material" kurz={a.team.map((t) => t.einsatzRolle || '–').join(' · ')} aktion={imTeam && darf && a.uebernommenVon !== s.mitgliedId && (
         <Knopf art="leise" className="min-h-9 px-2 text-sm" onClick={() => setRolleOffen(true)}>{ich?.einsatzRolle ? 'Rolle ändern' : 'Rolle wählen'}</Knopf>
       )}>
         {a.team.length === 0 ? <p className="text-sm text-slate-500">Noch niemand im Einsatz-Team.</p> : (
@@ -318,7 +320,7 @@ export function EinsatzPlanung({ a, setA }: { a: AnfrageDetail; setA: (a: Anfrag
       </Abschnitt>
 
       {rolleOffen && (
-        <RolleWahl titel="Deine Rolle im Einsatz" text="Welche Aufgabe übernimmst du?" belegt={belegteRollen(a)} vergeben={andereRollen(a, s.mitgliedId)} onAbbrechen={() => setRolleOffen(false)}
+        <RolleWahl titel="Deine Rolle im Einsatz" text="Welche Aufgabe übernimmst du?" belegt={belegteRollen(a)} vergeben={andereRollen(a, s.mitgliedId)} onAbbrechen={() => setRolleOffen(false)} ohne={['P1']}
           onWahl={async (r) => { setRolleOffen(false); await speichern('rolle', { rolle: r }); }} />
       )}
     </KlappKarte>

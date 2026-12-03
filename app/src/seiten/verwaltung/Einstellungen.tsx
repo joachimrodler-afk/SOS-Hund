@@ -122,11 +122,30 @@ function Inhalt() {
           <Feld label="nach Minuten (normal/dringend)"><input className="eingabe" type="number" min={5} max={720} value={e.eskalationMin} onChange={(x) => setze({ eskalationMin: Number(x.target.value) })} /></Feld>
           <Feld label="nach Minuten (akut)"><input className="eingabe" type="number" min={5} max={720} value={e.eskalationAkutMin} onChange={(x) => setze({ eskalationAkutMin: Number(x.target.value) })} /></Feld>
         </div>
-        <p className="text-xs text-slate-500">Geprüft wird alle 5 Minuten. Die Regionalleitung wird zusätzlich informiert.</p>
+        <p className="text-xs text-slate-500">Gezählt ab „offen seit“ (Freigabe, Annahme des Angebots oder Rückgabe). Geprüft wird alle 5 Minuten. Die Regionalleitung wird zusätzlich informiert.</p>
+        <h3 className="pt-2 text-sm font-bold">Zweite Stufe: niemand übernimmt</h3>
+        <p className="text-xs text-slate-500">Auch nach der Weitergabe an die Nachbarregionen nicht übernommen: dringende Nachricht an Regionalleitung und Admins („bitte Melder anrufen“).</p>
+        <div className="grid grid-cols-2 gap-3">
+          <ZahlFeld label="nach Minuten (normal/dringend)" k="alarmMin" e={e} setze={setze} />
+          <ZahlFeld label="nach Minuten (akut)" k="alarmAkutMin" e={e} setze={setze} />
+        </div>
+      </div>
+      <div className="karte space-y-3 p-4">
+        <h2 className="font-bold">Leitung, Angebote und Team</h2>
+        <p className="text-xs text-slate-500">Ungeprüfte Meldungen gehen zuerst an die Hauptleitung der Region. Reagiert niemand, folgt eine Erinnerung an alle Regionalleiter (Stellvertretung), nach derselben Zeit an die Admins.</p>
+        <div className="grid grid-cols-2 gap-3">
+          <ZahlFeld label="Leitung: Minuten (normal/dringend)" k="leitungStufeMin" e={e} setze={setze} />
+          <ZahlFeld label="Leitung: Minuten (akut)" k="leitungStufeAkutMin" e={e} setze={setze} />
+          <ZahlFeld label="Angebot: Hinweis nach Stunden" k="angebotErinnerungStd" e={e} setze={setze} />
+          <ZahlFeld label="Angebot: verfällt nach Stunden" k="angebotVerfallStd" e={e} setze={setze} />
+          <ZahlFeld label="Team unvollständig: nachfragen nach Min. (normal)" k="helferNachfrageMin" e={e} setze={setze} />
+          <ZahlFeld label="… (akut)" k="helferNachfrageAkutMin" e={e} setze={setze} />
+          <ZahlFeld label="Rückgabe: Mithelfer können übernehmen (Min.)" k="rueckgabeMin" e={e} setze={setze} />
+        </div>
       </div>
       <div className="karte space-y-3 p-4">
         <h2 className="font-bold">Datenschutz & Auftraggeber</h2>
-        <Feld label="Anonymisieren nach (Monaten)" hilfe="Abgeschlossene Anfragen: Namen, Adressen, Telefonnummern und Notizen werden gelöscht, Hund, Ort und Datum bleiben für die Statistik.">
+        <Feld label="Anonymisieren nach (Monaten)" hilfe="Abgeschlossene Anfragen: Namen, Adressen, Telefonnummern und Notizen werden gelöscht, Hund, Ort und Datum bleiben für die Statistik. Fälle mit offener Abrechnung warten, bis die Rechnung erstellt ist; Rechnungsnummer, Betrag und Datum bleiben erhalten.">
           <input className="eingabe" type="number" min={1} max={120} value={e.anonymMonate} onChange={(x) => setze({ anonymMonate: Number(x.target.value) })} />
         </Feld>
         <div className="-mx-4 border-t border-himmel-100 dark:border-slate-700">
@@ -145,4 +164,9 @@ export default function EinstellungenSeite() {
       <NurAngemeldet rollen={['admin']}><Inhalt /></NurAngemeldet>
     </Seite>
   );
+}
+
+type ZeitSchluessel = 'alarmMin' | 'alarmAkutMin' | 'leitungStufeMin' | 'leitungStufeAkutMin' | 'angebotErinnerungStd' | 'angebotVerfallStd' | 'helferNachfrageMin' | 'helferNachfrageAkutMin' | 'rueckgabeMin';
+function ZahlFeld({ label, k, e, setze }: { label: string; k: ZeitSchluessel; e: Partial<Einstellungen>; setze: (x: Partial<Einstellungen>) => void }) {
+  return <Feld label={label}><input className="eingabe" type="number" min={1} max={10000} value={e[k] ?? ''} onChange={(x) => setze({ [k]: Number(x.target.value) })} /></Feld>;
 }

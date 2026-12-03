@@ -223,7 +223,7 @@ const m = ok(melden({ ...anfrage, dringlichkeit: 'akut', beschreibung: 'Streunen
 assert.match(m.nummer, /0002$/);
 assert.equal(pushAn('T-max').length, 0, 'ungeprüft: noch kein Push an Helfer');
 assert.equal(pushAn('T-rita').length, 1, 'Regionalleitung wird informiert');
-assert.equal(pushAn('T-admin').length, 1, 'Admins auch');
+assert.equal(pushAn('T-admin').length, 0, 'Admins erst, wenn die Leitung nicht reagiert');
 const liste = ok(aufruf('anfragen_liste', {}, rita.token));
 const meldung = liste.find((x) => x.status === 'ungeprueft');
 assert.ok(meldung);
@@ -261,7 +261,12 @@ nein(aufruf('anfrage_pruefen', { id: meldung.id, freigeben: true }, rita.token),
 // ---------------------------------------------------------------- Eskalation
 pushes.length = 0;
 assert.equal(intern.eskalieren_(), 0, 'noch zu früh');
-intern.aktualisiereZeile_('Anfragen', 'id', meldung.id, (r) => { r.erstellt = new Date(Date.now() - 11 * 60000).toISOString(); return r; });
+assert.ok(ok(aufruf('anfrage_detail', { id: meldung.id }, rita.token)).offenSeit, 'offen seit gesetzt');
+{ const vorher = ok(aufruf('anfrage_detail', { id: meldung.id }, rita.token)).erstellt;
+  assert.ok(vorher < ok(aufruf('anfrage_detail', { id: meldung.id }, rita.token)).offenSeit || vorher === ok(aufruf('anfrage_detail', { id: meldung.id }, rita.token)).offenSeit, 'Meldedatum bleibt'); }
+intern.aktualisiereZeile_('Anfragen', 'id', meldung.id, (r) => { r.erstellt = new Date(Date.now() - 60 * 60000).toISOString(); return r; });
+assert.equal(intern.eskalieren_(), 0, 'Wartezeit zählt ab „offen seit“, nicht ab der Meldung');
+intern.aktualisiereZeile_('Anfragen', 'id', meldung.id, (r) => { r.offenSeit = new Date(Date.now() - 11 * 60000).toISOString(); return r; });
 assert.equal(intern.eskalieren_(), 1, 'akut nach 10 Min.');
 assert.equal(pushAn('T-eva').length, 1, 'Nachbarregion benachrichtigt');
 assert.equal(intern.eskalieren_(), 0, 'nur einmal eskalieren');
@@ -324,14 +329,15 @@ assert.equal(ok(aufruf('anfrage_pruefen', { id: m2id, freigeben: false, notiz: '
 const ohne = ok(aufruf('anfrage_anlegen', { ...anfrage, adresse: { plz: '10115', ort: 'Berlin' } }, max.token));
 assert.equal(ohne.region, '');
 assert.equal(ok(aufruf('anfragen_liste', {}, rita.token)).some((x) => x.id === ohne.id), false, 'ohne Region nur für Admins');
-assert.equal(ok(aufruf('anfragen_liste', {}, max.token)).some((x) => x.id === ohne.id), false);
+assert.equal(ok(aufruf('anfragen_liste', {}, max.token)).some((x) => x.id === ohne.id), true, 'eigene Anfrage sieht der Ersteller');
+assert.equal(ohne.status, 'ungeprueft', 'Mitglieder-Anfrage startet ungeprüft');
 assert.equal(ok(aufruf('anfragen_liste', {}, admin.token)).some((x) => x.id === ohne.id), true);
 const zugeordnet = ok(aufruf('anfrage_bearbeiten', { ...anfrage, id: ohne.id, adresse: { plz: '10115', ort: 'Berlin' }, region: muc }, admin.token));
 assert.equal(zugeordnet.region, muc);
 
 // ---------------------------------------------------------------- Startseite, Export, Profil
 const st = ok(aufruf('start', {}, rita.token));
-assert.equal(st.offen, 2);
+assert.equal(st.offen, 1, 'Mitglieder-Anfrage ohne Region ist noch ungeprüft');
 assert.equal(st.akut, 1);
 assert.equal(ok(aufruf('start', {})).offen, undefined, 'öffentlich keine Zahlen');
 assert.equal(ok(aufruf('einstellungen', {})).eskalationMin, undefined, 'interne Einstellungen nicht öffentlich');
@@ -370,6 +376,10 @@ nein(aufruf('mitglied_aendern', { id: admin.mitgliedId, aktiv: false }, rita.tok
 
 // ---------------------------------------------------------------- Anonymisierung
 intern.aktualisiereZeile_('Anfragen', 'id', a1.id, (r) => { r.abgeschlossenAm = new Date(Date.now() - 400 * 86400000).toISOString(); return r; });
+assert.equal(intern.anonymisieren_(), 0, 'erst nach erledigter Abrechnung anonymisieren');
+ok(aufruf('kosten_abrechnen', { id: a1.id, helfer: [{ id: max.mitgliedId, name: 'Max Muster', stunden: 1, km: 10 }] }, rita.token));
+{ const ab = ok(aufruf('anfrage_detail', { id: a1.id }, rita.token)).details.kosten.abrechnung;
+  assert.equal(ab.empfaenger.art, 'behoerde', 'Rechnung an die Behörde'); assert.equal(ab.empfaenger.name, 'Veterinäramt LK München'); }
 assert.equal(intern.anonymisieren_(), 1);
 const anon = ok(aufruf('anfrage_detail', { id: a1.id }, admin.token));
 assert.equal(anon.anonymisiert, true);
@@ -377,6 +387,7 @@ assert.equal(anon.details.adresse.strasse, undefined);
 assert.equal(anon.details.auftraggeber.name, undefined);
 assert.equal(anon.details.adresse.plz, '85737', 'PLZ bleibt für Statistik');
 assert.ok(anon.verlauf.every((v) => !v.notiz), 'Notizen gelöscht');
+assert.ok(anon.details.kosten.abrechnung.nummer && anon.details.kosten.abrechnung.brutto > 0, 'Rechnungsnummer und Betrag bleiben');
 assert.equal(intern.anonymisieren_(), 0, 'nur einmal');
 
 // Protokoll
@@ -418,7 +429,7 @@ nein(aufruf('protokoll', {}, rita.token), 'Protokoll nur Admins');
   assert.equal(nein(melden({ ...basis, beschreibung: 'Schalter aus' })).status, 503, 'Notschalter');
   ok(aufruf('einstellungen_speichern', { meldenAktiv: true }, admin.token));
   // Massen-Verwerfen mit Sperre
-  const vorSperre = ok(aufruf('anfragen_liste', { filter: 'alle' }, rita.token)).filter((x) => x.status === 'ungeprueft').length;
+  const vorSperre = ok(aufruf('anfragen_liste', { filter: 'alle' }, rita.token)).filter((x) => x.status === 'ungeprueft' && x.quelle === 'oeffentlich').length;
   assert.ok(vorSperre >= 3);
   const v = ok(aufruf('meldungen_verwerfen', { alle: true, sperren: true }, rita.token));
   assert.equal(v.verworfen, vorSperre, 'alle ungeprüften verworfen');
@@ -572,17 +583,26 @@ const mitChip = behoerdeAnlegen({ ...anfrage, hund: { ...anfrage.hund, chip: '27
 {
   const behoerdenFall = ok(aufruf('anfragen_liste', {}, admin.token)).find((x) => x.quelle === 'behoerde' && !['ungeprueft', 'angebot', 'verworfen'].includes(x.status));
   if (behoerdenFall) assert.equal(behoerdenFall.bestaetigt, true, 'freigegebene Behörden-Meldung ist ein Auftrag');
+  pushes.length = 0; Object.keys(cache).filter((k) => k.startsWith('leitpush_')).forEach((k) => delete cache[k]);
   const mA = ok(aufruf('anfrage_anlegen', { ...anfrage, beschreibung: 'Bestätigungs-Test' }, max.token));
+  assert.equal(mA.status, 'ungeprueft', 'Mitglieder-Anfrage wird erst geprüft');
+  assert.equal(pushAn('T-mia').length + pushAn('T-tom').length, 0, 'vor der Prüfung kein Push an Helfer');
+  assert.equal(pushAn('T-rita').length, 1, 'Regionalleitung soll prüfen');
   const vorher = ok(aufruf('anfrage_detail', { id: mA.id }, rita.token));
   assert.equal(vorher.bestaetigt, false, 'Mitglieder-Anfrage ist noch kein Auftrag');
-  assert.equal(vorher.rechte.bestaetigen, true, 'Regionalleitung darf bestätigen');
-  assert.equal(ok(aufruf('anfrage_detail', { id: mA.id }, max.token)).rechte.bestaetigen, false, 'Mitglied darf nicht bestätigen');
-  nein(aufruf('anfrage_bestaetigen', { id: mA.id }, max.token), 'Mitglied bestätigt nicht');
-  const nachher = ok(aufruf('anfrage_bestaetigen', { id: mA.id }, rita.token));
-  assert.equal(nachher.bestaetigt, true);
-  assert.equal(nachher.rechte.bestaetigen, false);
-  assert.ok(nachher.verlauf.some((v) => v.aktion === 'Als Auftrag bestätigt'));
-  assert.equal(ok(aufruf('anfrage_detail', { id: mA.id }, max.token)).bestaetigt, true, 'Helfer sieht den Auftrag');
+  assert.equal(ok(aufruf('anfrage_detail', { id: mA.id }, max.token)).status, 'ungeprueft', 'Ersteller sieht seine ungeprüfte Anfrage');
+  nein(aufruf('anfrage_uebernehmen', { id: mA.id }, mia.token ?? max.token), 'ungeprüft nicht übernehmbar');
+  nein(aufruf('anfrage_pruefen', { id: mA.id, freigeben: true, ampel: AMPEL_VOLL }, max.token), 'Mitglied prüft nicht');
+  nein(aufruf('anfrage_pruefen', { id: mA.id, freigeben: true, ampel: AMPEL_VOLL, helferBenoetigt: 7 }, rita.token), 'Helferzahl 1–5');
+  const nachher = ok(aufruf('anfrage_pruefen', { id: mA.id, freigeben: true, ampel: AMPEL_VOLL, helferBenoetigt: 2 }, rita.token));
+  assert.equal(nachher.status, 'offen', 'ohne Angebot direkt offen');
+  const nd = ok(aufruf('anfrage_detail', { id: mA.id }, max.token));
+  assert.equal(nd.bestaetigt, true, 'nach der Prüfung ein Auftrag');
+  assert.equal(nd.helferBenoetigt, 2);
+  assert.ok(nd.verlauf.some((v) => v.aktion === 'Meldung geprüft und freigegeben'));
+  // Angebot auf Wunsch der Leitung
+  const mB = ok(aufruf('anfrage_anlegen', { ...anfrage, beschreibung: 'Mit Angebot' }, max.token));
+  assert.equal(ok(aufruf('anfrage_pruefen', { id: mB.id, freigeben: true, ampel: AMPEL_VOLL, mitAngebot: true, kategorie: 'einfach' }, rita.token)).status, 'angebot', 'Angebot an den Auftraggeber');
   const rA = ok(aufruf('anfrage_anlegen', { ...anfrage, beschreibung: 'von der Regionalleitung' }, rita.token));
   assert.equal(ok(aufruf('anfrage_detail', { id: rA.id }, max.token)).bestaetigt, true, 'von der Regionalleitung angelegt = sofort Auftrag');
 }
@@ -824,6 +844,154 @@ const mitChip = behoerdeAnlegen({ ...anfrage, hund: { ...anfrage.hund, chip: '27
   assert.equal(st.nochOffen, alle.filter((x) => ['ungeprueft', 'angebot', 'offen'].includes(x.status)).length, 'Offen');
   assert.equal(st.inBearbeitung, alle.filter((x) => ['uebernommen', 'vor_ort', 'gesichert'].includes(x.status)).length, 'In Bearbeitung');
   assert.ok(st.abgeschlossen >= 1, 'Abgeschlossen der letzten 30 Tage');
+}
+
+// ---------------------------------------------------------------- Abläufe aus dem Bericht „Offene Fragen“ (Dezember 2026)
+{
+  const neuA = (rolle, regionen, vorname, nachname, extra = {}) => {
+    const c = ok(aufruf('einladung_erstellen', { rolle, regionen }, admin.token)).code;
+    ok(aufruf('registrieren', { code: c, vorname, nachname, telefon: '0172 ' + vorname, datenschutz: true, ...extra }));
+    const r = ok(aufruf('registrierungen_liste', {}, admin.token)).find((x) => x.vorname === vorname);
+    const f = ok(aufruf('registrierung_freigeben', { id: r.id }, admin.token));
+    return ok(aufruf('login', { name: vorname + ' ' + nachname, pin: f.pin }));
+  };
+  const ALLES = { sos: true, uebernahme: true, status: true, verwaltung: true, mitteilungen: true };
+  const rolf = neuA('regionalleiter', [muc], 'Rolf', 'Vertreter');
+  const h1 = neuA('mitglied', [muc], 'Hanna', 'Eins');
+  const h2 = neuA('mitglied', [muc], 'Hugo', 'Zwei');
+  const h3 = neuA('mitglied', [muc], 'Heidi', 'Drei');
+  const vet2 = neuA('behoerde', [muc], 'Volker', 'Amt', { organisation: 'veterinäramt lk  münchen' });
+  for (const [x, t] of [[rolf, 'T-rolf'], [h1, 'T-h1'], [h2, 'T-h2'], [h3, 'T-h3'], [vet2, 'T-vet2']]) ok(aufruf('push_abo', { fcmToken: t, einstellungen: ALLES }, x.token));
+
+  // Punkt 3: Hauptleitung, Stellvertretung, Abwesenheit
+  const reg = { id: muc, name: 'LK München', plz: '85737, 857*, 80331-80339', nachbarn: [ebe] };
+  nein(aufruf('region_speichern', { ...reg, hauptleitung: max.mitgliedId }, admin.token), 'Hauptleitung muss Regionalleiter sein');
+  ok(aufruf('region_speichern', { ...reg, hauptleitung: rita.mitgliedId }, admin.token));
+  assert.deepEqual(intern.leitung_([muc]), [rita.mitgliedId], 'Stufe 1: Hauptleitung');
+  assert.deepEqual(intern.leitung_([muc], 2).sort(), [rita.mitgliedId, rolf.mitgliedId].sort(), 'Stufe 2: mit Stellvertretung');
+  assert.ok(intern.leitung_([muc], 3).includes(admin.mitgliedId), 'Stufe 3: Admins');
+  nein(aufruf('profil_speichern', { abwesendBis: '2099-01-01' }, max.token), 'Abwesenheit nur für die Leitung');
+  nein(aufruf('profil_speichern', { abwesendBis: 'morgen' }, rita.token), 'Datum prüfen');
+  ok(aufruf('profil_speichern', { abwesendBis: '2099-01-01' }, rita.token));
+  assert.deepEqual(intern.leitung_([muc]), [rolf.mitgliedId], 'Hauptleitung abwesend → Stellvertretung');
+  assert.equal(ok(aufruf('regionen_verwaltung', {}, admin.token)).find((r) => r.id === muc).hauptleitung, rita.mitgliedId);
+  ok(aufruf('profil_speichern', { abwesendBis: '' }, rita.token));
+
+  // 4.2: ungeprüfte Meldung – Erinnerung an die Stellvertretung, dann an die Admins
+  pushes.length = 0;
+  ok(melden({ ...anfrage, beschreibung: 'Erinnerungs-Test', auftraggeber: { name: 'Q', telefon: '0160 7000001' }, datenschutz: true }));
+  const eId = ok(aufruf('anfragen_liste', {}, rita.token)).find((x) => x.beschreibung === 'Erinnerungs-Test').id;
+  assert.equal(pushAn('T-rita').length, 1, 'Hauptleitung bekommt die Meldung');
+  assert.equal(pushAn('T-rolf').length, 0, 'Stellvertretung zunächst nicht');
+  assert.equal(intern.leitungErinnern_(), 0, 'noch zu früh');
+  intern.aktualisiereZeile_('Anfragen', 'id', eId, (r) => { r.erstellt = new Date(Date.now() - 16 * 60000).toISOString(); return r; });
+  assert.equal(intern.leitungErinnern_(), 1);
+  assert.equal(pushAn('T-rolf').length, 1, 'Stufe 2: Stellvertretung erinnert');
+  assert.equal(pushAn('T-admin').length, 0, 'Admins noch nicht');
+  intern.aktualisiereZeile_('Anfragen', 'id', eId, (r) => { const j = JSON.parse(r.json); j.leitStufeAm = new Date(Date.now() - 16 * 60000).toISOString(); r.json = JSON.stringify(j); return r; });
+  assert.equal(intern.leitungErinnern_(), 1);
+  assert.equal(pushAn('T-admin').length, 1, 'Stufe 3: Admins');
+  assert.equal(intern.leitungErinnern_(), 0, 'danach keine weitere Stufe');
+
+  // 4.2: Angebot – Hinweis nach 2 Std., Verfall nach 24 Std.
+  assert.equal(ok(aufruf('anfrage_pruefen', { id: eId, freigeben: true, kategorie: 'einfach', ampel: AMPEL_VOLL, helferBenoetigt: 2 }, rita.token)).status, 'angebot');
+  pushes.length = 0;
+  intern.angeboteErinnern_();
+  assert.equal(pushAn('T-rita').length, 0, 'Angebot: noch zu früh');
+  const angebotVor = (std) => intern.aktualisiereZeile_('Anfragen', 'id', eId, (r) => { const j = JSON.parse(r.json); j.angebot.erstellt = new Date(Date.now() - std * 3600e3).toISOString(); r.json = JSON.stringify(j); return r; });
+  angebotVor(3); intern.angeboteErinnern_();
+  assert.equal(pushAn('T-rita').length, 1, 'nach 2 Std. Hinweis an die Zuständige');
+  intern.angeboteErinnern_();
+  assert.equal(pushAn('T-rita').length, 1, 'Hinweis nur einmal');
+  angebotVor(25); intern.angeboteErinnern_();
+  const verf = ok(aufruf('anfrage_detail', { id: eId }, rita.token));
+  assert.equal(verf.status, 'abgebrochen', 'Angebot verfallen');
+  assert.ok(verf.details.angebot.verfallen);
+  assert.match(ok(aufruf('fall_status', { token: verf.details.statusToken })).statusText, /nicht angenommen/);
+
+  // Punkt 1: Helferzahl, P1 fest, Nachfragen, Start mit unvollständigem Team
+  const t = behoerdeAnlegen({ ...anfrage, beschreibung: 'Team-Test' }, vet.token);
+  nein(aufruf('helfer_benoetigt', { id: t.id, anzahl: 3 }, max.token), 'Helferzahl nur Leitung');
+  nein(aufruf('helfer_benoetigt', { id: t.id, anzahl: 0 }, rita.token), '1–5');
+  ok(aufruf('helfer_benoetigt', { id: t.id, anzahl: 3 }, rita.token));
+  let td = ok(aufruf('anfrage_uebernehmen', { id: t.id, rolle: 'P3' }, h1.token));
+  assert.equal(td.details.einsatz.rollen[h1.mitgliedId], 'P1', 'wer übernimmt, ist P1');
+  assert.equal(td.helferBenoetigt, 3); assert.equal(td.team.length, 1);
+  nein(aufruf('anfrage_helfen', { id: t.id, rolle: 'P1' }, h2.token), 'P1 ist vergeben');
+  ok(aufruf('anfrage_helfen', { id: t.id, rolle: 'P2' }, h2.token));
+  nein(aufruf('einsatz_speichern', { id: t.id, rolle: 'P1' }, h2.token), 'Mithelfer wird nicht P1');
+  pushes.length = 0;
+  intern.helferNachfragen_();
+  assert.equal(pushAn('T-h3').length, 0, 'Nachfragen: noch zu früh');
+  intern.aktualisiereZeile_('Anfragen', 'id', t.id, (r) => { r.uebernommenAm = new Date(Date.now() - 16 * 60000).toISOString(); return r; });
+  intern.helferNachfragen_();
+  assert.equal(pushAn('T-h3').length, 1, 'fehlende Helfer gesucht');
+  assert.match(pushAn('T-h3')[0].data.titel, /Noch 1 Helfer gesucht/);
+  assert.equal(pushAn('T-h2').length, 0, 'das Team bekommt die Nachfrage nicht');
+  intern.helferNachfragen_();
+  assert.equal(pushAn('T-h3').length, 1, 'nur einmal nachfragen');
+  pushes.length = 0;
+  ok(aufruf('anfrage_status', { id: t.id, status: 'vor_ort' }, h1.token));
+  assert.ok(pushAn('T-rita').some((m) => /unvollständigem Team/.test(m.data.titel)), 'Leitung erfährt den Start mit unvollständigem Team');
+  assert.ok(ok(aufruf('anfrage_detail', { id: t.id }, rita.token)).verlauf.some((v) => /unvollständigem Team \(2 von 3\)/.test(v.aktion)), 'Vermerk im Verlauf');
+  ok(aufruf('anfrage_helfen', { id: t.id, rolle: 'P3' }, h3.token));
+  assert.equal(nein(aufruf('anfrage_helfen', { id: t.id, rolle: 'P4' }, max.token)).status, 409, 'Team vollständig');
+  assert.equal(ok(aufruf('anfrage_detail', { id: t.id }, max.token)).rechte.helfen, false, 'Mithelfen gesperrt');
+
+  // 4.7 + 4.8: Rückgabe – Meldedatum bleibt, Mithelfer können übernehmen, sonst nach 10 Min. offen
+  pushes.length = 0;
+  const erst = ok(aufruf('anfrage_detail', { id: t.id }, rita.token)).erstellt;
+  td = ok(aufruf('anfrage_zurueckgeben', { id: t.id, notiz: 'muss weg' }, h1.token));
+  assert.equal(td.status, 'vor_ort', 'Status bleibt, solange Mithelfer übernehmen können');
+  assert.ok(td.rueckgabe, 'Rückgabe offen');
+  assert.equal(td.details.einsatz.rollen[h1.mitgliedId], undefined, 'Rolle des alten P1 entfernt');
+  assert.equal(td.erstellt, erst, 'Meldedatum bleibt');
+  assert.equal(pushAn('T-h2').length, 1, 'Mithelfer gefragt'); assert.equal(pushAn('T-h3').length, 1);
+  assert.equal(ok(aufruf('anfrage_detail', { id: t.id }, h2.token)).rechte.uebernehmen, true);
+  nein(aufruf('anfrage_uebernehmen', { id: t.id }, max.token), 'nur Mithelfer übernehmen nach einer Rückgabe');
+  td = ok(aufruf('anfrage_uebernehmen', { id: t.id }, h2.token));
+  assert.equal(td.uebernommenName, 'Hugo Zwei'); assert.equal(td.details.einsatz.rollen[h2.mitgliedId], 'P1');
+  assert.equal(td.rueckgabe, null); assert.deepEqual(td.helfer.map((x) => x.name), ['Heidi Drei']);
+  ok(aufruf('anfrage_zurueckgeben', { id: t.id }, h2.token));
+  intern.rueckgabenAbschliessen_();
+  assert.equal(ok(aufruf('anfrage_detail', { id: t.id }, rita.token)).status, 'vor_ort', 'vor Ablauf der Frist nicht offen');
+  intern.aktualisiereZeile_('Anfragen', 'id', t.id, (r) => { const j = JSON.parse(r.json); j.rueckgabe.am = new Date(Date.now() - 11 * 60000).toISOString(); r.json = JSON.stringify(j); return r; });
+  intern.rueckgabenAbschliessen_();
+  td = ok(aufruf('anfrage_detail', { id: t.id }, rita.token));
+  assert.equal(td.status, 'offen', 'nach 10 Min. ohne Nachfolger wieder offen');
+  assert.equal(td.erstellt, erst, 'Meldedatum bleibt'); assert.ok(td.offenSeit > erst, 'offen seit neu');
+
+  // 4.4: auch nach der Weitergabe niemand → Leitung und Admins alarmieren, Melder sieht „wir suchen noch Helfer“
+  pushes.length = 0;
+  intern.aktualisiereZeile_('Anfragen', 'id', t.id, (r) => { r.eskaliertAm = new Date(Date.now() - 31 * 60000).toISOString(); r.eskaliertAn = ebe; return r; });
+  assert.ok(intern.alarmieren_() >= 1);
+  assert.ok(pushAn('T-admin').some((m) => /Niemand übernimmt/.test(m.data.titel)), 'Admins alarmiert');
+  assert.ok(pushAn('T-rita').some((m) => /Niemand übernimmt/.test(m.data.titel)), 'Leitung alarmiert');
+  assert.equal(intern.alarmieren_(), 0, 'nur einmal');
+  assert.match(ok(aufruf('fall_status', { token: td.details.statusToken })).statusText, /suchen noch Helfer/);
+
+  // Punkt 2 + 4.9: Behörde – sofort beauftragen, gemeinsame Sicht, Zurückziehen nur bis zur Übernahme, Abbruch anfragen
+  const sf = ok(aufruf('anfrage_anlegen', { ...anfrage, beschreibung: 'Sofort-Auftrag', beauftragung: 'sofort' }, vet.token));
+  assert.equal(ok(aufruf('anfrage_detail', { id: sf.id }, vet2.token)).status, 'ungeprueft', 'Kollege derselben Behörde sieht den Fall');
+  assert.ok(ok(aufruf('anfragen_liste', {}, vet2.token)).some((x) => x.id === sf.id));
+  assert.equal(ok(aufruf('anfrage_pruefen', { id: sf.id, freigeben: true, ampel: AMPEL_VOLL, helferBenoetigt: 1 }, rita.token)).status, 'offen', 'sofort beauftragt: ohne Angebot');
+  assert.equal(ok(aufruf('anfrage_detail', { id: sf.id }, vet.token)).rechte.zurueckziehen, true);
+  ok(aufruf('anfrage_uebernehmen', { id: sf.id }, h3.token));
+  assert.equal(nein(aufruf('anfrage_status', { id: sf.id, status: 'abgebrochen' }, vet.token)).status, 409, 'nach der Übernahme nicht mehr selbst zurückziehen');
+  pushes.length = 0;
+  const abb = ok(aufruf('abbruch_anfragen', { id: sf.id, grund: 'Halter ist zurück' }, vet2.token));
+  assert.equal(abb.details.abbruchAnfrage.grund, 'Halter ist zurück');
+  assert.equal(abb.rechte.abbruchAnfragen, false, 'nur einmal anfragen');
+  assert.equal(pushAn('T-h3').length, 1, 'P1 erfährt die Bitte');
+  assert.ok(pushAn('T-rita').length >= 1, 'Leitung erfährt die Bitte');
+  nein(aufruf('abbruch_anfragen', { id: sf.id }, max.token), 'nur die Behörde');
+  const ende = ok(aufruf('anfrage_status', { id: sf.id, status: 'abgebrochen', notiz: 'Abbruch auf Wunsch der Behörde' }, h3.token));
+  assert.equal(ende.details.abschluss.text, 'Abbruch auf Wunsch der Behörde');
+  const vs = ok(aufruf('anfrage_detail', { id: sf.id }, vet.token));
+  assert.ok(vs.details.abschluss, 'Behörde sieht den Abschlussbericht');
+  assert.equal(vs.team.length, 1, 'Behörde sieht das Team');
+  assert.equal(ok(aufruf('anfrage_detail', { id: sf.id }, h3.token)).rechte.kostenAngabe, true, 'abgebrochener Einsatz wird nach Aufwand abgerechnet');
+  nein(aufruf('anfrage_detail', { id: sf.id }, eva.token), 'andere sehen den Behördenfall nicht');
 }
 
 console.log('Backend-Ablauftest: alles ok');

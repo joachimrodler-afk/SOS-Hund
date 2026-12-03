@@ -36,8 +36,36 @@ export function AufgabeSperre({ a, setA, k, children }: { a: AnfrageDetail; setA
   const [offen, setOffen] = useState(false);
   const { laedt, fehler, setzen } = useUebernehmen(a, setA);
   const z = a.details.aufgaben?.[k];
-  if (!z || z.id === s.mitgliedId) return <>{children}</>;
   const kann = darfAufgabe(a, s, k);
+  if (z?.id === s.mitgliedId) return <>{children}</>;
+  if (!z) {
+    // Noch niemand zuständig: wer hier etwas einträgt, übernimmt die Aufgabe – vorher nachfragen
+    if (!kann) return <>{children}</>;
+    return (
+      <div className="space-y-2" onClickCapture={(e) => {
+        const ziel = (e.target as HTMLElement).closest('button, a, select, input[type="checkbox"], input[type="radio"], [role="radio"]');
+        if (!ziel || ziel.closest('[data-ohne-aufgabe]')) return;
+        e.preventDefault(); e.stopPropagation(); setOffen(true);
+      }}>
+        {offen && (
+          <div data-ohne-aufgabe>
+            <Hinweis art="warnung">
+              <p className="font-semibold">Damit übernimmst du die Aufgabe „{titel(k)}“ – fortfahren?</p>
+              <p className="text-sm">Danach bist du zuständig, und der Bereich ist für andere gesperrt, bis du ihn abgibst.</p>
+              {fehler && <p className="text-sm text-red-700">{fehler}</p>}
+              <div className="mt-2 flex gap-2">
+                <Knopf className="flex-1" laedt={laedt === k} onClick={() => { void setzen(k, true).then(() => setOffen(false)); }}>
+                  <Icon name="haken" className="h-5 w-5" /> Übernehmen
+                </Knopf>
+                <Knopf art="leise" onClick={() => setOffen(false)}>Abbrechen</Knopf>
+              </div>
+            </Hinweis>
+          </div>
+        )}
+        {children}
+      </div>
+    );
+  }
   return (
     <div className="space-y-2">
       <p className="flex items-center gap-2 text-sm font-semibold text-slate-600 dark:text-slate-300">
