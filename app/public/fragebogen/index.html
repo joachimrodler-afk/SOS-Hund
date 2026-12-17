@@ -207,7 +207,7 @@ const FRAGEN = [
           ['b', 'Sofort aktualisieren', 'Mit dem heutigen Stand, später ergänzen.']] },
 ];
 
-// Bereits entschieden (WhatsApp-Antwort vom 3. Dezember 2026) – werden nicht mehr abgefragt
+// Bereits entschieden (WhatsApp-Antworten vom 3. und 17. Dezember 2026) – werden nicht mehr abgefragt
 const ENTSCHIEDEN = {
   offline: ['Offline speichern und automatisch nachsenden', 'folgt als eigenes Paket'],
   push: ['SMS als Rückfall bei akuten Fällen', 'folgt, sobald ein SMS-Anbieter feststeht'],
@@ -219,6 +219,23 @@ const ENTSCHIEDEN = {
   wiederaufnahme: ['Kein Wiederöffnen – neuer Fall (Folgefall) mit Verweis auf den alten', 'in der App umgesetzt'],
   hunde: ['Transportziel und Übernahmeprotokoll je Hund', 'in der App umgesetzt'],
   einarbeitung: ['Einführung nach der ersten Anmeldung mit Push-Test; die Leitung sieht, wer noch keinen Push hat', 'in der App umgesetzt'],
+  datenschutz: ['Vor der Übernahme sehen Helfer nur Ort, Hund und Ampel; Kontaktdaten erst das Team', 'noch nicht umgesetzt'],
+  ampelvorort: ['P1 darf die Ampel hochstufen, die Leitung wird informiert', 'noch nicht umgesetzt'],
+  dokumente: ['PDF-Anhänge im Fall', 'noch nicht umgesetzt'],
+  agb: ['Häkchen mit Link zu den Bedingungen bei der Annahme', 'noch nicht umgesetzt – der Text der Bedingungen fehlt noch'],
+  auswertung: ['Statistik-Seite für Leitung und Admins', 'noch nicht umgesetzt'],
+  superadmin: ['Zweiter Super-Admin als Vertretung', 'noch nicht umgesetzt'],
+  fundhund: ['Die Leitung legt den Rechnungsempfänger fest', 'noch nicht umgesetzt'],
+  doppelt: ['Die Leitung kann Meldungen zusammenführen', 'noch nicht umgesetzt'],
+  nachtruhe: ['Ruhezeiten je Helfer, akute Fälle kommen immer durch', 'noch nicht umgesetzt'],
+  wegfall: ['Automatisch zurückgeben, die Mithelfer werden gefragt', 'noch nicht umgesetzt'],
+  plaetze: ['Freie Plätze bei der Zusage automatisch herunterzählen', 'noch nicht umgesetzt'],
+  qualifreigabe: ['Die Regionalleitung gibt frei, Anzeige im Profil', 'noch nicht umgesetzt'],
+  rechenzeit: ['Beendete Fälle archivieren', 'noch nicht umgesetzt'],
+  sicherung: ['Wöchentliche automatische Kopie', 'noch nicht umgesetzt'],
+  probelauf: ['Probelauf mit Test-Region', 'noch nicht umgesetzt'],
+  dsgvo: ['Bitte Entwurf vorbereiten – Ihre Anmerkung: „Es gibt ja keinen Verein“', 'in Vorbereitung; vorher klären, wer verantwortlich ist'],
+  handbuch: ['Nach den Entscheidungen aktualisieren', 'folgt nach der Umsetzung'],
 };
 const OFFEN = FRAGEN.filter((f) => !ENTSCHIEDEN[f.id]);
 
@@ -231,7 +248,7 @@ function zeichnen() {
   $('liste').innerHTML = FRAGEN.map((f, i) => {
     const a = antworten[f.id] || {};
     const e = ENTSCHIEDEN[f.id];
-    if (e) return `${f.gruppe ? `<h2 class="gruppe">${esc(f.gruppe)}</h2><p class="hinweis" style="margin-bottom:14px">Die Punkte 1 bis 10 haben Sie bereits beantwortet – vielen Dank! Sie stehen hier nur noch zur Übersicht. Bitte beantworten Sie ab Punkt 11.</p>` : ''}<section class="punkt erledigt" id="p-${f.id}">
+    if (e) return `${f.gruppe ? `<h2 class="gruppe">${esc(f.gruppe)}</h2>${i === 0 ? `<p class="hinweis" style="margin-bottom:14px">${OFFEN.length ? 'Einige Punkte haben Sie bereits beantwortet – sie stehen hier nur noch zur Übersicht.' : 'Sie haben alle Punkte beantwortet – vielen Dank! Die Seite zeigt Ihre Entscheidungen nur noch zur Übersicht.'}</p>` : ''}` : ''}<section class="punkt erledigt" id="p-${f.id}">
       <h2><span class="nr">${i + 1}</span>${esc(f.titel)}<span class="marke">entschieden</span></h2>
       <p class="entsch"><b>Ihre Entscheidung:</b> ${esc(e[0])}</p>
       <p class="stand2">Stand: ${esc(e[1])}</p>
@@ -251,6 +268,16 @@ function zeichnen() {
 }
 
 function zaehlen() {
+  if (!OFFEN.length) {
+    $('zahl').textContent = `Alle ${FRAGEN.length} Punkte entschieden`;
+    $('balken').style.width = '100%';
+    document.querySelector('.ende').hidden = true;
+    document.querySelector('.kopf p').textContent = 'Übersicht Ihrer Entscheidungen. Es ist nichts mehr zu beantworten.';
+    document.querySelector('.kopf h1').textContent = 'SOS Hund – Entscheidungen zur App';
+    $('stand').hidden = true;
+    const nf = $('name'); if (nf) nf.closest('div').hidden = true;
+    return;
+  }
   const n = OFFEN.filter((f) => antworten[f.id]?.wahl).length;
   $('zahl').textContent = `${n} von ${OFFEN.length} offenen Fragen beantwortet`;
   $('balken').style.width = (n / OFFEN.length * 100) + '%';
@@ -259,7 +286,7 @@ function zaehlen() {
 }
 
 function alsText() {
-  const z = [`SOS Hund – Antworten zu den offenen Fragen${name ? ' von ' + name : ''}`, '(Punkte 1–10 bereits entschieden)', ''];
+  const z = [`SOS Hund – Antworten zu den offenen Fragen${name ? ' von ' + name : ''}`, `(${FRAGEN.length - OFFEN.length} Punkte bereits entschieden)`, ''];
   FRAGEN.forEach((f, i) => {
     if (ENTSCHIEDEN[f.id]) return;
     const a = antworten[f.id] || {};
