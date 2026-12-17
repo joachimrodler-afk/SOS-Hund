@@ -230,6 +230,25 @@ function ProfilBereich() {
             <span className="mt-1 block text-xs text-slate-500">Deine Regionalleitung sieht dich dann auf ihrer Karte – nur ungefähr (Mitte der Postleitzahl), nicht deine Adresse.</span>
           </Feld>
           <Feld label="Erfahrung / Qualifikation"><textarea className="eingabe min-h-20" maxLength={300} value={m.profil.qualifikation ?? ''} onChange={(e) => profil('qualifikation', e.target.value)} placeholder="z. B. Hundetrainerin, Sachkunde §11, Erfahrung mit Angsthunden" /></Feld>
+          {m.profil.qualiGeprueft && m.profil.qualiGeprueft.text === (m.profil.qualifikation ?? '') ? (
+            <p className="-mt-1 flex items-start gap-2 rounded-lg bg-green-50 p-2 text-sm text-green-900 dark:bg-green-900/30 dark:text-green-100">
+              <Icon name="haken" className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>Qualifikation geprüft von {m.profil.qualiGeprueft.von} am {new Date(m.profil.qualiGeprueft.am).toLocaleDateString('de-DE')}</span>
+            </p>
+          ) : m.profil.qualifikation ? (
+            <p className="-mt-1 text-xs text-slate-500">{m.profil.qualiGeprueft ? 'Geändert – deine Regionalleitung muss die Angabe neu prüfen.' : 'Noch nicht geprüft. Deine Regionalleitung prüft die Angabe (z. B. anhand eines Nachweises) und gibt sie frei.'}</p>
+          ) : null}
+          <fieldset className="space-y-1">
+            <legend className="label">Ruhezeit (freiwillig)</legend>
+            <p className="text-xs text-slate-500">In dieser Zeit bekommst du keine Push-Nachrichten – außer zu <b>akuten</b> Fällen und persönlichen Mitteilungen der Leitung.</p>
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <input type="time" className="eingabe w-32" value={m.profil.ruhe?.von ?? ''} aria-label="Ruhezeit von" onChange={(e) => profil('ruhe', { von: e.target.value, bis: m.profil.ruhe?.bis || '07:00' })} />
+              bis
+              <input type="time" className="eingabe w-32" value={m.profil.ruhe?.bis ?? ''} aria-label="Ruhezeit bis" onChange={(e) => profil('ruhe', { von: m.profil.ruhe?.von || '22:00', bis: e.target.value })} />
+              {m.profil.ruhe?.von ? <button type="button" className="font-semibold text-himmel-700 underline dark:text-himmel-300" onClick={() => profil('ruhe', null)}>keine Ruhezeit</button>
+                : <button type="button" className="font-semibold text-himmel-700 underline dark:text-himmel-300" onClick={() => profil('ruhe', { von: '22:00', bis: '07:00' })}>22–7 Uhr</button>}
+            </div>
+          </fieldset>
         </>
       )}
       {msg && <Hinweis art={msg.ok ? 'ok' : 'fehler'}>{msg.text}</Hinweis>}

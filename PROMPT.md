@@ -411,6 +411,17 @@ Tierheim-/Pflegestellen-Angaben im `profil` des Mitglieds.
 - **Einführung:** nach der ersten Anmeldung Karte auf der Startseite (App installieren, Push einschalten und testen, Ablauf); Abschluss speichert `profil.einfuehrung`. Mitgliederliste zeigt „Push fehlt“, „Einführung offen“, „ohne P1“.
 - Noch offen (entschieden, folgt einzeln): Offline speichern und nachsenden, SMS als Rückfall bei akuten Fällen (Anbieter nötig), Chat je Fall auch für Behörde und Tierheim.
 
+## Entscheidungen des Auftraggebers, Teil 2 (17. Dezember 2026, Version 25)
+- **Datenschutz:** Helfer außerhalb des Teams (vor der Übernahme alle Helfer der Region) sehen nur Ort (PLZ/Ort, Lage auf ~1 km gerundet), Hund und Ampel. Adresse, Halter, Auftraggeber-Kontakt, Status-Link, Protokolle und Verlaufs-Notizen bekommen nur Team, Regionalleitung und wer den Fall angelegt hat (`kontaktGesperrt_`, `kontakteEntfernen_`).
+- **Ampel im Einsatz:** P1 darf in laufenden Einsätzen hochstufen, nie herabstufen; Verlauf-Eintrag und Push an die Leitung (`einsatz_speichern` mit `ampel`).
+- **Super-Admin-Vertretung:** Der Super-Admin legt in der Mitgliederliste einen Admin als Vertretung fest (`super_vertretung`, Script Property `SUPER_VERTRETUNG`). Beide sind gegen Änderungen anderer geschützt.
+- **Rechnungsempfänger:** Die Leitung wählt bei Nicht-Behördenfällen Auftraggeber, Halter, Gemeinde/Behörde oder Sonstige (`rechnung_empfaenger`, `details.rechnungAn`). Geht die Rechnung nicht an den Melder, sieht er sie auf seiner Status-Seite nicht.
+- **Ruhezeiten:** Helfer stellen im Konto eine Ruhezeit ein (`profil.ruhe`); dann kommen nur Push-Nachrichten zu akuten Fällen, persönliche Mitteilungen und der Push-Test durch (`ruheSperre_`).
+- **Helfer fällt weg:** Wird ein Mitglied deaktiviert, gibt die App seine laufenden P1-Fälle automatisch zurück (Mithelfer werden gefragt, sonst wieder offen); bei gesicherten Hunden wird die Leitung informiert (`wegfallRueckgabe_`).
+- **Freie Plätze:** Zusage bzw. telefonische Zuordnung zieht beim Tierheim/der Pflegestelle mit App-Zugang einen Platz ab; Absage oder Zielwechsel gibt ihn zurück (`platzZaehlen_`, Verlauf-Eintrag).
+- **Qualifikation:** Die Regionalleitung prüft die selbst eingetragene Qualifikation und gibt sie frei (`quali_freigabe`, `profil.qualiGeprueft`); Anzeige im Konto mit „geprüft von … am …“. Eine geänderte Angabe muss neu geprüft werden.
+- Noch offen (entschieden): PDF-Anhänge, Statistik-Seite, Meldungen zusammenführen, Archiv, wöchentliche Datensicherung, Bedingungen bei der Annahme (Text fehlt), Datenschutz-Unterlagen (Verantwortlicher klären), Probelauf, Handbuch.
+
 ## Demo
 - Eigener Link zum Verschicken (`…/demo/`), gelbes Band „Demo-Modus – Beispieldaten, nur auf diesem
   Gerät gespeichert“, Schnell-Anmeldung je Rolle: Demo Admin, Rita Regional (Regionalleiterin),

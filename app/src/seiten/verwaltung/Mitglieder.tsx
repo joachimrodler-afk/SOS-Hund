@@ -15,7 +15,7 @@ import { PinAnzeige } from './Zugaenge';
 
 const ROLLEN: Rolle[] = ['mitglied', 'regionalleiter', 'behoerde', 'tierheim', 'pflegestelle', 'admin'];
 
-function Eintrag({ m, neu, onPin, ziel = false }: { m: Mitglied; neu: () => void; onPin: (p: { name: string; pin: string; telefon: string; email: string }) => void; ziel?: boolean }) {
+function Eintrag({ m, neu, onPin, ziel = false, ichSuper = false }: { m: Mitglied; neu: () => void; onPin: (p: { name: string; pin: string; telefon: string; email: string }) => void; ziel?: boolean; ichSuper?: boolean }) {
   const s = useSitzung()!;
   const alle = useRegionen();
   const admin = s.rolle === 'admin';
@@ -62,6 +62,11 @@ function Eintrag({ m, neu, onPin, ziel = false }: { m: Mitglied; neu: () => void
                 ? <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-semibold text-green-800 dark:bg-green-900/40 dark:text-green-200">P1 frei</span>
                 : <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-300">ohne P1</span>)}
               {m.angemeldet && !m.pushGeraete && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">Push fehlt</span>}
+              {m.profil.qualifikation && (m.profil.qualiGeprueft?.text === m.profil.qualifikation
+                ? <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-semibold text-green-800 dark:bg-green-900/40 dark:text-green-200">Qualifikation geprüft</span>
+                : <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-300">Qualifikation ungeprüft</span>)}
+              {m.superAdmin && <span className="rounded-full bg-himmel-100 px-2 py-0.5 text-xs font-semibold text-himmel-800 dark:bg-slate-700 dark:text-himmel-200">Super-Admin</span>}
+              {m.superVertretung && <span className="rounded-full bg-himmel-100 px-2 py-0.5 text-xs font-semibold text-himmel-800 dark:bg-slate-700 dark:text-himmel-200">Super-Admin-Vertretung</span>}
               {m.angemeldet && !m.profil.einfuehrung && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">Einführung offen</span>}
             </span>
           )}
@@ -99,6 +104,31 @@ function Eintrag({ m, neu, onPin, ziel = false }: { m: Mitglied; neu: () => void
                   <span><b>Freigabe für P1</b> – darf Einsätze übernehmen (am Hund und Einsatzleitung){m.profil.p1 && <span className="block text-xs text-slate-500">erteilt von {m.profil.p1.von} am {datumKurz(m.profil.p1.am)}</span>}</span>
                 </label>
               )}
+              {!ich && (admin || m.rolle === 'mitglied') && m.rolle !== 'behoerde' && !istAufnahme(m.rolle) && (
+                <div className="space-y-1">
+                  <p><b>Erfahrung / Qualifikation:</b> {m.profil.qualifikation || <span className="text-slate-500">nichts eingetragen</span>}</p>
+                  {m.profil.qualifikation && (
+                    <label className="flex items-start gap-2">
+                      <input type="checkbox" className="mt-1 h-5 w-5" disabled={arbeitet} checked={m.profil.qualiGeprueft?.text === m.profil.qualifikation}
+                        onChange={async (e) => {
+                          const an = e.target.checked;
+                          if (!an && !confirm(`Prüfung der Qualifikation von ${m.vorname} zurücknehmen?`)) return;
+                          setArbeitet(true); setFehler('');
+                          try { await api('quali_freigabe', { id: m.id, an }); neu(); } catch (err) { setFehler((err as Error).message); } finally { setArbeitet(false); }
+                        }} />
+                      <span><b>Qualifikation geprüft</b> – erscheint im Profil von {m.vorname}{m.profil.qualiGeprueft?.text === m.profil.qualifikation && <span className="block text-xs text-slate-500">geprüft von {m.profil.qualiGeprueft.von} am {datumKurz(m.profil.qualiGeprueft.am)}</span>}{m.profil.qualiGeprueft && m.profil.qualiGeprueft.text !== m.profil.qualifikation && <span className="block text-xs text-amber-700 dark:text-amber-300">Angabe wurde geändert – bitte neu prüfen</span>}</span>
+                    </label>
+                  )}
+                </div>
+              )}
+              {ichSuper && m.rolle === 'admin' && m.aktiv && !m.superAdmin && (
+                <Knopf art="leise" className="w-full" laedt={arbeitet} onClick={async () => {
+                  const an = !m.superVertretung;
+                  if (!confirm(an ? `${m.vorname} ${m.nachname} als Vertretung des Super-Admins festlegen? Eine bisherige Vertretung wird ersetzt.` : `Vertretung von ${m.vorname} zurücknehmen?`)) return;
+                  setArbeitet(true); setFehler('');
+                  try { await api('super_vertretung', { id: an ? m.id : '' }); neu(); } catch (err) { setFehler((err as Error).message); } finally { setArbeitet(false); }
+                }}>{m.superVertretung ? 'Vertretung des Super-Admins zurücknehmen' : 'Als Vertretung des Super-Admins festlegen'}</Knopf>
+              )}
               {m.angemeldet && !m.pushGeraete && m.rolle !== 'behoerde' && !istAufnahme(m.rolle) && (
                 <p className="text-xs text-amber-800 dark:text-amber-200">Kein Gerät mit Push-Benachrichtigungen – {m.vorname} bekommt Alarme nicht mit. Bitte Push in der App einschalten lassen.</p>
               )}
@@ -108,7 +138,7 @@ function Eintrag({ m, neu, onPin, ziel = false }: { m: Mitglied; neu: () => void
               {fehler && <Hinweis art="fehler">{fehler}</Hinweis>}
               <div className="flex flex-wrap gap-2">
                 {!ich && <Knopf art="sekundaer" onClick={pin}><Icon name="schloss" className="h-4 w-4" /> Neuer PIN</Knopf>}
-                {!ich && <Knopf art={m.aktiv ? 'gefahr' : 'sekundaer'} laedt={arbeitet} onClick={() => aendern({ aktiv: !m.aktiv })}>{m.aktiv ? 'Deaktivieren' : 'Aktivieren'}</Knopf>}
+                {!ich && <Knopf art={m.aktiv ? 'gefahr' : 'sekundaer'} laedt={arbeitet} onClick={() => { if (m.aktiv && !confirm(`${m.vorname} ${m.nachname} deaktivieren? Die Person wird abgemeldet. Laufende Einsätze, die sie als P1 leitet, gibt die App automatisch zurück – Mithelfer werden gefragt, sonst ist der Fall wieder offen.`)) return; void aendern({ aktiv: !m.aktiv }); }}>{m.aktiv ? 'Deaktivieren' : 'Aktivieren'}</Knopf>}
                 {admin && !m.aktiv && !ich && <Knopf art="gefahr" onClick={loeschen}><Icon name="muell" className="h-4 w-4" /> Löschen</Knopf>}
               </div>
             </>
@@ -221,6 +251,8 @@ function Inhalt() {
   const zielId = params.get('id') ?? '';
   if (fehler) return <Fehler fehler={fehler} nochmal={neu} />;
   if (laedt && !daten) return <Laden />;
+  const ichM = (daten ?? []).find((m) => m.id === s.mitgliedId);
+  const ichSuper = !!ichM && (ichM.superAdmin || !!ichM.superVertretung);
   const schluessel = (m: Mitglied) => (sortierung === 'vorname' ? `${m.vorname} ${m.nachname}` : `${m.nachname} ${m.vorname}`);
   const liste = (daten ?? [])
     .filter((m) => (!rolle || m.rolle === rolle) && `${m.vorname} ${m.nachname} ${m.organisation}`.toLowerCase().includes(suche.toLowerCase()))
@@ -248,7 +280,7 @@ function Inhalt() {
       </div>
       <p className="text-sm text-slate-500">{liste.length} Zugänge · {liste.filter((m) => m.aktiv && m.rolle !== 'behoerde' && !istAufnahme(m.rolle) && m.verfuegbar).length} einsatzbereit</p>
       <div className="karte divide-y divide-himmel-100 overflow-hidden dark:divide-slate-700">
-        {liste.map((m) => <Eintrag key={m.id} m={m} neu={() => void neu()} onPin={setPin} ziel={m.id === zielId} />)}
+        {liste.map((m) => <Eintrag key={m.id} m={m} neu={() => void neu()} onPin={setPin} ziel={m.id === zielId} ichSuper={ichSuper} />)}
       </div>
     </div>
   );

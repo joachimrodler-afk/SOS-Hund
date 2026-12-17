@@ -22,19 +22,21 @@ function Inhalt({ id }: { id: string }) {
   const k = ab.saetze;
   // Behördenaufträge: Rechnung immer an die Behörde (zu Händen des Ansprechpartners, mit Aktenzeichen)
   const em = ab.empfaenger;
-  const empfaenger = em?.art === 'behoerde'
+  const empfaenger = em && em.art !== 'auftraggeber'
     ? [em.name, em.zuHaenden ? `z. Hd. ${em.zuHaenden}` : '', em.aktenzeichen ? `Az. ${em.aktenzeichen}` : '', em.strasse, [em.plz, em.ort].filter(Boolean).join(' ')].filter(Boolean) as string[]
     : [ag.organisation, ag.name, ag.strasse, [ag.plz, ag.ort].filter(Boolean).join(' ')].filter(Boolean) as string[];
-  const mailText = `Guten Tag ${ag.name ?? ''},\n\nanbei unsere Rechnung ${ab.nummer} für den Einsatz ${a.nummer} (${a.details.beschreibung ?? ''}).\nBetrag: ${euro(ab.brutto)}\n\n${ab.fuss}\n\nViele Grüße\n${ab.netzwerk}`;
+  const mailAn = em && em.art !== 'auftraggeber' ? em.email : ag.email;
+  const mailName = em && em.art !== 'auftraggeber' ? (em.zuHaenden || em.name) : ag.name;
+  const mailText = `Guten Tag ${mailName ?? ''},\n\nanbei unsere Rechnung ${ab.nummer} für den Einsatz ${a.nummer} (${a.details.beschreibung ?? ''}).\nBetrag: ${euro(ab.brutto)}\n\n${ab.fuss}\n\nViele Grüße\n${ab.netzwerk}`;
 
   return (
     <div className="space-y-4">
       <div className="nicht-drucken flex flex-wrap gap-2">
         <button onClick={() => window.print()} className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-himmel-700 px-4 font-semibold text-white"><Icon name="drucker" className="h-5 w-5" /> Drucken / als PDF speichern</button>
-        {ag.email && s?.rolle !== 'behoerde' && (
-          <a href={`mailto:${ag.email}?subject=${encodeURIComponent(`Rechnung ${ab.nummer}`)}&body=${encodeURIComponent(mailText)}`}
+        {mailAn && s?.rolle !== 'behoerde' && (
+          <a href={`mailto:${mailAn}?subject=${encodeURIComponent(`Rechnung ${ab.nummer}`)}&body=${encodeURIComponent(mailText)}`}
             className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-white px-4 font-semibold text-himmel-800 ring-1 ring-himmel-300 dark:bg-slate-800 dark:text-himmel-100">
-            <Icon name="sprechblase" className="h-5 w-5" /> E-Mail an {ag.name || 'Melder'}
+            <Icon name="sprechblase" className="h-5 w-5" /> E-Mail an {mailName || 'Empfänger'}
           </a>
         )}
       </div>

@@ -19,6 +19,8 @@ interface FallStandDaten {
     absender: string; fuss: string; netzwerk: string; empfaenger: { name?: string; organisation?: string };
     posten: { name: string; stunden: number; km: number; stauMin: number; betrag: number }[];
   } | null;
+  /** Rechnung geht an jemand anderen (z. B. Halter oder Gemeinde) */
+  rechnungAnAndere?: boolean;
 }
 
 const SCHRITTE: { status: Status[]; text: string }[] = [
@@ -140,6 +142,10 @@ export default function FallStand() {
             <p>Geschätzt {euro(f.kosten.prognose.von)} bis {euro(f.kosten.prognose.bis)}. Die Rechnung erscheint hier nach dem Einsatz.</p>
             <Link to="/kosten" className="font-semibold text-himmel-700 underline dark:text-himmel-300">So setzen sich die Kosten zusammen</Link>
           </section>
+        )}
+
+        {f.rechnungAnAndere && (
+          <section className="karte p-4 text-sm"><p>Die Kosten dieses Einsatzes werden nicht Ihnen in Rechnung gestellt.</p></section>
         )}
 
         {r && (

@@ -117,7 +117,7 @@ function Angemeldet({ d, neu }: { d: StartDaten; neu: () => void }) {
 
       {!istAufnahme(s.rolle) && reiter === 'offen' && meine.length > 0 && (
         <section className="space-y-2">
-          <h2 className="font-bold">Meine laufenden Anfragen</h2>
+          <h2 className="font-bold">Meine laufenden Einsätze</h2>
           {meine.map((a) => <AnfrageZeile key={a.id} a={a} />)}
         </section>
       )}

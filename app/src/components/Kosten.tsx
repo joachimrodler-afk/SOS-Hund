@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
 import { euro, postenBetrag, zahlDe } from '../lib/kosten';
-import type { AnfrageDetail, KostenPosten, KostenSaetze } from '../lib/model';
+import type { Adresse, AnfrageDetail, Auftraggeber, KostenPosten, KostenSaetze, RechnungAn, RechnungAnArt } from '../lib/model';
 import { Icon } from './Icon';
 import { Hinweis, Knopf } from './ui';
 import { klassen } from '../lib/helfer';
@@ -105,6 +105,7 @@ export function KostenAbschnitt({ a, setA }: { a: AnfrageDetail; setA: (a: Anfra
           <span className="block text-xs text-slate-500">{euro(saetze.stunde)} je Helfer und Stunde, {euro(saetze.km)} je km{saetze.pauschale ? `, ${euro(saetze.pauschale)} Pauschale je Helfer` : ''}</span>
         </p>
       )}
+      {a.quelle !== 'behoerde' && <RechnungAn a={a} setA={setA} darf={darf} />}
       {!edit && !ab && (
         <div className="space-y-1 text-sm">
           <p className="font-semibold">Angaben der Helfer</p>
@@ -172,5 +173,59 @@ export function KostenAbschnitt({ a, setA }: { a: AnfrageDetail; setA: (a: Anfra
       ) : <p className="text-sm text-slate-500">Noch nicht abgerechnet.</p>}
     </section>
     </AufgabeSperre>
+  );
+}
+
+const RECHNUNG_AN_NAME: Record<RechnungAnArt, string> = { auftraggeber: 'Auftraggeber (Melder)', halter: 'Hundehalter', gemeinde: 'Gemeinde / Behörde', sonstige: 'Sonstige' };
+
+/** Rechnungsempfänger (Entscheidung 8.7): bei Fundhunden z. B. Halter oder Gemeinde statt des Melders */
+function RechnungAn({ a, setA, darf }: { a: AnfrageDetail; setA: (a: AnfrageDetail) => void; darf: boolean }) {
+  const r = a.details.rechnungAn;
+  const ag: Partial<Auftraggeber> = a.details.auftraggeber ?? {};
+  const ad: Partial<Adresse> = a.details.adresse ?? {};
+  const [form, setForm] = useState<RechnungAn | null>(null);
+  const [laedt, setLaedt] = useState(false);
+  const [fehler, setFehler] = useState('');
+  const art: RechnungAnArt = r?.art ?? 'auftraggeber';
+  const anzeige = art === 'auftraggeber' ? [ag.organisation, ag.name].filter(Boolean).join(', ')
+    : art === 'halter' ? (r?.name || ad.halter || 'Halter (Name fehlt)') : [r?.name, r?.zuHaenden && `z. Hd. ${r.zuHaenden}`].filter(Boolean).join(', ');
+  async function speichern(e: React.FormEvent) {
+    e.preventDefault(); setLaedt(true); setFehler('');
+    try { setA(await api<AnfrageDetail>('rechnung_empfaenger', { id: a.id, ...form })); setForm(null); } catch (err) { setFehler((err as Error).message); } finally { setLaedt(false); }
+  }
+  const feld = (k: keyof RechnungAn, label: string, extra: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
+    <label className="block text-xs font-semibold">{label}<input className="eingabe mt-0.5" value={String(form?.[k] ?? '')} onChange={(e) => setForm({ ...form!, [k]: e.target.value })} {...extra} /></label>
+  );
+  return (
+    <div className="rounded-xl bg-himmel-50 p-3 text-sm dark:bg-slate-800">
+      {!form ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span><b>Rechnung an:</b> {RECHNUNG_AN_NAME[art]}{anzeige ? ` – ${anzeige}` : ''}</span>
+          {darf && <Knopf art="leise" className="min-h-9 px-2 text-sm" onClick={() => setForm({ art, name: r?.name ?? '', zuHaenden: r?.zuHaenden ?? '', strasse: r?.strasse ?? '', plz: r?.plz ?? '', ort: r?.ort ?? '', email: r?.email ?? '' })}>ändern</Knopf>}
+        </div>
+      ) : (
+        <form onSubmit={speichern} className="space-y-2">
+          <p className="font-semibold">Wer bekommt die Rechnung?</p>
+          <div className="grid grid-cols-2 gap-1">
+            {(Object.keys(RECHNUNG_AN_NAME) as RechnungAnArt[]).map((k) => (
+              <button type="button" key={k} onClick={() => setForm({ ...form, art: k, ...(k === 'halter' && !form.name ? { name: ad.halter ?? '', strasse: ad.strasse ?? '', plz: ad.plz ?? '', ort: ad.ort ?? '', email: ad.halterEmail ?? '' } : {}) })}
+                className={klassen('min-h-10 rounded-lg px-2 text-xs font-semibold ring-1', form.art === k ? 'bg-himmel-700 text-white ring-himmel-700' : 'bg-white ring-himmel-200 dark:bg-slate-900 dark:ring-slate-600')}>{RECHNUNG_AN_NAME[k]}</button>
+            ))}
+          </div>
+          {form.art === 'auftraggeber' ? <p className="text-xs text-slate-500">Die Rechnung geht an den Auftraggeber aus der Meldung.</p> : (
+            <div className="grid grid-cols-2 gap-2">
+              <div className="col-span-2">{feld('name', form.art === 'gemeinde' ? 'Gemeinde / Behörde *' : form.art === 'halter' ? 'Name des Halters' : 'Name *', { maxLength: 100 })}</div>
+              {form.art !== 'halter' && <div className="col-span-2">{feld('zuHaenden', 'zu Händen (z. B. Ordnungsamt)', { maxLength: 80 })}</div>}
+              <div className="col-span-2">{feld('strasse', 'Straße und Hausnummer', { maxLength: 100 })}</div>
+              {feld('plz', 'PLZ', { inputMode: 'numeric', maxLength: 5 })}
+              {feld('ort', 'Ort', { maxLength: 60 })}
+              <div className="col-span-2">{feld('email', 'E-Mail (für den Versand)', { type: 'email', maxLength: 80 })}</div>
+            </div>
+          )}
+          {fehler && <Hinweis art="fehler">{fehler}</Hinweis>}
+          <div className="flex gap-2"><Knopf art="leise" onClick={() => setForm(null)}>Abbrechen</Knopf><Knopf type="submit" laedt={laedt}>Speichern</Knopf></div>
+        </form>
+      )}
+    </div>
   );
 }

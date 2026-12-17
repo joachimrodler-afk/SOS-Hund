@@ -6,7 +6,7 @@ import {
   type AmpelBereich, type AmpelFarbe, type Einsatz, type EinsatzRolle, type MaterialPosten,
 } from '../lib/einsatz';
 import { klassen } from '../lib/helfer';
-import { fuerHund, type AnfrageDetail, type Einstellungen, type Mitglied } from '../lib/model';
+import { fuerHund, LAUFEND, type AnfrageDetail, type Einstellungen, type Mitglied } from '../lib/model';
 import { AusruestungAuswahl } from './Ausruestung';
 import { useSitzung } from '../lib/sitzung';
 import { TelLink } from './Anfrage';
@@ -125,7 +125,8 @@ export const leereAmpel = (e?: Einsatz): AmpelWerte =>
 export const ampelVollstaendig = (w: AmpelWerte) => AMPEL.every((b) => !!w[b.id]?.farbe);
 
 /** Die drei Felder der Gefahrenbeurteilung (Hund, Mensch, Gelände) – antippen wechselt die Farbe */
-export function AmpelFelder({ werte, darf, laedt, aendern }: { werte: AmpelWerte; darf: boolean; laedt?: boolean; aendern: (neu: AmpelWerte) => Promise<unknown> | void }) {
+const hoeher: Record<AmpelFarbe, AmpelFarbe> = { '': 'gruen', gruen: 'gelb', gelb: 'rot', rot: 'rot' };
+export function AmpelFelder({ werte, darf, laedt, aendern, nurHoch }: { werte: AmpelWerte; darf: boolean; laedt?: boolean; aendern: (neu: AmpelWerte) => Promise<unknown> | void; nurHoch?: boolean }) {
   const [notizFuer, setNotizFuer] = useState<AmpelBereich | null>(null);
   return (
     <div className="space-y-2">
@@ -134,8 +135,16 @@ export function AmpelFelder({ werte, darf, laedt, aendern }: { werte: AmpelWerte
           const w = werte[x.id];
           return (
             <div key={x.id} className="space-y-1">
-              <button type="button" disabled={!darf || laedt} aria-label={`${x.titel}: ${w.farbe ? AMPEL_NAME[w.farbe as Exclude<AmpelFarbe, ''>] : 'nicht eingeschätzt'}${darf ? ' – antippen zum Ändern' : ''}`}
-                onClick={() => void aendern({ ...werte, [x.id]: { ...w, farbe: naechsteFarbe[w.farbe] } })}
+              <button type="button" disabled={!darf || laedt || (nurHoch && w.farbe === 'rot')} aria-label={`${x.titel}: ${w.farbe ? AMPEL_NAME[w.farbe as Exclude<AmpelFarbe, ''>] : 'nicht eingeschätzt'}${darf ? ' – antippen zum Ändern' : ''}`}
+                onClick={() => {
+                  if (nurHoch) {
+                    const neu = hoeher[w.farbe];
+                    if (!confirm(`${x.titel} auf „${AMPEL_NAME[neu as Exclude<AmpelFarbe, ''>]}“ hochstufen? Die Regionalleitung wird informiert. Zurückstufen kann nur sie.`)) return;
+                    void aendern({ ...werte, [x.id]: { ...w, farbe: neu } });
+                    return;
+                  }
+                  void aendern({ ...werte, [x.id]: { ...w, farbe: naechsteFarbe[w.farbe] } });
+                }}
                 className={klassen('flex min-h-16 w-full flex-col items-center justify-center rounded-xl p-2 text-center font-bold', AMPEL_KLASSE[w.farbe], darf && !w.farbe && 'ring-2 ring-dashed ring-slate-300')}>
                 {x.titel}
                 <span className="text-xs font-semibold opacity-90">{w.farbe ? AMPEL_NAME[w.farbe as Exclude<AmpelFarbe, ''>] : darf ? 'antippen' : 'offen'}</span>
@@ -155,7 +164,7 @@ export function AmpelFelder({ werte, darf, laedt, aendern }: { werte: AmpelWerte
           );
         })}
       </div>
-      {darf && <p className="text-xs text-slate-500">Antippen wechselt: grün (geringe Gefahr) → gelb (Vorsicht) → rot (hohe Gefahr) → offen.</p>}
+      {darf && <p className="text-xs text-slate-500">{nurHoch ? 'Als P1 kannst du die Ampel im Einsatz hochstufen: antippen = eine Stufe höher (grün → gelb → rot).' : 'Antippen wechselt: grün (geringe Gefahr) → gelb (Vorsicht) → rot (hohe Gefahr) → offen.'}</p>}
       <AmpelDokument />
     </div>
   );
@@ -253,6 +262,8 @@ export function EinsatzPlanung({ a, setA }: { a: AnfrageDetail; setA: (a: Anfrag
   }
 
   const alleAmpel = () => leereAmpel(e);
+  // P1 darf im laufenden Einsatz hochstufen (Entscheidung 8.2)
+  const p1Hoch = a.uebernommenVon === s.mitgliedId && LAUFEND.includes(a.status);
   const ges = gesamtAmpel(e);
   const pack = packliste(e);
 
@@ -262,8 +273,8 @@ export function EinsatzPlanung({ a, setA }: { a: AnfrageDetail; setA: (a: Anfrag
       {fehler && <Hinweis art="fehler">{fehler}</Hinweis>}
 
       <Abschnitt titel="Gefahrenbeurteilung (Ampel)" kurz={ges ? AMPEL_NAME[ges] : undefined}>
-        {!a.rechte.leiten && <p className="text-xs text-slate-500">Eingeschätzt von der Regionalleitung – ändern kann sie nur die Regionalleitung.</p>}
-        <AmpelFelder werte={alleAmpel()} darf={darf && !!a.rechte.leiten} laedt={arbeitet === 'ampel'} aendern={(neu) => speichern('ampel', { ampel: neu })} />
+        {!a.rechte.leiten && !p1Hoch && <p className="text-xs text-slate-500">Eingeschätzt von der Regionalleitung – ändern kann sie nur die Regionalleitung.</p>}
+        <AmpelFelder werte={alleAmpel()} darf={darf && (!!a.rechte.leiten || p1Hoch)} nurHoch={!a.rechte.leiten && p1Hoch} laedt={arbeitet === 'ampel'} aendern={(neu) => speichern('ampel', { ampel: neu })} />
       </Abschnitt>
 
       <Abschnitt titel="Rollen und Material" kurz={a.team.map((t) => t.einsatzRolle || '–').join(' · ')} aktion={imTeam && darf && a.uebernommenVon !== s.mitgliedId && (

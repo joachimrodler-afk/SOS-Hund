@@ -137,6 +137,9 @@ var AKTIONEN = {
   aufgabe_setzen: { recht: 'angemeldet', fn: aufgabeSetzen_ },
   helfer_benoetigt: { recht: 'leitung', fn: helferBenoetigtSetzen_ },
   p1_freigabe: { recht: 'leitung', fn: p1Freigabe_ },
+  quali_freigabe: { recht: 'leitung', fn: qualiFreigabe_ },
+  rechnung_empfaenger: { recht: 'leitung', fn: rechnungEmpfaengerSetzen_ },
+  super_vertretung: { recht: 'admin', fn: superVertretung_ },
   falle_kontrolle: { recht: 'angemeldet', fn: falleKontrolle_ },
   verbleib_setzen: { recht: 'angemeldet', fn: verbleibSetzen_ },
   folgefall_anlegen: { recht: 'helfer', fn: folgefallAnlegen_ },
@@ -402,6 +405,27 @@ function leitetRegion_(s, region) {
   return s.rolle === 'regionalleiter' && !!region && s.regionen.indexOf(region) >= 0;
 }
 
+/**
+ * Datenschutz: Helfer außerhalb des Teams (vor der Übernahme alle Helfer der Region) sehen nur Ort, Hund und Ampel.
+ * Kontaktdaten, genaue Adresse und genaue Lage bekommen Team, Regionalleitung und wer den Fall angelegt hat.
+ */
+function kontaktGesperrt_(a, s) {
+  return !!s && istHelfer_(s) && !leitetRegion_(s, a.region) && !imTeam_(a, s.mitgliedId) && a.erstelltVon !== s.mitgliedId;
+}
+function lageGrob_(x) { return x ? Math.round(Number(x) * 100) / 100 : x; }
+function kontakteEntfernen_(o) {
+  var dt = o.details, ad = dt.adresse || {}, ag = dt.auftraggeber || {};
+  dt.adresse = { plz: ad.plz || '', ort: ad.ort || '', lat: lageGrob_(ad.lat), lon: lageGrob_(ad.lon) };
+  dt.auftraggeber = { organisation: ag.organisation || '' };
+  delete dt.statusToken; delete dt.rechnungAn;
+  if (dt.kosten) dt.kosten = { prognose: dt.kosten.prognose, kategorie: dt.kosten.kategorie }; delete dt.protokoll; delete dt.weitereProtokolle;
+  if (dt.einsatz) delete dt.einsatz.kontakte;
+  o.verlauf.forEach(function (v) { v.notiz = ''; });
+  o.lat = lageGrob_(o.lat); o.lon = lageGrob_(o.lon);
+  o.kontaktGesperrt = true;
+  return o;
+}
+
 /** Darf die Sitzung diese Anfrage sehen? (Zeile aus dem Blatt Anfragen) */
 function darfSehen_(a, s) {
   if (!s) return false;
@@ -570,6 +594,16 @@ function profilSpeichern_(d, s) {
       if (d.profil !== undefined) {
         var p = d.profil || {}, alt = profil_(r); // zusammenführen: andere Angaben (z. B. eines Tierheims) bleiben erhalten
         alt.qualifikation = String(p.qualifikation || '').slice(0, 300);
+        // geänderte Qualifikation muss erneut geprüft werden
+        if (alt.qualiGeprueft && alt.qualiGeprueft.text !== alt.qualifikation) delete alt.qualiGeprueft;
+        // Ruhezeit (z. B. 22:00–07:00): dann kommen nur Push-Nachrichten zu akuten Fällen durch
+        if (p.ruhe !== undefined) {
+          var rv = p.ruhe && String(p.ruhe.von || ''), rb = p.ruhe && String(p.ruhe.bis || '');
+          if (rv && rb) {
+            if (!/^\d{2}:\d{2}$/.test(rv) || !/^\d{2}:\d{2}$/.test(rb) || rv === rb) throw fehler_('Bitte eine gültige Ruhezeit angeben (z. B. 22:00 bis 07:00)', 400);
+            alt.ruhe = { von: rv, bis: rb };
+          } else delete alt.ruhe;
+        }
         alt.fahrzeug = !!p.fahrzeug;
         if (p.ausruestung !== undefined) alt.ausruestung = materialListe_(p.ausruestung);
         // Wohnort-PLZ (freiwillig): Punkt auf der Karte der Regionalleitung, keine genaue Adresse
@@ -604,22 +638,40 @@ function profil_(m) {
 }
 
 function mitgliedOeffentlich_(m, mitSitzung) {
-  var su = superAdmin_();
+  var su = superAdmin_(), sv = superVertretungId_();
   var o = {
     id: m.id, vorname: m.vorname, nachname: m.nachname, rolle: m.rolle, regionen: liste_(m.regionen),
     telefon: zelle_(m.telefon), email: m.email || '', organisation: m.organisation || '',
     aktiv: String(m.aktiv) === 'true', verfuegbar: String(m.verfuegbar) !== 'false', profil: profil_(m),
-    superAdmin: !!su && m.id === su, letzteAnmeldung: zelle_(m.letzteAnmeldung),
+    superAdmin: !!su && m.id === su, superVertretung: !!sv && m.id === sv, letzteAnmeldung: zelle_(m.letzteAnmeldung),
   };
   if (mitSitzung) o.angemeldet = !!o.letzteAnmeldung || !!mitSitzung[m.id];
   return o;
 }
 
 function superAdmin_() { return String(prop_('SUPER_ADMIN') || '').trim(); }
+function superVertretungId_() { return String(prop_('SUPER_VERTRETUNG') || '').trim(); }
+/** Super-Admin und seine Vertretung (beide nur von sich selbst bzw. gegenseitig änderbar) */
+function superAdmins_() { return [superAdmin_(), superVertretungId_()].filter(Boolean); }
+
+/** Super-Admin (oder Vertretung) legt einen Admin als Vertretung fest bzw. nimmt sie zurück (id leer) */
+function superVertretung_(d, s) {
+  if (superAdmins_().indexOf(s.mitgliedId) < 0) throw fehler_('Die Vertretung legt nur der Super-Admin fest', 403);
+  var id = String(d.id || '').trim();
+  if (id) {
+    var m = mitgliedNachId_(id);
+    if (!m || m.rolle !== 'admin' || String(m.aktiv) !== 'true') throw fehler_('Vertretung kann nur ein aktiver Admin sein', 400);
+    if (id === superAdmin_()) throw fehler_('Das ist bereits der Super-Admin', 400);
+  }
+  PropertiesService.getScriptProperties().setProperty('SUPER_VERTRETUNG', id);
+  protokoll_(s, id ? 'Super-Admin-Vertretung festgelegt: ' + id : 'Super-Admin-Vertretung entfernt', '');
+  if (id) pushSenden_('verwaltung', 'Vertretung des Super-Admins', 'Du bist jetzt Vertretung des Super-Admins.', '#/verwaltung/mitglieder', null, [id]);
+  return { vertretung: id };
+}
 
 function superSchutz_(zielId, s) {
-  var su = superAdmin_();
-  if (su && zielId === su && (!s || s.mitgliedId !== su)) throw fehler_('Der Super-Admin kann nur von sich selbst geändert werden', 403);
+  var su = superAdmins_();
+  if (su.indexOf(zielId) >= 0 && (!s || su.indexOf(s.mitgliedId) < 0)) throw fehler_('Der Super-Admin und seine Vertretung können nur von sich selbst geändert werden', 403);
 }
 
 /** Regionalleiter sehen nur Mitglieder und Behörden ihrer Regionen */
@@ -700,9 +752,25 @@ function mitgliedAendern_(d, s) {
       return r;
     });
   });
-  if (d.aktiv === false) sitzungenEntfernen_(d.id);
+  if (d.aktiv === false) { sitzungenEntfernen_(d.id); wegfallRueckgabe_(m, s); }
   else sitzungCacheLeeren_(d.id);
   return true;
+}
+
+/**
+ * Helfer fällt weg (deaktiviert): laufende Fälle, die er als P1 leitet, werden automatisch zurückgegeben –
+ * mit Team fragt die App die Mithelfer, sonst ist der Fall wieder offen. Gesicherte Fälle meldet die App der Leitung.
+ */
+function wegfallRueckgabe_(m, s) {
+  var name = m.vorname + ' ' + m.nachname;
+  var system = { mitgliedId: '', rolle: 'admin', regionen: [], name: 'Automatisch' };
+  zeilen_('Anfragen').filter(function (a) { return a.uebernommenVon === m.id && LAUFEND.indexOf(a.status) >= 0; }).forEach(function (a) {
+    if (LAUFEND_FRUEH.indexOf(a.status) >= 0) {
+      anfrageZurueckgeben_({ id: a.id, notiz: name + ' wurde deaktiviert (von ' + s.name + ')' }, system);
+    } else {
+      pushAnLeitung_([a.region], 'P1 weggefallen: ' + a.nummer, name + ' wurde deaktiviert. Der Hund ist gesichert – bitte den Fall einem anderen Helfer übergeben.', '#/anfragen/' + a.id);
+    }
+  });
 }
 
 function mitgliedLoeschen_(d, s) {
@@ -1363,6 +1431,7 @@ function anfrageKurz_(a, s) {
     abbruchAnfrage: d.abbruchAnfrage || null,
     angabeFehlt: !!s && KOSTEN_ANGABE_STATUS.indexOf(a.status) >= 0 && imTeam_(a, s.mitgliedId) && !((d.kosten || {}).angaben || {})[s.mitgliedId],
   };
+  if (kontaktGesperrt_(a, s)) { o.lat = lageGrob_(o.lat); o.lon = lageGrob_(o.lon); }
   return o;
 }
 
@@ -1439,6 +1508,7 @@ function anfrageDetail_(d, s) {
   if (istAufnahme_(s.rolle)) delete o.details.statusToken;
   if (s.rolle === 'behoerde') return behoerdenSicht_(o);
   o.verlauf.forEach(function (v) { delete v.mitgliedId; });
+  if (kontaktGesperrt_(a, s)) kontakteEntfernen_(o);
   return o;
 }
 
@@ -2066,7 +2136,11 @@ function imTeam_(a, id) {
   return a.uebernommenVon === id || helferListe_(a).some(function (h) { return h.id === id; });
 }
 
+var AMPEL_NAME = { hund: 'Hund', mensch: 'Mensch', umgebung: 'Gelände' };
+var FARB_NAME = { rot: 'rot', gelb: 'gelb', gruen: 'grün' };
+
 function einsatzSpeichern_(d, s) {
+  var hochgestuft = [], fall = null;
   mitSperre_(function () {
     var a = anfrageHolen_(d.id);
     if (!darfBearbeiten_(a, s)) throw fehler_('Keine Berechtigung', 403);
@@ -2088,8 +2162,19 @@ function einsatzSpeichern_(d, s) {
         e.material[s.mitgliedId] = materialListe_(d.material);
       }
       if (d.ampel !== undefined) {
-        if (!leitetRegion_(s, a.region)) throw fehler_('Die Gefahrenbeurteilung kann nur die Regionalleitung ändern', 403);
-        e.ampel = ampelPruefen_(d.ampel);
+        var neuAmp = ampelPruefen_(d.ampel);
+        if (!leitetRegion_(s, a.region)) {
+          // P1 darf im Einsatz hochstufen (nie herab); die Leitung wird informiert
+          if (a.uebernommenVon !== s.mitgliedId || LAUFEND.indexOf(a.status) < 0) throw fehler_('Die Gefahrenbeurteilung kann nur die Regionalleitung ändern – im Einsatz darf P1 hochstufen', 403);
+          var rang = function (f) { return f === 'rot' ? 3 : f === 'gelb' ? 2 : f === 'gruen' ? 1 : 0; };
+          var altAmp = e.ampel || {};
+          AMPEL_BEREICHE.forEach(function (b) {
+            var vorher = (altAmp[b] || {}).farbe || '', nachher = neuAmp[b].farbe;
+            if (rang(nachher) < rang(vorher)) throw fehler_('Im Einsatz kann P1 die Ampel nur hochstufen – herabstufen darf die Regionalleitung', 403);
+            if (rang(nachher) > rang(vorher)) hochgestuft.push(AMPEL_NAME[b] + ' ' + (FARB_NAME[vorher] || '–') + ' → ' + FARB_NAME[nachher]);
+          });
+        }
+        e.ampel = neuAmp;
       }
       if (d.kontakte !== undefined) {
         e.kontakte = (Array.isArray(d.kontakte) ? d.kontakte : []).slice(0, 12).map(function (k) {
@@ -2108,6 +2193,11 @@ function einsatzSpeichern_(d, s) {
       return r;
     });
   });
+  if (hochgestuft.length) {
+    fall = anfrageHolen_(d.id);
+    verlauf_(fall.id, s, 'Ampel im Einsatz hochgestuft: ' + hochgestuft.join(', '), '', '');
+    pushAnLeitung_([fall.region], 'Ampel hochgestuft: ' + fall.nummer, s.name + ' (P1): ' + hochgestuft.join(', '), '#/anfragen/' + fall.id, s.mitgliedId);
+  }
   return anfrageDetail_({ id: d.id }, s);
 }
 
@@ -2175,6 +2265,27 @@ function tierheimSpeichern_(d, s) {
   return tierheimDaten_(mitgliedNachId_(id));
 }
 
+/**
+ * Freie Plätze automatisch zählen: bei der Zusage (oder telefonisch zugeordnet) einen Platz abziehen,
+ * wird das Ziel wieder entfernt, gewechselt oder abgelehnt, den Platz zurückgeben. Gilt nur für Ziele mit App-Zugang.
+ */
+function platzZaehlen_(tierheimId, delta) {
+  if (!tierheimId) return null;
+  var ergebnis = null;
+  aktualisiereZeile_('Mitglieder', 'id', tierheimId, function (r) {
+    var p = profil_(r);
+    var vorher = Math.max(0, Number(p.plaetze) || 0);
+    var max = Number(p.plaetzeGesamt) || 999;
+    p.plaetze = Math.max(0, Math.min(max, vorher + delta));
+    ergebnis = { vorher: vorher, nachher: p.plaetze, name: r.organisation || (r.vorname + ' ' + r.nachname) };
+    r.profil = JSON.stringify(p); return r;
+  });
+  return ergebnis;
+}
+function platzVermerk_(a, s, e) {
+  if (e && e.vorher !== e.nachher) verlauf_(a.id, s, 'Freie Plätze ' + e.name + ': ' + e.vorher + ' → ' + e.nachher + ' (automatisch)', '', '');
+}
+
 /** Transportziel einer Anfrage setzen oder entfernen (Team und Regionalleitung) */
 function transportSetzen_(d, s) {
   var a = anfrageHolen_(d.id);
@@ -2196,18 +2307,25 @@ function transportSetzen_(d, s) {
   var nr = hundNr_(details_(a), d.hund);
   var mehrere = hundZahl_(details_(a)) > 1;
   aufgabeSichern_(a, s, 'unterbringung');
+  var platzAlt = '', platzNeu = '';
   mitSperre_(function () {
     aktualisiereZeile_('Anfragen', 'id', a.id, function (r) {
       var j = details_(r);
+      var alt = zielVon_(j, nr);
+      if (alt && alt.platzGezaehlt) platzAlt = alt.tierheimId;
       zielSetzen_(j, nr, th ? { tierheimId: th.id, art: th.art || 'tierheim', verzeichnisId: th.verzeichnisId || '', name: th.name, telefon: th.telefon, strasse: th.strasse, plz: th.plz, ort: th.ort,
         gewaehltVon: s.name, gewaehltAm: jetzt_(), notiz: txtFeld_(d.notiz, 200),
         zusage: direkt ? 'zugeordnet' : 'angefragt', zusageVon: direkt ? s.name : '', zusageAm: direkt ? jetzt_() : '', telefonisch: direkt, hund: nr } : null);
       if (th) j.kartenZiele = []; // Vorauswahl auf der Karte ist erledigt, sobald ein Ziel feststeht
+      var neuZ = zielVon_(j, nr);
+      if (neuZ && direkt && th.id) { neuZ.platzGezaehlt = true; platzNeu = th.id; }
       r.json = JSON.stringify(j);
       r.geaendert = txt_(jetzt_());
       return r;
     });
     verlauf_(a.id, s, (mehrere ? 'Hund ' + nr + ' – ' : '') + (th ? 'Transportziel: ' + th.name + (direkt ? ' (telefonisch geklärt, zugeordnet)' : ' (in der App angefragt)') : 'Transportziel entfernt'), '', d.notiz);
+    platzVermerk_(a, s, platzZaehlen_(platzAlt, +1));
+    platzVermerk_(a, s, platzZaehlen_(platzNeu, -1));
   });
   var pfad = '#/anfragen/' + a.id, kurz = a.nummer + (mehrere ? ' (Hund ' + nr + ')' : '') + ': ' + (details_(a).beschreibung || '');
   if (th && th.id) {
@@ -2281,15 +2399,19 @@ function aufnahmeAntworten_(d, s) {
   if (telefonisch) aufgabeSichern_(a, s, 'unterbringung');
   if (['abgeschlossen', 'abgebrochen', 'verworfen'].indexOf(a.status) >= 0) throw fehler_('Der Fall ist bereits beendet', 400);
   var notiz = txtFeld_(d.notiz, 200);
+  var platzDelta = 0;
   mitSperre_(function () {
     aktualisiereZeile_('Anfragen', 'id', a.id, function (r) {
       var j = details_(r), z = zielVon_(j, nr);
       if (!z) throw fehler_('Noch kein Transportziel gewählt', 400);
       z.zusage = zusage; z.zusageVon = s.name; z.zusageAm = jetzt_();
       z.zusageNotiz = notiz; z.telefonisch = telefonisch;
+      if (z.tierheimId && zusage === 'zugesagt' && !z.platzGezaehlt) { z.platzGezaehlt = true; platzDelta = -1; }
+      else if (z.tierheimId && zusage === 'abgelehnt' && z.platzGezaehlt) { z.platzGezaehlt = false; platzDelta = +1; }
       r.json = JSON.stringify(j); r.geaendert = txt_(jetzt_()); return r;
     });
     verlauf_(a.id, s, (mehrere ? 'Hund ' + nr + ' – ' : '') + (zusage === 'zugesagt' ? 'Aufnahme zugesagt: ' : 'Aufnahme abgelehnt: ') + tr.name + (telefonisch ? ' (telefonisch)' : ''), '', notiz);
+    if (platzDelta) platzVermerk_(a, s, platzZaehlen_(tr.tierheimId, platzDelta));
   });
   if (selbst) {
     var team = [a.uebernommenVon].concat(helferListe_(a).map(function (h) { return h.id; })).filter(Boolean);
@@ -2377,6 +2499,27 @@ function p1Freigabe_(d, s) {
   });
   protokoll_(s, an ? 'P1-Freigabe erteilt: ' + m.vorname + ' ' + m.nachname : 'P1-Freigabe entzogen: ' + m.vorname + ' ' + m.nachname, '');
   if (an) pushSenden_('mitteilungen', 'Freigabe für P1', 'Du kannst jetzt Einsätze übernehmen (P1 – am Hund und Einsatzleitung).', '#/', null, [m.id]);
+  sitzungCacheLeeren_(m.id);
+  return mitgliedOeffentlich_(mitgliedNachId_(m.id));
+}
+
+/** Regionalleitung prüft die selbst eingetragene Qualifikation eines Helfers und gibt sie frei (oder nimmt die Freigabe zurück) */
+function qualiFreigabe_(d, s) {
+  var m = mitgliedNachId_(d.id);
+  if (!m || ['mitglied', 'regionalleiter', 'admin'].indexOf(m.rolle) < 0) throw fehler_('Qualifikationen gibt es nur für Helfer', 400);
+  if (!darfMitgliedVerwalten_(m, s) || m.id === s.mitgliedId) throw fehler_('Keine Berechtigung', 403);
+  var an = d.an === true || d.an === 'true';
+  var text = profil_(m).qualifikation || '';
+  if (an && !text) throw fehler_('Der Helfer hat noch keine Qualifikation eingetragen', 400);
+  mitSperre_(function () {
+    aktualisiereZeile_('Mitglieder', 'id', m.id, function (r) {
+      var p = profil_(r);
+      if (an) p.qualiGeprueft = { text: p.qualifikation || '', von: s.name, am: jetzt_() }; else delete p.qualiGeprueft;
+      r.profil = JSON.stringify(p); return r;
+    });
+  });
+  protokoll_(s, (an ? 'Qualifikation geprüft: ' : 'Qualifikation-Freigabe entzogen: ') + m.vorname + ' ' + m.nachname, '');
+  if (an) pushSenden_('mitteilungen', 'Qualifikation geprüft', 'Deine Qualifikation wurde von ' + s.name + ' geprüft und steht jetzt in deinem Profil.', '#/konto', null, [m.id]);
   sitzungCacheLeeren_(m.id);
   return mitgliedOeffentlich_(mitgliedNachId_(m.id));
 }
@@ -2626,14 +2769,49 @@ function kostenAngabe_(d, s) {
   return anfrageDetail_({ id: d.id }, s);
 }
 
-/** Rechnungsempfänger: bei Behördenaufträgen immer die Behörde, sonst der Auftraggeber */
+var RECHNUNG_AN = ['auftraggeber', 'halter', 'gemeinde', 'sonstige'];
+
+/** Rechnungsempfänger: bei Behördenaufträgen immer die Behörde, sonst wie von der Leitung festgelegt (Standard: Auftraggeber) */
 function rechnungEmpfaenger_(a, j) {
   var ag = j.auftraggeber || {};
+  var fest = a.quelle !== 'behoerde' && j.rechnungAn;
+  if (fest && fest.art === 'halter') {
+    var ad = j.adresse || {};
+    return { art: 'halter', name: fest.name || ad.halter || '', zuHaenden: '', organisation: '', strasse: fest.strasse || ad.strasse || '', plz: fest.plz || ad.plz || '', ort: fest.ort || ad.ort || '', email: fest.email || ad.halterEmail || '' };
+  }
+  if (fest && fest.art !== 'auftraggeber') {
+    return { art: fest.art, name: fest.name || '', zuHaenden: fest.zuHaenden || '', organisation: '', aktenzeichen: fest.aktenzeichen || '', strasse: fest.strasse || '', plz: fest.plz || '', ort: fest.ort || '', email: fest.email || '' };
+  }
   if (a.quelle === 'behoerde') {
     return { art: 'behoerde', name: j.behoerde || ag.organisation || ag.name || '', zuHaenden: ag.ansprechpartner || ag.name || '', aktenzeichen: ag.aktenzeichen || '',
       strasse: ag.strasse || '', plz: ag.plz || '', ort: ag.ort || '' };
   }
-  return { art: 'auftraggeber', name: ag.name || '', zuHaenden: '', organisation: ag.organisation || '', strasse: ag.strasse || '', plz: ag.plz || '', ort: ag.ort || '' };
+  return { art: 'auftraggeber', name: ag.name || '', zuHaenden: '', organisation: ag.organisation || '', strasse: ag.strasse || '', plz: ag.plz || '', ort: ag.ort || '', email: ag.email || '' };
+}
+
+/** Leitung legt fest, an wen die Rechnung geht (z. B. bei Fundhunden: Halter, Gemeinde). Behördenaufträge: immer die Behörde. */
+function rechnungEmpfaengerSetzen_(d, s) {
+  var a = anfrageHolen_(d.id);
+  if (!leitetRegion_(s, a.region)) throw fehler_('Den Rechnungsempfänger legt die Regionalleitung fest', 403);
+  if (a.quelle === 'behoerde') throw fehler_('Bei Behördenaufträgen geht die Rechnung immer an die Behörde', 400);
+  var art = RECHNUNG_AN.indexOf(d.art) >= 0 ? d.art : '';
+  if (!art) throw fehler_('Bitte einen Rechnungsempfänger wählen', 400);
+  var e = { art: art, name: txtFeld_(d.name, 100), zuHaenden: txtFeld_(d.zuHaenden, 80), aktenzeichen: txtFeld_(d.aktenzeichen, 60),
+    strasse: txtFeld_(d.strasse, 100), plz: txtFeld_(d.plz, 5), ort: txtFeld_(d.ort, 60), email: txtFeld_(d.email, 80), von: s.name, am: jetzt_() };
+  if (e.plz && !/^\d{5}$/.test(e.plz)) throw fehler_('Bitte eine gültige Postleitzahl angeben', 400);
+  if ((art === 'gemeinde' || art === 'sonstige') && !e.name) throw fehler_('Bitte den Namen des Rechnungsempfängers angeben', 400);
+  var namen = { auftraggeber: 'Auftraggeber', halter: 'Halter', gemeinde: 'Gemeinde/Behörde', sonstige: 'Sonstige' };
+  mitSperre_(function () {
+    aktualisiereZeile_('Anfragen', 'id', a.id, function (r) {
+      var j = details_(r);
+      if (art === 'auftraggeber') delete j.rechnungAn; else j.rechnungAn = e;
+      // eine schon erstellte Rechnung bekommt den neuen Empfänger
+      if (j.kosten && j.kosten.abrechnung) j.kosten.abrechnung.empfaenger = rechnungEmpfaenger_(a, j);
+      r.json = JSON.stringify(j); r.geaendert = txt_(jetzt_()); return r;
+    });
+    verlauf_(a.id, s, 'Rechnungsempfänger: ' + namen[art] + (e.name ? ' – ' + e.name : ''), '', '');
+  });
+  return anfrageDetail_({ id: d.id }, s);
 }
 
 /** Abrechnung nach dem Einsatz: je Helfer Stunden, gefahrene km (hin und zurück) und Stauzeit */
@@ -2795,7 +2973,9 @@ function fallStatus_(d) {
       angenommen: j.angebot.angenommen || '', wie: j.angebot.wie || '', abgelehnt: j.angebot.abgelehnt || '', offen: a.status === 'angebot',
     } : null,
     kosten: j.kosten ? { prognose: j.kosten.prognose || null, akzeptiert: !!j.kosten.akzeptiert } : null,
-    rechnung: ab ? {
+    // geht die Rechnung an jemand anderen (z. B. Halter oder Gemeinde), sieht der Melder sie nicht
+    rechnungAnAndere: !!ab && !!ab.empfaenger && ['auftraggeber', 'behoerde'].indexOf(ab.empfaenger.art) < 0,
+    rechnung: ab && !(ab.empfaenger && ['auftraggeber', 'behoerde'].indexOf(ab.empfaenger.art) < 0) ? {
       nummer: ab.nummer, datum: ab.datum, netto: ab.netto, mwst: ab.mwst, brutto: ab.brutto, saetze: ab.saetze, notiz: ab.notiz,
       absender: ab.absender, fuss: ab.fuss, netzwerk: ab.netzwerk,
       empfaenger: anonym ? {} : { name: (j.auftraggeber || {}).name || '', organisation: (j.auftraggeber || {}).organisation || '' },
@@ -3459,6 +3639,26 @@ function nachrichtenUngelesen_(s) {
  * Sendet eine Push-Nachricht an alle Abos, die den Anlass eingeschaltet haben.
  * ausser: Mitglied-ID, die nichts bekommt; nur: Mitglied-ID oder Liste von IDs.
  */
+/**
+ * Ruhezeiten: Helfer stellen z. B. 22:00–07:00 ein. Dann kommen nur Push-Nachrichten zu akuten Fällen,
+ * persönliche Mitteilungen der Leitung und der Push-Test durch. Liefert eine Prüffunktion je Mitglied.
+ */
+function ruheSperre_(anlass, pfad) {
+  if (anlass === 'test' || anlass === 'mitteilungen') return function () { return false; };
+  var m = /#\/anfragen\/([a-z0-9]+)/.exec(String(pfad || ''));
+  if (m) {
+    var a = zeilen_('Anfragen').filter(function (x) { return x.id === m[1]; })[0];
+    if (a && a.dringlichkeit === 'akut') return function () { return false; };
+  }
+  var jetzt = Utilities.formatDate(new Date(), TZ, 'HH:mm');
+  var ruhig = {};
+  zeilen_('Mitglieder').forEach(function (x) {
+    var r = profil_(x).ruhe;
+    if (r && r.von && r.bis) ruhig[x.id] = r.von < r.bis ? (jetzt >= r.von && jetzt < r.bis) : (jetzt >= r.von || jetzt < r.bis);
+  });
+  return function (id) { return !!ruhig[id]; };
+}
+
 function pushSenden_(anlass, titel, text, pfad, ausser, nur) {
   var sa = prop_('FCM_SERVICE_ACCOUNT');
   if (!sa) return 0;
@@ -3468,9 +3668,11 @@ function pushSenden_(anlass, titel, text, pfad, ausser, nur) {
   var appUrl = prop_('APP_URL') || '';
   var ungueltig = [];
   var gesendet = 0;
+  var ruhe = ruheSperre_(anlass, pfad);
   zeilen_('PushAbos').forEach(function (r) {
     if (ausser && r.mitgliedId === ausser) return;
     if (nur && (Array.isArray(nur) ? nur.indexOf(r.mitgliedId) < 0 : r.mitgliedId !== nur)) return;
+    if (ruhe(r.mitgliedId)) return;
     var e = {};
     try { e = JSON.parse(r.einstellungen || '{}'); } catch (x) { /* leer */ }
     if (e[anlass] === false) return;

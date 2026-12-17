@@ -180,9 +180,19 @@ assert.equal(ok(aufruf('anfragen_liste', {}, eva.token)).length, 0, 'andere Regi
 nein(aufruf('anfrage_detail', { id: a1.id }, eva.token), 'Detail für fremde Region gesperrt');
 nein(aufruf('anfrage_detail', { id: a1.id }), 'nicht öffentlich');
 const det = ok(aufruf('anfrage_detail', { id: a1.id }, max.token));
-assert.equal(det.details.adresse.strasse, 'Musterweg 1');
-assert.equal(det.details.adresse.lat, 48.22, 'geokodiert');
+// Datenschutz (Entscheidung 8.1): vor der Übernahme nur Ort, Hund und Ampel – keine Kontaktdaten, Lage nur grob
+assert.equal(det.kontaktGesperrt, true);
+assert.equal(det.details.adresse.strasse, undefined, 'keine Straße vor der Übernahme');
+assert.equal(det.details.adresse.halter, undefined, 'kein Halter vor der Übernahme');
+assert.equal(det.details.auftraggeber.telefon, undefined, 'kein Telefon vor der Übernahme');
+assert.equal(det.details.adresse.ort, 'Ismaning');
+assert.equal(det.details.hund.rasse, 'Malinois');
+assert.equal(det.details.statusToken, undefined);
 assert.equal(det.details.auftraggeber.organisation, 'Veterinäramt LK München', 'Behörde automatisch eingetragen');
+const detRita = ok(aufruf('anfrage_detail', { id: a1.id }, rita.token));
+assert.equal(detRita.details.adresse.strasse, 'Musterweg 1', 'Leitung sieht alles');
+assert.equal(detRita.details.adresse.lat, 48.22, 'geokodiert');
+assert.ok(!detRita.kontaktGesperrt);
 assert.equal(det.rechte.uebernehmen, true);
 
 // ---------------------------------------------------------------- Übernehmen
@@ -191,6 +201,8 @@ pushes.length = 0;
 const u = ok(aufruf('anfrage_uebernehmen', { id: a1.id }, max.token));
 assert.equal(u.status, 'uebernommen');
 assert.equal(u.uebernommenName, 'Max Muster');
+assert.equal(u.details.adresse.strasse, 'Musterweg 1', 'nach der Übernahme sieht P1 die Adresse');
+assert.equal(u.details.auftraggeber.telefon, '089 123');
 const zweiter = nein(aufruf('anfrage_uebernehmen', { id: a1.id }, mia.token), 'nicht doppelt übernehmen');
 assert.match(zweiter.fehler, /Max Muster/);
 assert.equal(zweiter.status, 409);
@@ -1108,6 +1120,127 @@ const mitChip = behoerdeAnlegen({ ...anfrage, hund: { ...anfrage.hund, chip: '27
   // 7.10 Einführung abgeschlossen
   ok(aufruf('profil_speichern', { einfuehrungFertig: true }, neuling.token));
   assert.ok(ok(aufruf('ich', {}, neuling.token)).profil.einfuehrung, 'Einführung gemerkt');
+}
+
+// ---------------------------------------------------------------- Entscheidungen des Auftraggebers (Paket 3)
+{
+  const neuC = (rolle, vorname, nachname, p1) => {
+    const c = ok(aufruf('einladung_erstellen', { rolle, regionen: [muc] }, admin.token)).code;
+    ok(aufruf('registrieren', { code: c, vorname, nachname, telefon: '0174 ' + vorname, datenschutz: true, organisation: rolle === 'mitglied' ? '' : vorname + 's Heim' }));
+    const r = ok(aufruf('registrierungen_liste', {}, admin.token)).find((x) => x.vorname === vorname);
+    const f = ok(aufruf('registrierung_freigeben', { id: r.id }, admin.token));
+    const x = ok(aufruf('login', { name: vorname + ' ' + nachname, pin: f.pin }));
+    if (p1) ok(aufruf('p1_freigabe', { id: x.mitgliedId, an: true }, rita.token));
+    ok(aufruf('push_abo', { fcmToken: 'T-' + vorname, einstellungen: { sos: true, uebernahme: true, status: true, verwaltung: true, mitteilungen: true } }, x.token));
+    return x;
+  };
+  const p1 = neuC('mitglied', 'Ole', 'Einsatz', true);
+  const zwei = neuC('mitglied', 'Zoe', 'Zweite', true);
+  const umfeld = neuC('mitglied', 'Udo', 'Umfeld', true);
+
+  // 8.2 Ampel: P1 darf im Einsatz hochstufen, nicht herabstufen; Leitung bekommt Push
+  const f1 = behoerdeAnlegen({ ...anfrage, beschreibung: 'Paket-3-Ampel' }, vet.token);
+  nein(aufruf('einsatz_speichern', { id: f1.id, ampel: { ...AMPEL_VOLL, hund: { farbe: 'rot' } } }, p1.token), 'vor der Übernahme nicht');
+  ok(aufruf('anfrage_uebernehmen', { id: f1.id }, p1.token));
+  ok(aufruf('anfrage_helfen', { id: f1.id, rolle: 'P2' }, zwei.token));
+  pushes.length = 0;
+  let d = ok(aufruf('einsatz_speichern', { id: f1.id, ampel: { ...AMPEL_VOLL, hund: { farbe: 'rot', notiz: 'beißt in die Leine' } } }, p1.token));
+  assert.equal(d.details.einsatz.ampel.hund.farbe, 'rot');
+  assert.ok(d.verlauf.some((v) => /Ampel im Einsatz hochgestuft: Hund gelb → rot/.test(v.aktion)));
+  assert.ok(pushAn('T-rita').some((m) => /Ampel hochgestuft/.test(m.data.titel)), 'Leitung informiert');
+  assert.equal(nein(aufruf('einsatz_speichern', { id: f1.id, ampel: AMPEL_VOLL }, p1.token)).status, 403, 'herabstufen nur die Leitung');
+  nein(aufruf('einsatz_speichern', { id: f1.id, ampel: { ...AMPEL_VOLL, hund: { farbe: 'rot' }, mensch: { farbe: 'rot' } } }, zwei.token), 'nur P1, nicht P2');
+  ok(aufruf('einsatz_speichern', { id: f1.id, ampel: AMPEL_VOLL }, rita.token)); // Leitung darf zurückstufen
+
+  // 8.1 Datenschutz: Mithelfer im Team sieht Kontakte, andere Helfer der Region nicht
+  assert.equal(ok(aufruf('anfrage_detail', { id: f1.id }, zwei.token)).details.adresse.strasse, 'Musterweg 1');
+  const aussen = ok(aufruf('anfrage_detail', { id: f1.id }, umfeld.token));
+  assert.equal(aussen.kontaktGesperrt, true); assert.equal(aussen.details.auftraggeber.name, undefined);
+  assert.equal(aussen.verlauf.every((v) => !v.notiz), true, 'Notizen im Verlauf ausgeblendet');
+
+  // 8.10 Helfer fällt weg: deaktiviert → Fall automatisch zurückgeben, Mithelfer werden gefragt
+  pushes.length = 0;
+  ok(aufruf('mitglied_aendern', { id: p1.mitgliedId, aktiv: false }, rita.token));
+  d = ok(aufruf('anfrage_detail', { id: f1.id }, rita.token));
+  assert.equal(d.uebernommenVon, ''); assert.ok(d.rueckgabe, 'Rückgabe an das Team');
+  assert.ok(d.verlauf.some((v) => /zurückgegeben/.test(v.aktion) && v.name === 'Automatisch'));
+  assert.ok(pushAn('T-Zoe').some((m) => /Fall zurückgegeben/.test(m.data.titel)), 'Mithelferin wird gefragt');
+  ok(aufruf('anfrage_uebernehmen', { id: f1.id }, zwei.token));
+  const f2 = behoerdeAnlegen({ ...anfrage, beschreibung: 'Paket-3-Wegfall allein' }, vet.token);
+  ok(aufruf('mitglied_aendern', { id: p1.mitgliedId, aktiv: true }, rita.token));
+  const p1b = ok(aufruf('login', { name: 'Ole Einsatz', pin: ok(aufruf('pin_zuruecksetzen', { id: p1.mitgliedId }, rita.token)).pin }));
+  ok(aufruf('anfrage_uebernehmen', { id: f2.id }, p1b.token));
+  ok(aufruf('mitglied_aendern', { id: p1.mitgliedId, aktiv: false }, rita.token));
+  assert.equal(ok(aufruf('anfrage_detail', { id: f2.id }, rita.token)).status, 'offen', 'ohne Team wieder offen');
+
+  // 8.11 Freie Plätze automatisch zählen
+  const heim = neuC('tierheim', 'Hanna', 'Heim', false);
+  ok(aufruf('tierheim_speichern', { plaetzeGesamt: 5, plaetze: 3 }, heim.token));
+  const platz = () => ok(aufruf('tierheime_liste', {}, rita.token)).find((t) => t.id === heim.mitgliedId).plaetze;
+  d = ok(aufruf('transport_setzen', { id: f1.id, tierheimId: heim.mitgliedId, modus: 'direkt' }, zwei.token));
+  assert.equal(platz(), 2, 'telefonisch zugeordnet → ein Platz weniger');
+  assert.ok(d.verlauf.some((v) => /Freie Plätze Hannas Heim: 3 → 2/.test(v.aktion)));
+  ok(aufruf('transport_setzen', { id: f1.id, verzeichnis: { id: 'v1', name: 'Fremdes Heim', plz: '85737', ort: 'Ismaning' } }, zwei.token));
+  assert.equal(platz(), 3, 'Ziel gewechselt → Platz zurück');
+  ok(aufruf('transport_setzen', { id: f1.id, tierheimId: heim.mitgliedId }, zwei.token));
+  assert.equal(platz(), 3, 'nur angefragt → noch nichts abgezogen');
+  ok(aufruf('aufnahme_antworten', { id: f1.id, zusage: 'zugesagt' }, heim.token)); assert.equal(platz(), 2, 'Zusage → Platz weniger');
+  ok(aufruf('aufnahme_antworten', { id: f1.id, zusage: 'zugesagt' }, heim.token)); assert.equal(platz(), 2, 'nicht doppelt');
+  ok(aufruf('aufnahme_antworten', { id: f1.id, zusage: 'abgelehnt' }, heim.token)); assert.equal(platz(), 3, 'Absage → Platz zurück');
+
+  // 8.7 Rechnungsempfänger
+  nein(aufruf('rechnung_empfaenger', { id: f1.id, art: 'halter' }, rita.token), 'Behördenauftrag: immer die Behörde');
+  const fund = ok(melden({ ...anfrage, beschreibung: 'Fundhund Paket 3', kostenAkzeptiert: true, auftraggeber: { name: 'Pia Passant', telefon: '0160 3000003' }, datenschutz: true }));
+  fund.id = ok(aufruf('anfragen_liste', { filter: 'alle' }, rita.token)).find((x) => x.beschreibung === 'Fundhund Paket 3').id;
+  nein(aufruf('rechnung_empfaenger', { id: fund.id, art: 'gemeinde' }, rita.token), 'Gemeinde braucht einen Namen');
+  nein(aufruf('rechnung_empfaenger', { id: fund.id, art: 'gemeinde', name: 'Gemeinde Ismaning' }, max.token), 'nur die Leitung');
+  d = ok(aufruf('rechnung_empfaenger', { id: fund.id, art: 'gemeinde', name: 'Gemeinde Ismaning', zuHaenden: 'Ordnungsamt', strasse: 'Schloßstr. 2', plz: '85737', ort: 'Ismaning' }, rita.token));
+  assert.equal(d.details.rechnungAn.art, 'gemeinde');
+  assert.equal(intern.rechnungEmpfaenger_(intern.anfrageHolen_(fund.id), d.details).name, 'Gemeinde Ismaning');
+  d = ok(aufruf('rechnung_empfaenger', { id: fund.id, art: 'halter' }, rita.token));
+  assert.equal(intern.rechnungEmpfaenger_(intern.anfrageHolen_(fund.id), d.details).name, 'Herr Beispiel', 'Halter aus der Meldung');
+  d = ok(aufruf('rechnung_empfaenger', { id: fund.id, art: 'auftraggeber' }, rita.token));
+  assert.equal(d.details.rechnungAn, undefined, 'zurück zum Standard');
+
+  // 8.12 Qualifikation prüfen und freigeben
+  ok(aufruf('profil_speichern', { profil: { qualifikation: 'Sachkunde § 11 TierSchG' } }, zwei.token));
+  nein(aufruf('quali_freigabe', { id: zwei.mitgliedId, an: true }, max.token), 'nur Leitung');
+  nein(aufruf('quali_freigabe', { id: rita.mitgliedId, an: true }, rita.token), 'nicht sich selbst');
+  ok(aufruf('quali_freigabe', { id: zwei.mitgliedId, an: true }, rita.token));
+  let ich = ok(aufruf('ich', {}, zwei.token));
+  assert.equal(ich.profil.qualiGeprueft.text, 'Sachkunde § 11 TierSchG'); assert.equal(ich.profil.qualiGeprueft.von, 'Rita Leiter');
+  ok(aufruf('profil_speichern', { profil: { qualifikation: 'Sachkunde § 11 TierSchG, Hundetrainer' } }, zwei.token));
+  assert.equal(ok(aufruf('ich', {}, zwei.token)).profil.qualiGeprueft, undefined, 'geänderte Angabe muss neu geprüft werden');
+
+  // 8.9 Ruhezeiten: normale Fälle still, akute kommen durch
+  nein(aufruf('profil_speichern', { profil: { qualifikation: '', ruhe: { von: '22:00', bis: '22:00' } } }, zwei.token), 'Ruhezeit prüfen');
+  ok(aufruf('profil_speichern', { profil: { qualifikation: '', ruhe: { von: '00:00', bis: '23:59' } } }, zwei.token));
+  pushes.length = 0;
+  const leise = behoerdeAnlegen({ ...anfrage, beschreibung: 'Paket-3-normal', dringlichkeit: 'normal' }, vet.token);
+  assert.equal(pushAn('T-Zoe').length, 0, 'normaler Fall: Ruhezeit');
+  assert.ok(pushAn('T-max').length >= 1, 'andere bekommen ihn');
+  behoerdeAnlegen({ ...anfrage, beschreibung: 'Paket-3-akut', dringlichkeit: 'akut' }, vet.token);
+  assert.ok(pushAn('T-Zoe').length >= 1, 'akuter Fall kommt durch');
+  ok(aufruf('profil_speichern', { profil: { qualifikation: '', ruhe: null } }, zwei.token));
+  assert.equal(ok(aufruf('ich', {}, zwei.token)).profil.ruhe, undefined);
+  void leise;
+
+  // 8.6 Zweiter Super-Admin als Vertretung
+  const ada2 = ok(aufruf('mitglied_anlegen', { vorname: 'Bea', nachname: 'Backup', rolle: 'admin', pin: '135790' }, admin.token));
+  props.SUPER_ADMIN = admin.mitgliedId;
+  nein(aufruf('super_vertretung', { id: ada2.id }, rita.token), 'Regionalleitung nicht');
+  const ada3 = ok(aufruf('mitglied_anlegen', { vorname: 'Carl', nachname: 'Dritt', rolle: 'admin', pin: '246801' }, admin.token));
+  const carl = ok(aufruf('login', { name: 'Carl Dritt', pin: ada3.pin }));
+  nein(aufruf('super_vertretung', { id: ada3.id }, carl.token), 'normaler Admin legt keine Vertretung fest');
+  nein(aufruf('super_vertretung', { id: max.mitgliedId }, admin.token), 'Vertretung muss Admin sein');
+  ok(aufruf('super_vertretung', { id: ada2.id }, admin.token));
+  const ml = ok(aufruf('mitglieder_liste', {}, admin.token));
+  assert.equal(ml.find((m) => m.id === ada2.id).superVertretung, true);
+  assert.equal(nein(aufruf('mitglied_aendern', { id: ada2.id, aktiv: false }, carl.token)).status, 403, 'Vertretung geschützt');
+  const bea = ok(aufruf('login', { name: 'Bea Backup', pin: ada2.pin }));
+  ok(aufruf('mitglied_aendern', { id: admin.mitgliedId, telefon: '089 1' }, bea.token)); // Vertretung darf den Super-Admin ändern
+  ok(aufruf('super_vertretung', { id: '' }, admin.token));
+  delete props.SUPER_ADMIN;
 }
 
 console.log('Backend-Ablauftest: alles ok');

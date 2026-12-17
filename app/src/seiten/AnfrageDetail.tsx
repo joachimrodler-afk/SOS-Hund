@@ -75,7 +75,7 @@ function Inhalt({ id, setTitel }: { id: string; setTitel: (t: string) => void })
       if (r.verlauf) setDaten(r); else await neu();
       setNotiz('');
       if (aufruf === 'anfrage_uebernehmen' || aufruf === 'anfrage_helfen') void standortAbgleichen();
-      if (aufruf === 'anfrage_uebernehmen') setMeldung('Du hast die Anfrage übernommen. Bitte jetzt den Auftraggeber anrufen und dich abstimmen.');
+      if (aufruf === 'anfrage_uebernehmen') setMeldung('Du hast den Auftrag übernommen. Bitte jetzt den Auftraggeber anrufen und dich abstimmen.');
       if (aufruf === 'meldungen_verwerfen') setMeldung('Meldung verworfen, Telefonnummer gesperrt.');
       if (aufruf === 'anfrage_pruefen') {
         const ra = r as unknown as { status: Status; benachrichtigt?: number; mail?: boolean };
@@ -423,6 +423,7 @@ function Inhalt({ id, setTitel }: { id: string; setTitel: (t: string) => void })
 
       {/* Ort */}
       <KlappKarte id="ort" titel="Ort" icon="ort" kurz={adresseText}>
+        {a.kontaktGesperrt && <Hinweis>Genaue Adresse, Halter und Kontaktdaten sieht nur das Team – nach der Übernahme bzw. wenn du mithilfst. Die Karte zeigt die Lage nur ungefähr.</Hinweis>}
         <dl>
           <Zeile label="Halter">{ad.halter}</Zeile>
           <Zeile label="Telefon Halter">{ad.halterTelefon && <TelLink nummer={ad.halterTelefon} />}</Zeile>
@@ -430,7 +431,7 @@ function Inhalt({ id, setTitel }: { id: string; setTitel: (t: string) => void })
           <Zeile label="Adresse">{[ad.strasse, `${ad.plz ?? ''} ${ad.ort ?? ''}`.trim()].filter(Boolean).join(', ')}</Zeile>
           <Zeile label="Hinweis">{ad.hinweis}</Zeile>
         </dl>
-        {!a.anonymisiert && (
+        {!a.anonymisiert && !a.kontaktGesperrt && (
           <a href={routeLink(a)} target="_blank" rel="noopener noreferrer" className="nicht-drucken flex min-h-12 items-center justify-center gap-2 rounded-xl bg-himmel-700 font-semibold text-white">
             <Icon name="route" className="h-5 w-5" /> Route starten
           </a>
@@ -467,8 +468,8 @@ function Inhalt({ id, setTitel }: { id: string; setTitel: (t: string) => void })
         )}
       </KlappKarte>
 
-      {/* Kontakte */}
-      <KlappKarte id="kontakte" titel="Auftraggeber" icon="telefon" zu={laufend} kurz={ag.organisation || ag.name}>
+      {/* Kontakte (nicht für Helfer außerhalb des Teams – Datenschutz) */}
+      {!a.kontaktGesperrt && <KlappKarte id="kontakte" titel="Auftraggeber" icon="telefon" zu={laufend} kurz={ag.organisation || ag.name}>
         <dl>
           <Zeile label="Name">{ag.name}</Zeile>
           <Zeile label="Organisation">{ag.organisation}</Zeile>
@@ -491,7 +492,7 @@ function Inhalt({ id, setTitel }: { id: string; setTitel: (t: string) => void })
           </>
         )}
         {a.rechte.bearbeiten && s.rolle !== 'behoerde' && !istAufnahme(s.rolle) && !a.anonymisiert && <LinkFuerAuftraggeber a={a} />}
-      </KlappKarte>
+      </KlappKarte>}
 
       {/* Verlauf */}
       <KlappKarte id="verlauf" titel="Verlauf" icon="uhr" zu={laufend} kurz={`${a.verlauf.length} Einträge`}>

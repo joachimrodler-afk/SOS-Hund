@@ -19,7 +19,7 @@ import code from '../../../apps-script/Code.gs?raw';
 import { backendLaden, gasDienste, neueTabelle, sha256 } from './gasMock.js';
 import { MELDUNGEN_KEY } from './statuslink';
 
-const KEY = 'sos.demo.v29';
+const KEY = 'sos.demo.v30';
 const KEY_DATEIEN = 'sos.demo.dateien';
 
 export const DEMO_ZUGAENGE = [
@@ -65,7 +65,7 @@ function speichern() {
 
 function laden() {
   // ältere Stände v18–v27 entfernen
-  try { for (let v = 18; v <= 28; v++) localStorage.removeItem('sos.demo.v' + v); } catch { /* ignorieren */ }
+  try { for (let v = 18; v <= 29; v++) localStorage.removeItem('sos.demo.v' + v); } catch { /* ignorieren */ }
   try { localStorage.removeItem('sos.demo.v1'); localStorage.removeItem('sos.demo.v2'); localStorage.removeItem('sos.demo.v3'); localStorage.removeItem('sos.demo.v4'); localStorage.removeItem('sos.demo.v5'); localStorage.removeItem('sos.demo.v6'); localStorage.removeItem('sos.demo.v7'); localStorage.removeItem('sos.demo.v8'); localStorage.removeItem('sos.demo.v9'); localStorage.removeItem('sos.demo.v10'); localStorage.removeItem('sos.demo.v11'); localStorage.removeItem('sos.demo.v12'); localStorage.removeItem('sos.demo.v13'); localStorage.removeItem('sos.demo.v14'); localStorage.removeItem('sos.demo.v15'); localStorage.removeItem('sos.demo.v16'); localStorage.removeItem('sos.demo.v17'); } catch { /* alte Demo-Daten */ }
   let gespeichert: Zustand | null = null;
   try {
@@ -277,9 +277,11 @@ function beispieldaten() {
   ok(aufruf('profil_speichern', { profil: { fahrzeug: true, qualifikation: 'Sachkunde §11', ausruestung: [
     { name: 'Moxon', anzahl: 2 }, { name: 'Cat Grabber', anzahl: 1 }, { name: 'Handschuhe', anzahl: 2 }, { name: 'Sicherheitsschuhe', anzahl: 1 },
     { name: 'Vollschutzanzug', anzahl: 1 }, { name: 'Helm', anzahl: 1 }, { name: 'Kabelbinder', anzahl: 20 }, { name: 'Funkgeräte', anzahl: 2 }, { name: 'Lebendfalle', anzahl: 1 }] } }, max));
-  ok(aufruf('profil_speichern', { profil: { fahrzeug: false, ausruestung: [
+  ok(aufruf('profil_speichern', { profil: { fahrzeug: false, qualifikation: 'Hundetrainerin in Ausbildung', ausruestung: [
     { name: 'Moxon', anzahl: 2 }, { name: 'Polizeischild', anzahl: 1 }, { name: 'Sicherheitsschuhe', anzahl: 1 }, { name: 'Abwehrspray', anzahl: 1 },
     { name: 'Maulkorb', anzahl: 2 }, { name: 'Schlingstange', anzahl: 1 }, { name: 'Funkgeräte', anzahl: 1 }] } }, mia));
+  // Qualifikation: Max von Rita geprüft (erscheint in seinem Profil), Mias Angabe noch ungeprüft
+  ok(aufruf('quali_freigabe', { id: (intern.zeilen_('Mitglieder') as { id: string; vorname: string }[]).find((m) => m.vorname === 'Max')!.id, an: true }, login('Rita Regional', '222222')));
   const rita = login('Rita Regional', '222222');
 
   const basis = (plz: string, ort: string, strasse: string) => ({ halter: '', strasse, plz, ort, hinweis: '' });
@@ -385,10 +387,10 @@ function beispieldaten() {
 
   // Stimmige Zeitleisten (Minuten vor jetzt, je Verlaufseintrag der Reihe nach):
   // abgeschlossener Fall gestern, laufender Fall seit heute Morgen, Behördenfall vor 40 Min., Angebot vor 25 Min., akute Meldung vor 3 Min.
-  // a4: angelegt, Angebot, Helferzahl, angenommen, übernommen, hilft mit, Transportziel, Zusage, gesichert, abgeschlossen, Abrechnung übernommen
-  zeitleiste(a4, [1620, 1595, 1595, 1570, 1555, 1548, 1540, 1532, 1440, 1405, 1380]);
-  // a3: angelegt, freigegeben, Helferzahl, übernommen, hilft mit, Transportziel, Zusage, vor Ort, unvollständiges Team, Falle gestellt, Falle kontrolliert, Abrechnung übernommen
-  zeitleiste(a3, [300, 285, 285, 270, 262, 250, 235, 200, 200, 190, 150, 120]);
+  // a4: angelegt, Angebot, Helferzahl, angenommen, übernommen, hilft mit, Transportziel, Zusage, freie Plätze gezählt, gesichert, abgeschlossen, Abrechnung übernommen
+  zeitleiste(a4, [1620, 1595, 1595, 1570, 1555, 1548, 1540, 1532, 1532, 1440, 1405, 1380]);
+  // a3: angelegt, freigegeben, Helferzahl, übernommen, hilft mit, Transportziel, Zusage, freie Plätze gezählt, vor Ort, unvollständiges Team, Falle gestellt, Falle kontrolliert, Abrechnung übernommen
+  zeitleiste(a3, [300, 285, 285, 270, 262, 250, 235, 235, 200, 200, 190, 150, 120]);
   backend!.intern.aktualisiereZeile_('Anfragen', 'id', a3, (r: Zeile) => {
     const j = JSON.parse(String(r.json));
     j.falle.gestelltAm = vorMin(190); j.falle.letzteKontrolle = vorMin(150);

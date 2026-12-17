@@ -18,6 +18,9 @@ export interface Sitzung {
   ablauf: number;
 }
 
+export type RechnungAnArt = 'auftraggeber' | 'halter' | 'gemeinde' | 'sonstige';
+export interface RechnungAn { art: RechnungAnArt; name?: string; zuHaenden?: string; aktenzeichen?: string; strasse?: string; plz?: string; ort?: string; email?: string; von?: string; am?: string }
+
 export interface Profil {
   qualifikation?: string;
   fahrzeug?: boolean;
@@ -34,6 +37,10 @@ export interface Profil {
   einfuehrung?: string;
   /** Leitung: abwesend bis (Datum) */
   abwesendBis?: string;
+  /** von der Regionalleitung geprüfte Qualifikation (gilt für genau diesen Text) */
+  qualiGeprueft?: { text: string; von: string; am: string };
+  /** Ruhezeit für Push (z. B. 22:00–07:00): nur akute Fälle kommen durch */
+  ruhe?: { von: string; bis: string } | null;
 }
 
 export interface Mitglied {
@@ -49,6 +56,8 @@ export interface Mitglied {
   verfuegbar: boolean;
   profil: Profil;
   superAdmin: boolean;
+  /** Vertretung des Super-Admins */
+  superVertretung?: boolean;
   letzteAnmeldung: string;
   angemeldet?: boolean;
   /** nur in der Zugangsliste: P1-Freigabe (Leitung immer) und Zahl der Geräte mit Push */
@@ -198,8 +207,11 @@ export interface AnfrageDetail extends AnfrageKurz {
   details: Partial<Omit<AnfrageEingabe, 'dringlichkeit'>> & { hund?: Partial<Hund>; adresse?: Partial<Adresse>; auftraggeber?: Partial<Auftraggeber>; einsatz?: Einsatz; transport?: Transport | null; kartenZiele?: KartenZiel[]; kosten?: Kosten; angebot?: Angebot; protokoll?: Protokoll; aufgaben?: Partial<Record<AufgabeKey, Zustaendig>>; abschluss?: { text: string; von: string; am: string; status: string }; beauftragung?: 'angebot' | 'sofort'; behoerde?: string; helferBenoetigt?: number;
     falle?: Falle; weitereZiele?: Record<string, Transport>; weitereProtokolle?: Record<string, Protokoll>;
     verbleib?: Record<string, { art: VerbleibArt; notiz: string; von: string; am: string }>;
-    vorgaenger?: { id: string; nummer: string }; nachfolger?: { id: string; nummer: string } };
+    vorgaenger?: { id: string; nummer: string }; nachfolger?: { id: string; nummer: string };
+    rechnungAn?: RechnungAn };
   verlauf: VerlaufEintrag[];
+  /** Datenschutz: Helfer außerhalb des Teams sehen nur Ort, Hund und Ampel */
+  kontaktGesperrt?: boolean;
   rechte: { bearbeiten: boolean; leiten: boolean; uebernehmen: boolean; helfen: boolean; zurueckgeben: boolean; aendern: boolean; eigene: boolean; imTeam?: boolean; aufgaben?: boolean; aufnahmeAntworten?: boolean; bestaetigen?: boolean; abrechnen?: boolean; kostenAngabe?: boolean; helferZahl?: boolean; zurueckziehen?: boolean; abbruchAnfragen?: boolean; p1Fehlt?: boolean };
   team: { id: string; name: string; telefon: string; rolle: string; einsatzRolle?: EinsatzRolle | ''; material?: MaterialPosten[] }[];
 }
@@ -469,7 +481,7 @@ export interface Abrechnung {
   nummer: string; datum: string; geaendert: string; posten: KostenPosten[]; saetze: KostenSaetze;
   netto: number; mwst: number; brutto: number; notiz: string; erstelltVon: string; absender: string; fuss: string; netzwerk: string;
   /** Rechnungsempfänger – bei Behördenaufträgen immer die Behörde */
-  empfaenger?: { art: 'behoerde' | 'auftraggeber'; name: string; zuHaenden?: string; aktenzeichen?: string; organisation?: string; strasse?: string; plz?: string; ort?: string };
+  empfaenger?: { art: 'behoerde' | 'auftraggeber' | 'halter' | 'gemeinde' | 'sonstige'; name: string; zuHaenden?: string; aktenzeichen?: string; organisation?: string; strasse?: string; plz?: string; ort?: string; email?: string };
 }
 export interface KostenAngabe { stunden: number; km: number; stauMin: number; start: string; zeit: string; name: string }
 export interface Kosten {

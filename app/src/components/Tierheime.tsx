@@ -106,7 +106,7 @@ export function TierheimPflege({ start, gespeichert }: { start: Tierheim; gespei
         </div>
         <Knopf art="sekundaer" className="h-14 w-14 text-2xl" laedt={laedt === 'plus'} onClick={() => speichern({ plaetze: t.plaetze + 1 }, 'plus')} aria-label="Ein Platz mehr">+</Knopf>
       </div>
-      <p className="text-center text-xs text-slate-500">{t.aktualisiert ? `Zuletzt aktualisiert ${vorZeit(t.aktualisiert)}` : 'Bitte die freien Plätze eintragen.'} Die Helfer sehen die Zahl, wenn sie ein Transportziel wählen.</p>
+      <p className="text-center text-xs text-slate-500">{t.aktualisiert ? `Zuletzt aktualisiert ${vorZeit(t.aktualisiert)}` : 'Bitte die freien Plätze eintragen.'} Die Helfer sehen die Zahl, wenn sie ein Transportziel wählen. Sagen Sie eine Aufnahme zu, zieht die App automatisch einen Platz ab (bei einer Absage kommt er zurück).</p>
       {form ? (
         <form className="space-y-2" onSubmit={async (e) => { e.preventDefault(); if (await speichern(form, 'form')) setForm(null); }}>
           <Feld label={`Name ${artName(form)}`}><input className="eingabe" value={form.name} maxLength={80} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Feld>
